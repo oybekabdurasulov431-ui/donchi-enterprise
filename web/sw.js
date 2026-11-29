@@ -1,12 +1,12 @@
-/* DONCHI 2.0 safe offline shell; no auth API responses or user data cached. */
-const CACHE='donchi-enterprise-v2.3.3';
+/* MEZON safe offline shell; no auth API responses or user data cached. */
+const CACHE='mezon-enterprise-v3.0.0';
 const SHELL=[
   '/', '/index.html', '/app/', '/platform/', '/platform/settings.html',
   '/site/','/site/style.css',
   '/style.css?v=2.0.0', '/premium.css?v=2.1.0',
-  '/app.js?v=2.3.3','/v5.js?v=1.2.0','/pwa-install.js?v=2.0.0',
-  '/platform-admin.js?v=1.2.0','/platform-admin.css?v=2.0.0',
-  '/platform/settings.js?v=1.3.0','/icon.svg','/icon-192.png','/icon-512.png','/manifest.webmanifest'
+  '/app.js?v=mezon-20261129','/v5.js?v=1.2.0','/pwa-install.js?v=mezon-20261129',
+  '/platform-admin.js?v=mezon-20261129','/platform-admin.css?v=2.0.0',
+  '/platform/settings.js?v=1.3.0','/icon.svg','/mezon-logo.svg','/mezon-brand.css?v=mezon-20261129','/manifest.webmanifest'
 ];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE)
@@ -15,7 +15,7 @@ self.addEventListener('install',event=>{
 });
 self.addEventListener('activate',event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(
-    keys.filter(key=>key.startsWith('donchi-enterprise-')&&key!==CACHE)
+    keys.filter(key=>(key.startsWith('donchi-enterprise-')||key.startsWith('mezon-enterprise-'))&&key!==CACHE)
       .map(key=>caches.delete(key))
   )).then(()=>self.clients.claim()));
 });
