@@ -579,6 +579,8 @@ def update_user_status(user_id:str,payload:dict,request:Request,user=Depends(get
         if not u:http(404,'Xodim topilmadi')
         active=payload.get('active')
         if not isinstance(active,bool):http(422,'active qiymati kerak')
+        if active and not u['active']:
+            saas_require_limit(db,store['id'],'users',onerow,http)
         db.execute('UPDATE users SET active=?,session_version=session_version+1 WHERE id=?',(int(active),user_id))
         audit(db,store['id'],user,'USER_STATUS',{'id':user_id,'active':active})
     return {'ok':True}
