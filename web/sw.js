@@ -1,12 +1,12 @@
 /* MEZON safe offline shell; no auth API responses or user data cached. */
-const CACHE='mezon-enterprise-v3.0.0';
+const CACHE='mezon-enterprise-v3.0.1';
 const SHELL=[
   '/', '/index.html', '/app/', '/platform/', '/platform/settings.html',
   '/site/','/site/style.css',
   '/style.css?v=2.0.0', '/premium.css?v=2.1.0',
   '/app.js?v=mezon-20261129','/v5.js?v=1.2.0','/pwa-install.js?v=mezon-20261129',
   '/platform-admin.js?v=mezon-20261129','/platform-admin.css?v=2.0.0',
-  '/platform/settings.js?v=1.3.0','/icon.svg','/mezon-logo.svg','/mezon-brand.css?v=mezon-20261129','/manifest.webmanifest'
+  '/platform/settings.js?v=1.3.0','/icon.svg','/mezon-logo.svg','/mezon-brand.css?v=classic-green-20261129','/manifest.webmanifest'
 ];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE)
