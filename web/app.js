@@ -454,6 +454,7 @@ function renderModal(){if(!state.modal){$('#modal-root').innerHTML='';return} if
  default:return;
  }
  $('#modal-root').innerHTML=modalShell(title,body,wide);
+ if(state.modal==='new-store')refreshStoreUnitPreview();
 }
 async function onModalSubmit(form){const x=Object.fromEntries(new FormData(form).entries());try{
   if(v5ModalTypes.includes(state.modal)){await submitV5Modal(x);closeModal();return}
