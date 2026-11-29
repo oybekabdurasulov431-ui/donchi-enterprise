@@ -65,7 +65,7 @@ class HandlersRegression(unittest.TestCase):
             "owner_name": "Store Owner", "password": OWNER_PASSWORD,
             "plan": "PRO",
         }))["store_id"]
-        self.ok(self.admin.post(f"/api/stores/{store}/plan",json={"plan":"Premium"}))
+        self.ok(self.admin.post(f"/api/stores/{store}/plan",json={"plan":"PRO"}))
         self.ok(self.admin.post(f"/api/stores/{store}/modules",json={"module":"debts","enabled":True}))
         owner=TestClient(server.app)
         self.ok(owner.post("/api/login",json={"username":"owner_regression","password":OWNER_PASSWORD}))
