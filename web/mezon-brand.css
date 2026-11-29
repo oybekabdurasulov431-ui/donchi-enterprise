@@ -28,3 +28,5 @@ html[data-theme=dark]{
 .top{background:linear-gradient(90deg,#092b27,#145a49)!important}
 .top .logo span{color:#e3c577}
 @media(max-width:650px){.login-left{padding:28px!important}}
+
+/* MEZON classic green production deploy */
