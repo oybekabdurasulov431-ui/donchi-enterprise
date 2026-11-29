@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'enterprise_v4.py'
+      - 'saas_subscriptions.py'
+      - 'v5_features.py'
+      - 'tests/test_saas_subscriptions.py'
       - 'server.py'
       - 'tests/test_enterprise_v4.py'
       - '.github/workflows/enterprise-v4.yml'
@@ -11,6 +14,9 @@ on:
       - 'feature/enterprise-4-command-center'
     paths:
       - 'enterprise_v4.py'
+      - 'saas_subscriptions.py'
+      - 'v5_features.py'
+      - 'tests/test_saas_subscriptions.py'
       - 'server.py'
       - 'tests/test_enterprise_v4.py'
       - '.github/workflows/enterprise-v4.yml'
@@ -25,6 +31,8 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install 'fastapi>=0.115,<1' 'httpx>=0.27,<1'
       - name: Check Python syntax
-        run: python -m py_compile enterprise_v4.py server.py tests/test_enterprise_v4.py
+        run: python -m py_compile enterprise_v4.py saas_subscriptions.py v5_features.py server.py tests/test_enterprise_v4.py tests/test_saas_subscriptions.py
       - name: Test tenant isolation and authorization
         run: python -m unittest discover -s tests -p 'test_enterprise_v4.py' -v
+      - name: Test SaaS pricing and resource limits
+        run: python -m unittest discover -s tests -p 'test_saas_subscriptions.py' -v
