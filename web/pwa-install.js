@@ -1,4 +1,4 @@
-/* DONCHI Universal PWA install experience.
+/* MEZON Universal PWA install experience.
    A browser, not the website, decides if native installation is available.
    Never claim the app was installed before appinstalled/standalone confirms it.
 */
@@ -43,7 +43,7 @@
     const veil=document.createElement('div');
     veil.id='donchi-install-guide';veil.className='donchi-install-overlay';
     veil.innerHTML='<section class="donchi-install-card" role="dialog" aria-modal="true" aria-labelledby="donchi-install-title">'+
-      '<div class="install-symbol" aria-hidden="true">D</div>'+
+      '<div class="install-symbol" aria-hidden="true">M</div>'+
       '<h2 id="donchi-install-title">MEZON ilovasini o‘rnatish</h2>'+
       '<p>'+(ios?
       'iPhone yoki iPad’da Safari’ning <b>Ulashish (Share)</b> tugmasini bosing va <b>Add to Home Screen / Asosiy ekranga qo‘shish</b> bandini tanlang.':

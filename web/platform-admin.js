@@ -53,7 +53,7 @@ async function platformSettingsAction(el){
    const resp=await fetch('/api/platform-admin/backup',{credentials:'same-origin',cache:'no-store'});
    if(!resp.ok){let err='Backup xatosi';try{err=(await resp.json()).detail||err}catch{}throw Error(err)}
    const url=URL.createObjectURL(await resp.blob()),link=document.createElement('a');
-   link.href=url;link.download='DONCHI-backup-'+new Date().toISOString().slice(0,10)+'.sqlite3';link.click();
+   link.href=url;link.download='MEZON-backup-'+new Date().toISOString().slice(0,10)+'.sqlite3';link.click();
    setTimeout(()=>URL.revokeObjectURL(url),8000);toast('Backup yuklandi');await platformSettingsLoad();return;
  }
  }catch(e){toast(e.message||'Xatolik',true)}
