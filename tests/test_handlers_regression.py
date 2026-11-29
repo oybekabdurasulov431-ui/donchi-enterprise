@@ -63,9 +63,9 @@ class HandlersRegression(unittest.TestCase):
         store = self.ok(self.admin.post("/api/stores", json={
             "name": "Demo Shop", "username": "owner_regression",
             "owner_name": "Store Owner", "password": OWNER_PASSWORD,
-            "plan": "Business",
+            "plan": "PRO",
         }))["store_id"]
-        self.ok(self.admin.post(f"/api/stores/{store}/plan",json={"plan":"Premium"}))
+        self.ok(self.admin.post(f"/api/stores/{store}/plan",json={"plan":"PRO"}))
         self.ok(self.admin.post(f"/api/stores/{store}/modules",json={"module":"debts","enabled":True}))
         owner=TestClient(server.app)
         self.ok(owner.post("/api/login",json={"username":"owner_regression","password":OWNER_PASSWORD}))
@@ -205,7 +205,7 @@ class HandlersRegression(unittest.TestCase):
         for suffix in ("alpha", "beta"):
             shop_id = self.ok(self.admin.post("/api/stores", json={
                 "name": f"Isolated {suffix}", "username": f"owner_{suffix}",
-                "owner_name": f"Owner {suffix}", "password": OWNER_PASSWORD, "plan": "Business"
+                "owner_name": f"Owner {suffix}", "password": OWNER_PASSWORD, "plan": "PRO"
             }))["store_id"]
             shop_client = TestClient(server.app)
             self.ok(shop_client.post("/api/login", json={
@@ -314,7 +314,7 @@ class HandlersRegression(unittest.TestCase):
         # Batch update must reject invalid values without saving a partial result.
         shop = self.ok(self.admin.post("/api/stores", json={
             "name": "Atomic Test Store", "username": "owner_atomic",
-            "owner_name": "Atomic Owner", "password": OWNER_PASSWORD, "plan": "Business"
+            "owner_name": "Atomic Owner", "password": OWNER_PASSWORD, "plan": "PRO"
         }))["store_id"]
         modules = {
             "debts": False, "returns": True, "analytics": True, "delivery": False,
@@ -356,7 +356,7 @@ class HandlersRegression(unittest.TestCase):
     def test_09_seller_warehouse_manager_permission_boundaries(self):
         sid = self.ok(self.admin.post("/api/stores", json={
             "name": "Role boundaries", "username": "owner_roles",
-            "owner_name": "Owner Roles", "password": OWNER_PASSWORD, "plan": "Business"
+            "owner_name": "Owner Roles", "password": OWNER_PASSWORD, "plan": "PRO"
         }))["store_id"]
         owner = TestClient(server.app)
         self.ok(owner.post("/api/login", json={
@@ -413,7 +413,7 @@ class HandlersRegression(unittest.TestCase):
         replacement = "SessionUpdatedOnly2026!"
         self.ok(self.admin.post("/api/stores",json={
             "name":"Remembered Session Test Shop","username":username,
-            "owner_name":"Cookie Session Test","password":original,"plan":"Business"
+            "owner_name":"Cookie Session Test","password":original,"plan":"PRO"
         }))
         device = TestClient(server.app)
         self.ok(device.post("/api/login",json={"username":username,"password":original}))

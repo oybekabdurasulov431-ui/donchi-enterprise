@@ -27,7 +27,7 @@ from fastapi.testclient import TestClient
 tc=TestClient(server.app)
 assert tc.post("/api/login",json={"username":"admin_smoke","password":ADMIN_PASSWORD}).status_code==200
 res=tc.post("/api/stores",json={"name":"Browser Test Store","username":"owner_smoke",
-    "owner_name":"Owner Test","password":OWNER_PASSWORD,"plan":"Business"})
+    "owner_name":"Owner Test","password":OWNER_PASSWORD,"plan":"PRO"})
 assert res.status_code==200, res.text
 owner_client=TestClient(server.app)
 assert owner_client.post("/api/login",json={"username":"owner_smoke","password":OWNER_PASSWORD}).status_code==200
