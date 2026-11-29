@@ -110,9 +110,25 @@ try:
             if username=="admin_smoke":
                 # No more long, overlapping fixed settings button.
                 page.locator('[data-a="nav"][data-v="platform"]').click()
-                page.locator('.donchi-insight-card').first.wait_for(timeout=5000)
-                assert page.get_by_text("Render Free").count()==0
+                page.locator('.sa5-hero h1').wait_for(timeout=5000)
+                assert page.locator('.sa5-kpi').count()==4
+                assert page.locator('.sa5-store-row').count()==1
                 assert page.locator('.donchi-settings-link').count()==1
+                assert page.get_by_text("Render Free").count()==0
+                assert page.locator('.sa5-plan-paid').first.inner_text()=="PRO"
+                page.locator('#sa5-search').fill("nonexistent-shop")
+                assert page.locator('.sa5-store-row:visible').count()==0
+                assert page.locator('#sa5-visible').inner_text()=="0"
+                page.locator('#sa5-search').fill("Browser Test")
+                assert page.locator('.sa5-store-row:visible').count()==1
+                page.locator('#sa5-plan').select_option("START")
+                assert page.locator('.sa5-store-row:visible').count()==0
+                page.locator('#sa5-plan').select_option("PRO")
+                assert page.locator('.sa5-store-row:visible').count()==1
+                with page.expect_download(timeout=7000) as download:
+                    page.locator('#sa5-export').click()
+                assert download.value.suggested_filename=="donchi-super-admin-stores.csv"
+                assert not errors, errors
                 api_status=[]
                 page.on("response",lambda response: api_status.append([response.status,response.url]) if "/api/" in response.url else None)
                 resp=page.goto(url+"/platform/settings.html",wait_until="domcontentloaded")
