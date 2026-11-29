@@ -1,0 +1,29 @@
+/* MEZON brand layer — presentation only. No POS, access-control or finance behavior changes. */
+:root{
+ --bg:#F4F7FC;--surface:#FFFFFF;--surface2:#F7F9FE;--surface3:#EDF3FB;
+ --text:#102A50;--muted:#7185A1;--stroke:#E1E9F4;
+ --accent:#117EE4;--accent-dark:#0E5CB5;--accent-bg:#E8F4FF;
+ --nav:#0B234A;--nav2:#123869;
+ --blue:#148DEA;--shadow:0 10px 32px rgba(12,44,90,.06);
+}
+html[data-theme=dark]{
+ --bg:#08152A;--surface:#101F36;--surface2:#142A46;--surface3:#1A3454;
+ --text:#EDF6FF;--muted:#A5B8D1;--stroke:#294663;
+ --accent:#4CAEFF;--accent-dark:#8FD0FF;--accent-bg:#113F67;
+ --nav:#07172F;--nav2:#102E56;
+ --shadow:0 12px 36px rgba(0,0,0,.22);
+}
+.boot-logo,.brand-mark{background:linear-gradient(145deg,#F8FCFF,#E8F3FF)!important;box-shadow:0 7px 24px rgba(9,68,136,.16)!important}
+.boot-logo img,.brand-mark img{width:100%;height:100%;object-fit:contain}
+.login-left{background:linear-gradient(135deg,#081B3C,#0D3469 60%,#1068AA)!important}
+.login-brand{letter-spacing:.6px}
+.login-brand .brand-mark{overflow:hidden}
+.sidebar{background:linear-gradient(170deg,var(--nav),var(--nav2))!important}
+.brand-text span{color:#51C9FF}
+.store-icon{background:#2B75C638}
+.topbar{border-color:var(--stroke)}
+.btn:not(.secondary):not(.danger){background:var(--accent);border-color:var(--accent);color:white}
+.btn:not(.secondary):not(.danger):hover{background:var(--accent-dark)}
+.top{background:linear-gradient(90deg,#081B3C,#10427B)!important}
+.top .logo span{color:#4CBFF5}
+@media(max-width:650px){.login-left{padding:28px!important}}
