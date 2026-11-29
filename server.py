@@ -184,6 +184,8 @@ def store_from(request, user, db, allowed=None):
     shop = onerow(db,'SELECT * FROM stores WHERE id=?',(store_id,))
     if not shop: http(404,'Do‘kon topilmadi')
     if shop['status'] != 'active': http(403,'Do‘kon faol emas')
+    if request.method not in ('GET','HEAD','OPTIONS'):
+        saas_require_active(db,shop['id'],onerow,http)
     return shop
 
 def audit(db, store_id, user, event, details):
@@ -238,7 +240,7 @@ seed()
 
 class Login(BaseModel): username:str; password:str; totp:Optional[str]=None
 class ChangePassword(BaseModel): old_password:str; new_password:str; totp:Optional[str]=None
-class StoreCreate(BaseModel): name:str; username:str; owner_name:str; password:str; plan:str='Start'
+class StoreCreate(BaseModel): name:str; username:str; owner_name:str; password:str; plan:str='START'
 class ProductIn(BaseModel): name:str; sku:str; category:str=''; unit:str='qop'; price:float; cost:float=0; stock:float=0; min_stock:float=0
 class CustomerIn(BaseModel): id:Optional[str]=None; name:str; phone:str=''; address:str=''; customer_type:str='person'
 class LineIn(BaseModel): product_id:str; qty:float; unit_price:Optional[float]=None
@@ -266,6 +268,7 @@ def money(n):
     if isinstance(n,bool) or not isinstance(n,(int,float)) or not math.isfinite(n) or n < 0 or n > 1e12: http(422,'Summa noto‘g‘ri')
     return round(float(n),2)
 
+from saas_subscriptions import PLANS as SAAS_PLANS, require_limit as saas_require_limit, require_module as saas_require_module, require_active as saas_require_active, add_subscription as saas_add_subscription
 MODULES=('debts','returns','analytics','delivery','finance','crm','branches','telegram','insights')
 
 def features_for(db,store_id):
@@ -275,6 +278,7 @@ def features_for(db,store_id):
     return flags
 
 def require_feature(db,store,module):
+    saas_require_module(db,store['id'],module,onerow,http)
     if not features_for(db,store['id'])[module]:
         http(403,'Bu modul Super Admin tomonidan ushbu do‘konda o‘chirilgan')
 
@@ -484,15 +488,16 @@ def create_store(payload:StoreCreate,user=Depends(get_user)):
     name=clean_name(payload.name)
     login_name=clean_name(payload.username,40).lower()
     if not re.fullmatch(r'[a-z0-9_.-]{3,40}',login_name): http(422,'Login faqat a-z, 0-9 va ._- belgilaridan iborat bo‘lsin')
-    if payload.plan not in ('Start','Business','Premium','Enterprise'): http(422,'Bunday tarif mavjud emas')
+    if payload.plan.strip().upper() not in SAAS_PLANS: http(422,'Tarif START, PLUS yoki PRO bo‘lishi kerak')
     if len(payload.password)<10: http(422,'Parol kamida 10 belgidan iborat bo‘lsin')
     with connection(write=True) as db:
         if onerow(db,'SELECT id FROM users WHERE username=?',(login_name,)): http(409,'Bu login band')
         store_id=uid()
-        db.execute('INSERT INTO stores VALUES(?,?,?,?,?,?,?,?)',(store_id,name,'','','',payload.plan[:30],'active',now()))
+        db.execute('INSERT INTO stores VALUES(?,?,?,?,?,?,?,?)',(store_id,name,'','','',payload.plan.strip().upper(),'active',now()))
         bid=uid();db.execute('INSERT INTO branches VALUES(?,?,?,?,?,?)',(bid,store_id,'Asosiy filial','',1,now()))
         db.execute('INSERT INTO users(id,username,full_name,password_hash,role,store_id,active,created_at) VALUES(?,?,?,?,?,?,?,?)',(uid(),login_name,clean_name(payload.owner_name),pwdhash(payload.password),'owner',store_id,1,now()))
-        audit(db,store_id,user,'STORE_CREATED',{'name':name})
+        saas_add_subscription(db,store_id,payload.plan.strip().upper(),7,user['id'],uid,now)
+        audit(db,store_id,user,'STORE_CREATED',{'name':name,'trial_days':7})
     return {'ok':True,'store_id':store_id}
 
 @app.post('/api/stores/{store_id}/status')
@@ -509,11 +514,11 @@ def set_store_status(store_id:str,payload:dict=Body(...),user=Depends(get_user))
 @app.post('/api/stores/{store_id}/plan')
 def set_store_plan(store_id:str,payload:StorePlan,user=Depends(get_user)):
     role(user,['superadmin'])
-    if payload.plan not in ('Start','Business','Premium','Enterprise'):http(422,'Tarif noto‘g‘ri')
+    if payload.plan.strip().upper() not in SAAS_PLANS:http(422,'Tarif START, PLUS yoki PRO bo‘lishi kerak')
     with connection(write=True) as db:
         if not onerow(db,'SELECT id FROM stores WHERE id=?',(store_id,)):http(404,'Do‘kon topilmadi')
-        db.execute('UPDATE stores SET plan=? WHERE id=?',(payload.plan,store_id))
-        audit(db,store_id,user,'STORE_PLAN',{'plan':payload.plan})
+        saas_add_subscription(db,store_id,payload.plan.strip().upper(),30,user['id'],uid,now)
+        audit(db,store_id,user,'STORE_PLAN',{'plan':payload.plan.strip().upper(),'days':30,'payment_verified':False})
     return {'ok':True}
 
 @app.post('/api/stores/{store_id}/modules')
@@ -559,6 +564,7 @@ def add_user(payload:UserIn,request:Request,user=Depends(get_user)):
     with connection(write=True) as db:
         store=store_from(request,user,db)
         if onerow(db,'SELECT id FROM users WHERE username=?',(login_name,)):http(409,'Bu login band')
+        saas_require_limit(db,store['id'],'users',onerow,http)
         db.execute('INSERT INTO users(id,username,full_name,password_hash,role,store_id,active,created_at) VALUES(?,?,?,?,?,?,?,?)',(uid(),login_name,clean_name(payload.full_name),pwdhash(payload.password),payload.role,store['id'],1,now()))
         audit(db,store['id'],user,'USER_CREATED',{'username':login_name,'role':payload.role})
     return {'ok':True}
@@ -573,6 +579,8 @@ def update_user_status(user_id:str,payload:dict,request:Request,user=Depends(get
         if not u:http(404,'Xodim topilmadi')
         active=payload.get('active')
         if not isinstance(active,bool):http(422,'active qiymati kerak')
+        if active and not u['active']:
+            saas_require_limit(db,store['id'],'users',onerow,http)
         db.execute('UPDATE users SET active=?,session_version=session_version+1 WHERE id=?',(int(active),user_id))
         audit(db,store['id'],user,'USER_STATUS',{'id':user_id,'active':active})
     return {'ok':True}
@@ -582,6 +590,7 @@ def add_product(payload:ProductIn,request:Request,user=Depends(get_user)):
     with connection(write=True) as db:
         store=store_from(request,user,db,['owner','manager'])
         if payload.unit not in ('kg','qop','tonna','dona'):http(422,'O‘lchov noto‘g‘ri')
+        saas_require_limit(db,store['id'],'products',onerow,http)
         qty=money(payload.stock); minimum=money(payload.min_stock); price=money(payload.price); cost=money(payload.cost)
         pid=uid()
         try: db.execute('INSERT INTO products VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(pid,store['id'],clean_name(payload.name),clean_name(payload.sku,40),payload.category[:70],payload.unit,price,cost,qty,minimum,1,now()))
@@ -909,6 +918,7 @@ __import__('supplier_ledger').install(app)
 __import__('history_notifications').install(app)
 __import__('catalog_contacts').install(app)
 __import__('enterprise_v4').install(app, get_user, connection, allrows, onerow, role, http, now)
+__import__('saas_subscriptions').install(app,connection,get_user,role,onerow,allrows,audit,uid,now,http)
 
 @app.get('/api/health')
 def health():
