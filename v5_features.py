@@ -149,6 +149,8 @@ def install(app):
     def new_branch(payload:BranchIn,request:Request,user=Depends(get_user)):
         with connection(write=True) as db:
             shop=store_from(request,user,db,['owner']);require_feature(db,shop,'branches')
+            from saas_subscriptions import require_limit
+            require_limit(db,shop['id'],'branches',onerow,http)
             bid=uid();db.execute('INSERT INTO branches VALUES(?,?,?,?,?,?)',(bid,shop['id'],clean_name(payload.name),payload.address[:240],0,now()))
             audit(db,shop['id'],user,'BRANCH_CREATED',{'name':payload.name})
             return {'ok':True,'id':bid}
