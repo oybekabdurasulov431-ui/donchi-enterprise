@@ -51,7 +51,7 @@ def main():
             region_name=env["S3_REGION"],
             aws_access_key_id=env["S3_ACCESS_KEY_ID"],
             aws_secret_access_key=env["S3_SECRET_ACCESS_KEY"],
-            config=Config(s3={"addressing_style": "path"}, retries={"max_attempts": 3}),
+            config=Config(s3={"addressing_style": "virtual"}, retries={"max_attempts": 3}),
         )
         client.upload_file(str(output), env["S3_BUCKET"], key)
         remote = client.head_object(Bucket=env["S3_BUCKET"], Key=key)
