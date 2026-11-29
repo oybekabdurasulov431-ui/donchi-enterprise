@@ -1,4 +1,4 @@
-/* DONCHI Super Admin settings (only /platform/). No external dependencies. */
+/* MEZON Super Admin settings (only /platform/). No external dependencies. */
 'use strict';
 const PA={data:null,tab:'profile',secret:null,logo:null};
 const PA_TABS=[['profile','Profil'],['security','Xavfsizlik'],['brand','Platforma'],['plans','Tariflar'],['notifications','Bildirishnomalar'],['audit','Audit'],['backup','Zaxira nusxa'],['monitor','Monitoring']];

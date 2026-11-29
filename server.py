@@ -190,8 +190,24 @@ def audit(db, store_id, user, event, details):
     db.execute('INSERT INTO audit(id,store_id,user_id,username,action,details,created_at) VALUES(?,?,?,?,?,?,?)',
                (uid(),store_id,user['id'] if user else None,user['username'] if user else 'system',event,json.dumps(details,ensure_ascii=False)[:2000],now()))
 
+STORE_UNIT_PROFILES = {
+    "feed": {"label": "Yem va ozuqa", "units": ["qop","kg","tonna","dona","litr"]},
+    "metal": {"label": "Metall va temir", "units": ["metr","kg","tonna","dona","m²","list"]},
+    "construction": {"label": "Qurilish mollari", "units": ["dona","qop","kg","metr","m²","m³","litr"]},
+    "grocery": {"label": "Oziq-ovqat", "units": ["dona","kg","gramm","litr","ml","quti"]},
+    "auto": {"label": "Avtozapchast", "units": ["dona","juft","komplekt","to‘plam","litr"]},
+    "furniture": {"label": "Mebel", "units": ["dona","komplekt","metr","m²"]},
+    "clothing": {"label": "Kiyim-kechak", "units": ["dona","juft","komplekt"]},
+    "phone": {"label": "Telefon va aksessuar", "units": ["dona","komplekt","quti"]},
+    "electrical": {"label": "Elektr jihozlari", "units": ["dona","metr","rulon","komplekt"]},
+    "agriculture": {"label": "Qishloq xo‘jaligi", "units": ["dona","kg","tonna","qop","litr"]},
+    "chemicals": {"label": "Maishiy kimyo", "units": ["dona","quti","litr","ml","kg"]},
+    "household": {"label": "Uy-ro‘zg‘or", "units": ["dona","juft","komplekt","quti"]},
+}
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS stores(id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT DEFAULT '', address TEXT DEFAULT '', logo TEXT DEFAULT '', plan TEXT DEFAULT 'Business', status TEXT DEFAULT 'active', created_at TEXT);
+CREATE TABLE IF NOT EXISTS store_unit_profiles(store_id TEXT PRIMARY KEY REFERENCES stores(id), store_type TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS device_sessions(token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), session_version INTEGER NOT NULL, created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked_at INTEGER);
 CREATE INDEX IF NOT EXISTS idx_device_sessions_user ON device_sessions(user_id,expires_at);
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, full_name TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL, store_id TEXT REFERENCES stores(id), active INTEGER NOT NULL DEFAULT 1, created_at TEXT);
@@ -238,7 +254,7 @@ seed()
 
 class Login(BaseModel): username:str; password:str; totp:Optional[str]=None
 class ChangePassword(BaseModel): old_password:str; new_password:str; totp:Optional[str]=None
-class StoreCreate(BaseModel): name:str; username:str; owner_name:str; password:str; plan:str='Start'
+class StoreCreate(BaseModel): name:str; username:str; owner_name:str; password:str; plan:str='Start'; store_type:str='feed'
 class ProductIn(BaseModel): name:str; sku:str; category:str=''; unit:str='qop'; price:float; cost:float=0; stock:float=0; min_stock:float=0
 class CustomerIn(BaseModel): id:Optional[str]=None; name:str; phone:str=''; address:str=''; customer_type:str='person'
 class LineIn(BaseModel): product_id:str; qty:float; unit_price:Optional[float]=None
@@ -451,7 +467,11 @@ def bootstrap(request:Request,user=Depends(get_user)):
                 (SELECT COALESCE(SUM(subtotal),0) FROM sales x WHERE x.store_id=s.id) -
                 (SELECT COALESCE(SUM(total),0) FROM sale_returns r WHERE r.store_id=s.id) AS revenue
                 FROM stores s ORDER BY s.created_at DESC""")
-            for shop in platform:shop['features']=features_for(db,shop['id'])
+            profiles = {p['store_id']:p['store_type'] for p in allrows(db,'SELECT store_id,store_type FROM store_unit_profiles')}
+            for shop in platform:
+                shop['features']=features_for(db,shop['id'])
+                shop['store_type']=profiles.get(shop['id'],'feed')
+                shop['units']=STORE_UNIT_PROFILES.get(shop['store_type'],STORE_UNIT_PROFILES['feed'])['units']
             releases=allrows(db,'SELECT * FROM releases ORDER BY created_at DESC LIMIT 100')
             inquiries=allrows(db,'SELECT * FROM demo_inquiries ORDER BY created_at DESC LIMIT 300')
             return {'user':user,'stores':stores,'data':{'platform':platform,'releases':releases,'inquiries':inquiries},'server_time':now()}
@@ -485,14 +505,16 @@ def create_store(payload:StoreCreate,user=Depends(get_user)):
     login_name=clean_name(payload.username,40).lower()
     if not re.fullmatch(r'[a-z0-9_.-]{3,40}',login_name): http(422,'Login faqat a-z, 0-9 va ._- belgilaridan iborat bo‘lsin')
     if payload.plan not in ('Start','Business','Premium','Enterprise'): http(422,'Bunday tarif mavjud emas')
+    if payload.store_type not in STORE_UNIT_PROFILES: http(422,'Do‘kon turi noto‘g‘ri')
     if len(payload.password)<10: http(422,'Parol kamida 10 belgidan iborat bo‘lsin')
     with connection(write=True) as db:
         if onerow(db,'SELECT id FROM users WHERE username=?',(login_name,)): http(409,'Bu login band')
         store_id=uid()
         db.execute('INSERT INTO stores VALUES(?,?,?,?,?,?,?,?)',(store_id,name,'','','',payload.plan[:30],'active',now()))
+        db.execute('INSERT INTO store_unit_profiles(store_id,store_type) VALUES(?,?)',(store_id,payload.store_type))
         bid=uid();db.execute('INSERT INTO branches VALUES(?,?,?,?,?,?)',(bid,store_id,'Asosiy filial','',1,now()))
         db.execute('INSERT INTO users(id,username,full_name,password_hash,role,store_id,active,created_at) VALUES(?,?,?,?,?,?,?,?)',(uid(),login_name,clean_name(payload.owner_name),pwdhash(payload.password),'owner',store_id,1,now()))
-        audit(db,store_id,user,'STORE_CREATED',{'name':name})
+        audit(db,store_id,user,'STORE_CREATED',{'name':name,'store_type':payload.store_type})
     return {'ok':True,'store_id':store_id}
 
 @app.post('/api/stores/{store_id}/status')

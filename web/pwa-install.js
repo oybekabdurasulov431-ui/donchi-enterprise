@@ -44,7 +44,7 @@
     veil.id='donchi-install-guide';veil.className='donchi-install-overlay';
     veil.innerHTML='<section class="donchi-install-card" role="dialog" aria-modal="true" aria-labelledby="donchi-install-title">'+
       '<div class="install-symbol" aria-hidden="true">D</div>'+
-      '<h2 id="donchi-install-title">DONCHI ilovasini o‘rnatish</h2>'+
+      '<h2 id="donchi-install-title">MEZON ilovasini o‘rnatish</h2>'+
       '<p>'+(ios?
       'iPhone yoki iPad’da Safari’ning <b>Ulashish (Share)</b> tugmasini bosing va <b>Add to Home Screen / Asosiy ekranga qo‘shish</b> bandini tanlang.':
       'Brauzer menyusidan <b>Install app / Ilovani o‘rnatish</b> yoki <b>Asosiy ekranga qo‘shish</b> bandini tanlang. Bu brauzerga va qurilmaga bog‘liq.')+
@@ -58,7 +58,7 @@
     veil.querySelector('button').focus();
   }
   async function install(){
-    if(installed){showToast('DONCHI ilova sifatida ochilgan');return}
+    if(installed){showToast('MEZON ilova sifatida ochilgan');return}
     if(!promptEvent){showGuide();return}
     const event=promptEvent;promptEvent=null;
     try{
@@ -79,7 +79,7 @@
   });
   window.addEventListener('appinstalled',()=>{
     promptEvent=null;installed=true;refresh();
-    showToast('DONCHI muvaffaqiyatli o‘rnatildi');
+    showToast('MEZON muvaffaqiyatli o‘rnatildi');
   });
   document.addEventListener('click',event=>{
     const target=event.target.closest('[data-a="install-app"]');
