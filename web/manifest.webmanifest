@@ -1,13 +1,13 @@
 {
   "id": "/app/",
-  "name": "DONCHI Enterprise 2.0",
-  "short_name": "DONCHI",
-  "description": "Do‘konlar uchun savdo, ombor va nasiya boshqaruv platformasi",
+  "name": "MEZON — Biznes boshqaruv platformasi",
+  "short_name": "MEZON",
+  "description": "Savdo, ombor, kassa va nasiya boshqaruvi — barcha turdagi do‘konlar uchun",
   "start_url": "/app/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#08362f",
-  "theme_color": "#087f6d",
+  "background_color": "#F6FAFF",
+  "theme_color": "#0C346A",
   "orientation": "any",
   "categories": [
     "business",
