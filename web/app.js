@@ -103,6 +103,7 @@ async function load(){
     }
     state.data=result.data;state.stores=result.stores||[];
     if(can('owner','manager','warehouse')){try{await refreshCategories()}catch(e){console.warn('Categories unavailable',e)}}
+    if(state.data?.store_type==='feed'&&navigator.onLine){await loadFeedCatalog()}
     if(can('owner','manager')){try{state.dayOverview=await request('/v6/today')}catch(e){console.warn('Daily overview unavailable',e)}}
     if(can('owner','manager')){try{await refreshNotifications()}catch(e){console.warn('Notifications unavailable',e)}}
     state.branchId=result.data?.branch_id||null;
@@ -571,7 +572,7 @@ async function doAction(el){const a=el.dataset.a,mid=el.dataset.id;
   if(a==='mobile-toggle'||a==='mobile-close'){state.mobileNav=a==='mobile-toggle'?!state.mobileNav:false;render();return}
   if(a.startsWith('pa-')){await window.platformSettingsAction(el);return}
   if(a==='nav'){state.view=el.dataset.v;state.query='';state.mobileNav=false;if(state.view==='companies')await refreshCompanies();
-     if(state.view==='feed-panel')await loadFeedCatalog();
+     if(state.view==='feed-panel'||(state.view==='pos'&&state.data?.store_type==='feed'))await loadFeedCatalog();
     if(state.view==='categories')await refreshCategories();
     if(state.view==='notifications')await refreshNotifications();
     if(state.view==='sales-history')await refreshSalesHistory(true);
@@ -618,10 +619,10 @@ async function doAction(el){const a=el.dataset.a,mid=el.dataset.id;
   if(a==='go-companies'){state.view='companies';await refreshCompanies();render();return}
   if(a==='user-status'){const active=el.dataset.status!=='1';if(!confirm('Xodim holatini o‘zgartirasizmi?'))return;await mutate('/users/'+mid+'/status',{active});toast('Xodim holati yangilandi');return}
   if(a==='delete-product'){if(!confirm('Mahsulotni o‘chirasizmi? Savdo tarixi saqlanadi.'))return;await mutate('/products/'+mid,undefined,{method:'DELETE'});toast('Mahsulot o‘chirildi');return}
-  if(a==='cart-add'){const p=state.data.products.find(x=>x.id===mid);if(!p||num(state.cart[mid])+1>(state.data.branch_stock?.[mid]??p.stock))return toast('Mahsulot qoldig‘i yetarli emas',true);state.cart[mid]=num(state.cart[mid])+1;render();return}
-  if(a==='cart-minus'){state.cart[mid]=Math.max(0,num(state.cart[mid])-1);if(!state.cart[mid])delete state.cart[mid];render();return}
-  if(a==='cart-remove'){delete state.cart[mid];delete state.cartPrices[mid];render();return}
-  if(a==='cart-clear'){state.cart={};state.cartPrices={};render();return}
+  if(a==='cart-add'){const p=state.data.products.find(x=>x.id===mid);if(!p||num(state.cart[mid])+1>(state.data.branch_stock?.[mid]??p.stock))return toast('Mahsulot qoldig‘i yetarli emas',true);state.cart[mid]=num(state.cart[mid])+1;applyFeedPrice(mid);render();return}
+  if(a==='cart-minus'){state.cart[mid]=Math.max(0,num(state.cart[mid])-1);if(!state.cart[mid]){delete state.cart[mid];feedManualPrices.delete(mid)}else applyFeedPrice(mid);render();return}
+  if(a==='cart-remove'){delete state.cart[mid];delete state.cartPrices[mid];feedManualPrices.delete(mid);render();return}
+  if(a==='cart-clear'){state.cart={};state.cartPrices={};feedManualPrices.clear();render();return}
   if(a==='pay-mode'){state.payMode=el.dataset.mode;render();return}
   if(a==='make-sale'){await makeSale();return}
   if(a==='print-receipt'){printReceipt();return}
@@ -685,8 +686,8 @@ document.addEventListener('submit',async e=>{
 });
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='pa-logo-file'){await window.platformSettingsLogoChange(t.files[0]);return}
- if(t.dataset.priceId){const price=Number(t.value);if(!Number.isFinite(price)||price<=0){delete state.cartPrices[t.dataset.priceId];toast('Sotuv narxi musbat bo‘lsin',true)}else state.cartPrices[t.dataset.priceId]=Math.round(price*100)/100;render();return}
- if(t.dataset.qtyId){const p=state.data.products.find(x=>x.id===t.dataset.qtyId);const q=Number(t.value);if(!p||!Number.isFinite(q)||q<=0||q>(state.data.branch_stock?.[p.id]??p.stock)){toast('Miqdor ombor qoldig‘idan oshmasin',true);render();return}state.cart[p.id]=Math.round(q*100)/100;render();return}
+ if(t.dataset.priceId){const price=Number(t.value);if(!Number.isFinite(price)||price<=0){delete state.cartPrices[t.dataset.priceId];toast('Sotuv narxi musbat bo‘lsin',true)}else {state.cartPrices[t.dataset.priceId]=Math.round(price*100)/100;feedManualPrices.add(t.dataset.priceId)}render();return}
+ if(t.dataset.qtyId){const p=state.data.products.find(x=>x.id===t.dataset.qtyId);const q=Number(t.value);if(!p||!Number.isFinite(q)||q<=0||q>(state.data.branch_stock?.[p.id]??p.stock)){toast('Miqdor ombor qoldig‘idan oshmasin',true);render();return}state.cart[p.id]=Math.round(q*100)/100;applyFeedPrice(p.id);render();return}
  if(t.dataset.planId){try{await mutate('/stores/'+t.dataset.planId+'/plan',{plan:t.value});toast('Tarif yangilandi')}catch(e){toast(e.message,true)}return}
  if(t.dataset.leadId){try{await mutate('/platform/inquiries/'+t.dataset.leadId+'/status',{status:t.value});toast('Murojaat holati yangilandi')}catch(e){toast(e.message,true)}return}
  if(t.id==='store-select'){await switchShop(t.value);return}
