@@ -294,6 +294,12 @@ def require_feature(db,store,module):
     if not features_for(db,store['id'])[module]:
         http(403,'Bu modul Super Admin tomonidan ushbu do‘konda o‘chirilgan')
 
+def store_units(db,store_id):
+    profile=onerow(db,'SELECT store_type FROM store_unit_profiles WHERE store_id=?',(store_id,))
+    kind=profile['store_type'] if profile else 'feed'
+    return STORE_UNIT_PROFILES.get(kind,STORE_UNIT_PROFILES['feed'])['units']
+
+
 def summarize(db,store):
     store_id=store['id']
     p=allrows(db,'SELECT * FROM products WHERE store_id=? AND active=1 ORDER BY name',(store_id,))
@@ -477,6 +483,9 @@ def bootstrap(request:Request,user=Depends(get_user)):
             return {'user':user,'stores':stores,'data':{'platform':platform,'releases':releases,'inquiries':inquiries},'server_time':now()}
         store=store_from(request,user,db)
         data=summarize(db,store)
+        profile=onerow(db,'SELECT store_type FROM store_unit_profiles WHERE store_id=?',(store['id'],))
+        data['store_type']=profile['store_type'] if profile else 'feed'
+        data['allowed_units']=STORE_UNIT_PROFILES.get(data['store_type'],STORE_UNIT_PROFILES['feed'])['units']
         extra=extra_summary(db,store,request.headers.get('X-Branch-ID'))
         data.update(extra)
         data['smart_insights']=smart_insights(data)
@@ -603,7 +612,7 @@ def update_user_status(user_id:str,payload:dict,request:Request,user=Depends(get
 def add_product(payload:ProductIn,request:Request,user=Depends(get_user)):
     with connection(write=True) as db:
         store=store_from(request,user,db,['owner','manager'])
-        if payload.unit not in ('kg','qop','tonna','dona'):http(422,'O‘lchov noto‘g‘ri')
+        if payload.unit not in store_units(db,store['id']):http(422,'Bu do‘kon uchun o‘lchov birligi noto‘g‘ri')
         qty=money(payload.stock); minimum=money(payload.min_stock); price=money(payload.price); cost=money(payload.cost)
         pid=uid()
         try: db.execute('INSERT INTO products VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(pid,store['id'],clean_name(payload.name),clean_name(payload.sku,40),payload.category[:70],payload.unit,price,cost,qty,minimum,1,now()))
@@ -619,7 +628,7 @@ def update_product(pid:str,payload:ProductIn,request:Request,user=Depends(get_us
         store=store_from(request,user,db,['owner','manager'])
         p=onerow(db,'SELECT * FROM products WHERE id=? AND store_id=? AND active=1',(pid,store['id']))
         if not p: http(404,'Mahsulot topilmadi')
-        if payload.unit not in ('kg','qop','tonna','dona'):http(422,'O‘lchov noto‘g‘ri')
+        if payload.unit not in store_units(db,store['id']):http(422,'Bu do‘kon uchun o‘lchov birligi noto‘g‘ri')
         try:
             db.execute('UPDATE products SET name=?,sku=?,category=?,unit=?,price=?,cost=?,min_stock=? WHERE id=?',(clean_name(payload.name),clean_name(payload.sku,40),payload.category[:70],payload.unit,money(payload.price),money(payload.cost),money(payload.min_stock),pid))
         except INTEGRITY_ERRORS: http(409,'SKU band')
@@ -928,6 +937,7 @@ def update_inquiry(inquiry_id:str,payload:InquiryStatus,user=Depends(get_user)):
 
 extra_summary,smart_insights,branch_for,stock_at,adjust_branch,consume_lots = __import__('v5_features').install(app)
 __import__('supplier_ledger').install(app)
+__import__('feed_profile').install(app)
 __import__('history_notifications').install(app)
 __import__('catalog_contacts').install(app)
 
