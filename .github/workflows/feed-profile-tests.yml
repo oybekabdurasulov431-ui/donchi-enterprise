@@ -1,0 +1,33 @@
+name: MEZON Feed Profile tests
+on:
+  push:
+    branches:
+      - feature/mezon-feed-store-modules
+  pull_request:
+    paths:
+      - 'feed_profile.py'
+      - 'server.py'
+      - 'web/feed-panel.js'
+      - 'web/app.js'
+      - 'tests/test_feed_profile.py'
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Compile Python
+        run: python -m compileall -q server.py feed_profile.py tests/test_feed_profile.py
+      - name: Check Javascript syntax
+        run: |
+          node --check web/app.js
+          node --check web/feed-panel.js
+      - name: Feed API isolation and tier pricing
+        run: python -m unittest discover -s tests -p 'test_feed_profile.py' -v
