@@ -37,8 +37,9 @@ class FeedProfileTests(unittest.TestCase):
                         db.execute('INSERT INTO store_unit_profiles VALUES(?,?)',(sid,kind))
                     db.execute('INSERT INTO products(id,store_id,name,sku,unit,price,cost,stock,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
                                (product_id,feed_id,'Arpa un','A001','qop',180000,150000,50,now()))
-                assert 'qop' in store_units(connection(),feed_id)
-                assert 'metr' in store_units(connection(),metal_id)
+                with connection() as db:
+                    assert 'qop' in store_units(db,feed_id)
+                    assert 'metr' in store_units(db,metal_id)
                 owner={'id':'owner1','role':'owner','store_id':feed_id,'username':'test'}
                 stranger={'id':'owner2','role':'owner','store_id':metal_id,'username':'test2'}
                 catalog=route('/api/feed/catalog','GET')(request(),owner)
