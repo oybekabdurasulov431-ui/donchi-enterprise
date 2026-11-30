@@ -49,3 +49,14 @@ async function feedAction(el,a,mid){
  }
  return false
 }
+
+/* Default quote in the existing POS; cashiers can still override manually. */
+const feedManualPrices=new Set();
+function applyFeedPrice(productId){
+ if(state.data?.store_type!=='feed'||feedManualPrices.has(productId))return;
+ const item=feedState.catalog.find(x=>x.id===productId);
+ if(!item)return;
+ const qty=num(state.cart[productId]),minimum=num(item.wholesale_min_qty)||10;
+ const price=qty>=minimum?num(item.wholesale_price):num(item.retail_price);
+ if(price>0)state.cartPrices[productId]=price;
+}
