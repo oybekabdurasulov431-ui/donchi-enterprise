@@ -448,7 +448,8 @@ class HandlersRegression(unittest.TestCase):
         self.assertEqual(self.admin.get("/icon-192.png").content[:8],b"\x89PNG\r\n\x1a\n")
         source=self.admin.get("/sw.js").text
         self.assertIn("url.pathname.startsWith('/api/')",source)
-        self.assertIn("donchi-enterprise-v2.3.3",source)
+        self.assertIn("mezon-enterprise-v3.1-feed",source)
+        self.assertIn("/feed-panel.js?v=mezon-feed-1",source)
 
 
 if __name__=="__main__":
