@@ -11,7 +11,7 @@ from fastapi import Request, Depends
 # The canonical profile definitions are registered with server.py separately.
 SECTOR_DEFINITIONS = {
  'veterinary': {'label':'Veterinariya dorixonasi','units':['dona','quti','flakon','ml','litr','kg'],
-  'kinds':['Dori buyurtmasi','Yetkazib berish'], 'features':['sector_orders','sector_batches','sector_expiry']},
+  'kinds':['Mijoz xizmati','Yetkazib berish'], 'features':['sector_orders','sector_batches','sector_expiry']},
  'agroshop': {'label':'Urug‘, o‘g‘it va agrodo‘kon','units':['kg','qop','tonna','litr','dona'],
   'kinds':['Fermer buyurtmasi','Optom yetkazish'], 'features':['sector_orders','sector_batches','sector_delivery']},
  'plumbing': {'label':'Santexnika va elektrotexnika','units':['metr','dona','komplekt','rulon','litr'],
@@ -44,7 +44,7 @@ SECTOR_FEATURES = {
 }
 
 KIND_FEATURE = {
- 'Dori buyurtmasi':'sector_orders',
+ 'Mijoz xizmati':'sector_orders',
  'Yetkazib berish':'sector_delivery',
  'Fermer buyurtmasi':'sector_orders',
  'Optom yetkazish':'sector_delivery',
