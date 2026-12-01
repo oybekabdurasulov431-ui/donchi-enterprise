@@ -174,9 +174,9 @@ def install(app):
             require_feature(db,shop,'debts')
             customer=onerow(db,'SELECT * FROM customers WHERE id=? AND store_id=?',(customer_id,shop['id']))
             if not customer:http(404,'Mijoz topilmadi')
-            sales=allrows(db,'SELECT id,created_at,debt AS amount,subtotal FROM sales WHERE store_id=? AND customer_id=? AND debt>0',(shop['id'],customer_id))
+            sales=allrows(db,'SELECT id,created_at,debt AS amount,subtotal FROM sales WHERE store_id=? AND customer_id=? AND debt>0 AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)',(shop['id'],customer_id))
             pays=allrows(db,'SELECT id,created_at,amount,method FROM debt_payments WHERE store_id=? AND customer_id=?',(shop['id'],customer_id))
-            returns=allrows(db,'SELECT id,created_at,credit_reduction AS amount FROM sale_returns WHERE store_id=? AND customer_id=? AND credit_reduction>0',(shop['id'],customer_id))
+            returns=allrows(db,'SELECT id,created_at,credit_reduction AS amount FROM sale_returns WHERE store_id=? AND customer_id=? AND credit_reduction>0 AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sale_returns.sale_id)',(shop['id'],customer_id))
             for sale in sales:
                 sale['items']=allrows(db,'SELECT name,qty,unit,price FROM sale_items WHERE sale_id=?',(sale['id'],))
             timeline=[dict(x,kind='debt') for x in sales]+[dict(x,kind='payment') for x in pays]+[dict(x,kind='return') for x in returns]

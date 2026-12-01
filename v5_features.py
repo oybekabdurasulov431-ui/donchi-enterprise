@@ -189,7 +189,7 @@ def install(app):
     def create_delivery(payload:DeliveryIn,request:Request,user=Depends(get_user)):
         with connection(write=True) as db:
             shop=store_from(request,user,db,['owner','manager','seller']);require_feature(db,shop,'delivery')
-            if payload.sale_id and not onerow(db,'SELECT id FROM sales WHERE id=? AND store_id=?',(payload.sale_id,shop['id'])):http(404,'Savdo topilmadi')
+            if payload.sale_id and not onerow(db,'SELECT id FROM sales WHERE id=? AND store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)',(payload.sale_id,shop['id'])):http(404,'Savdo topilmadi')
             if payload.customer_id and not onerow(db,'SELECT id FROM customers WHERE id=? AND store_id=?',(payload.customer_id,shop['id'])):http(404,'Mijoz topilmadi')
             did=uid();db.execute('INSERT INTO deliveries VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(did,shop['id'],payload.sale_id,payload.customer_id,clean_name(payload.destination,250),payload.driver[:100],payload.phone[:60],money(payload.fee),'new',payload.note[:250],now(),now()))
             audit(db,shop['id'],user,'DELIVERY_CREATED',{'id':did})
@@ -257,7 +257,7 @@ def install(app):
             shop=store_from(request,user,db,['owner']);require_feature(db,shop,'telegram')
             t=onerow(db,'SELECT * FROM telegram_settings WHERE store_id=?',(shop['id'],))
             if not t or not t['enabled'] or not t['chat_id']:http(409,'Telegram chat ID va ruxsatni sozlang')
-            gross=onerow(db,'SELECT COALESCE(SUM(subtotal),0) AS total FROM sales WHERE store_id=? AND created_at>=?',(shop['id'],now()[:10]+'T00:00:00'))['total']
+            gross=onerow(db,'SELECT COALESCE(SUM(subtotal),0) AS total FROM sales WHERE store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id) AND created_at>=?',(shop['id'],now()[:10]+'T00:00:00'))['total']
             text=f"DONCHI hisoboti\n{shop['name']}\nBugungi savdolar (UTC): {gross:,.0f} so‘m\nVaqt: {now()}"
             chat_id=t['chat_id']
         # No token echoed, no chat ID returned. Manual opt-in only, no hidden scheduler.
