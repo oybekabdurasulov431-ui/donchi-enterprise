@@ -776,14 +776,14 @@ def store_export(request:Request,user=Depends(get_user)):
         customers=allrows(db,'SELECT * FROM customers WHERE store_id=?',(sid,))
         sales=allrows(db,'SELECT * FROM sales WHERE store_id=?',(sid,))
         sale_ids=[x['id'] for x in sales]
-        items=allrows(db,'SELECT si.* FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=s.id)',(sid,))
+        items=allrows(db,'SELECT si.* FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.store_id=?',(sid,))
         payments=allrows(db,'SELECT * FROM debt_payments WHERE store_id=?',(sid,))
         movements=allrows(db,'SELECT * FROM movements WHERE store_id=?',(sid,))
         expenses=allrows(db,'SELECT * FROM expenses WHERE store_id=?',(sid,))
         users=allrows(db,'SELECT id,username,full_name,role,store_id,active,created_at FROM users WHERE store_id=?',(sid,))
         shifts=allrows(db,'SELECT * FROM cash_shifts WHERE store_id=?',(sid,))
         refunds=allrows(db,'SELECT * FROM sale_returns WHERE store_id=?',(sid,))
-        returned_items=allrows(db,'SELECT ri.* FROM return_items ri JOIN sale_returns r ON r.id=ri.return_id WHERE r.store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=r.sale_id)',(sid,))
+        returned_items=allrows(db,'SELECT ri.* FROM return_items ri JOIN sale_returns r ON r.id=ri.return_id WHERE r.store_id=?',(sid,))
         branches=allrows(db,'SELECT * FROM branches WHERE store_id=?',(sid,))
         branch_stock=allrows(db,'SELECT * FROM branch_stock WHERE store_id=?',(sid,))
         lots=allrows(db,'SELECT * FROM inventory_lots WHERE store_id=?',(sid,))
@@ -794,7 +794,10 @@ def store_export(request:Request,user=Depends(get_user)):
         transfers=allrows(db,'SELECT * FROM branch_transfers WHERE store_id=?',(sid,))
         telegram=allrows(db,'SELECT * FROM telegram_settings WHERE store_id=?',(sid,))
         logs=allrows(db,'SELECT * FROM audit WHERE store_id=?',(sid,))
-    return {'export_version':4,'exported_at':now(),'store':store,'products':products,'customers':customers,'sales':sales,'sale_items':items,'debt_payments':payments,'movements':movements,'expenses':expenses,'users':users,'cash_shifts':shifts,'sale_returns':refunds,'return_items':returned_items, 'branches':branches, 'branch_stock':branch_stock, 'inventory_lots':lots, 'deliveries':deliveries, 'supplier_bills':supplier_bills, 'supplier_payments':supplier_payments, 'supplier_purchases':supplier_purchases, 'branch_transfers':transfers, 'telegram_settings':telegram, 'audit':logs}
+        sale_voids=allrows(db,'SELECT * FROM mezon_sale_voids WHERE store_id=?',(sid,))
+        attendance=allrows(db,'SELECT * FROM mezon4_attendance WHERE store_id=?',(sid,))
+        feed_price_rules=allrows(db,'SELECT * FROM feed_price_rules WHERE store_id=?',(sid,))
+    return {'export_version':5,'exported_at':now(),'store':store,'products':products,'customers':customers,'sales':sales,'sale_items':items,'debt_payments':payments,'movements':movements,'expenses':expenses,'users':users,'cash_shifts':shifts,'sale_returns':refunds,'return_items':returned_items, 'branches':branches, 'branch_stock':branch_stock, 'inventory_lots':lots, 'deliveries':deliveries, 'supplier_bills':supplier_bills, 'supplier_payments':supplier_payments, 'supplier_purchases':supplier_purchases, 'branch_transfers':transfers, 'telegram_settings':telegram, 'audit':logs, 'sale_voids':sale_voids, 'attendance':attendance, 'feed_price_rules':feed_price_rules}
 
 @app.post('/api/shifts/open')
 def shift_open(payload:ShiftOpen,request:Request,user=Depends(get_user)):
