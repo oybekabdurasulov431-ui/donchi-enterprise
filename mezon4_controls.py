@@ -18,7 +18,7 @@ def install(app):
                         get_user, store_from, open_shift_for, shift_money,
                         adjust_branch, branch_for, require_feature)
 
-    with connection(write=True) as db:
+    with connection() as db:
         db.executescript("""
           CREATE TABLE IF NOT EXISTS mezon_sale_voids (
             sale_id TEXT PRIMARY KEY REFERENCES sales(id),
