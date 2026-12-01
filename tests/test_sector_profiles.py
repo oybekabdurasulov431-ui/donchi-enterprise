@@ -62,7 +62,7 @@ class SectorTests(unittest.TestCase):
     ok(owner.put('/api/v11/sector/orders/'+job+'/status',json={'status':'completed'}))
     ok(owner.put('/api/v11/sector/orders/'+job+'/status',json={'status':'new'}),409)
     ok(owner.put('/api/v11/platform/stores/'+a+'/sectors',
-       json={'features':{'sector_orders':False}},status=403)
+       json={'features':{'sector_orders':False}}),403)
     flags={k:True for k in ka['sector']['available_features']}
     flags['sector_cutting']=False
     ok(admin.put('/api/v11/platform/stores/'+a+'/sectors',json={'features':flags}))
