@@ -30,7 +30,7 @@ SECTOR_DEFINITIONS = {
   'kinds':['Gilam kesish','Gilam yetkazish'], 'features':['sector_orders','sector_cutting','sector_delivery']},
  'kilyonka': {'label':'Kilyonka sexi','units':['metr','rulon','m²','kg','dona','quti'],
   'kinds':['Kilyonka kesish','Rulon buyurtmasi','Kilyonka ishlab chiqarish'],
-  'features':['sector_orders','sector_cutting','sector_production','sector_batches']}
+  'features':['sector_orders','sector_cutting','sector_production','sector_batches','sector_rolls','sector_quality','sector_delivery']}
 }
 SECTOR_FEATURES = {
  'sector_orders':'Buyurtmalar markazi',
@@ -40,7 +40,9 @@ SECTOR_FEATURES = {
  'sector_warranty':'Kafolat va servis',
  'sector_service':'Montaj va xizmatlar',
  'sector_production':'Ishlab chiqarish',
- 'sector_cutting':'Kesim va rulon'
+ 'sector_cutting':'Smart kesim',
+ 'sector_rolls':'Rulonlar markazi',
+ 'sector_quality':'Sifat nazorati'
 }
 
 KIND_FEATURE = {
