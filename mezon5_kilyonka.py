@@ -268,6 +268,35 @@ def install(app):
     EXPORT_TABLES=('kilyonka_rolls','kilyonka_cuts','kilyonka_quality',
                   'k5_materials','k5_batches','k5_consumption','k5_schedules','k5_defects','sector_orders')
 
+
+    @app.get('/api/v13/kilyonka/rolls/{roll_id}/qr')
+    def roll_qr(roll_id:str,request:Request,user=Depends(get_user)):
+        import qrcode
+        import qrcode.image.svg
+        with connection() as db:
+            shop=check(db,request,user,['owner','manager','warehouse','seller'],'sector_rolls')
+            roll=onerow(db,'SELECT id,code FROM kilyonka_rolls WHERE id=? AND store_id=?',
+                         (roll_id,shop['id']))
+            if not roll:http(404,'Rulon topilmadi')
+        # Encode a public, NON-secret roll locator; the real roll details still
+        # require an authenticated session with proper store permissions.
+        url=str(request.base_url).rstrip('/')+'/app/?kilyonka_roll='+roll['id']
+        picture=qrcode.make(url,image_factory=qrcode.image.svg.SvgPathImage,
+                            box_size=7,border=3)
+        svg=picture.to_string()
+        return Response(content=svg,media_type='image/svg+xml',
+                        headers={'Cache-Control':'private, no-store',
+                                 'Content-Disposition':'inline; filename="mezon-roll-qr.svg"'})
+
+    @app.get('/api/v13/kilyonka/rolls/{roll_id}/identify')
+    def identify_roll(roll_id:str,request:Request,user=Depends(get_user)):
+        with connection() as db:
+            shop=check(db,request,user,['owner','manager','warehouse','seller'],'sector_rolls')
+            record=onerow(db,'SELECT * FROM kilyonka_rolls WHERE id=? AND store_id=?',
+                           (roll_id,shop['id']))
+            if not record:http(404,'Rulon topilmadi')
+            return {'roll':record}
+
     @app.get('/api/v13/kilyonka/backup/export')
     def backup_export(request:Request,user=Depends(get_user)):
         with connection() as db:
@@ -278,9 +307,6 @@ def install(app):
                     'exported_at':now(),'tables':snapshot,
                     'restore_verified':False,
                     'note':'Restore is intentionally disabled in production. Verify separately in staging.'}
-
-    class VerifyRequest(BaseModel):
-        snapshot:dict
 
     @app.post('/api/v13/kilyonka/backup/validate')
     def validate_backup(payload:dict,request:Request,user=Depends(get_user)):
