@@ -175,6 +175,9 @@ def install(app):
         if qty<=0:http(422,'Miqdor musbat bo‘lishi kerak')
         with connection(write=True) as db:
             shop=store_from(request,user,db,['owner','manager','warehouse'])
+            sector=__import__('sector_profiles').sector_config(db,shop['id'])
+            if sector['supported'] and not sector['features'].get('sector_batches'):
+                http(403,'Partiyalar moduli bu biznes turida o‘chirilgan')
             if not onerow(db,'SELECT id FROM products WHERE store_id=? AND id=? AND active=1',(shop['id'],payload.product_id)):http(404,'Mahsulot yo‘q')
             if not onerow(db,'SELECT id FROM branches WHERE store_id=? AND id=?',(shop['id'],payload.branch_id)):http(403,'Filial yo‘q')
             lid=uid()
@@ -189,6 +192,9 @@ def install(app):
     def create_delivery(payload:DeliveryIn,request:Request,user=Depends(get_user)):
         with connection(write=True) as db:
             shop=store_from(request,user,db,['owner','manager','seller']);require_feature(db,shop,'delivery')
+            sector=__import__('sector_profiles').sector_config(db,shop['id'])
+            if sector['supported'] and not sector['features'].get('sector_delivery'):
+                http(403,'Yetkazib berish moduli ushbu do‘konda faol emas')
             if payload.sale_id and not onerow(db,'SELECT id FROM sales WHERE id=? AND store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)',(payload.sale_id,shop['id'])):http(404,'Savdo topilmadi')
             if payload.customer_id and not onerow(db,'SELECT id FROM customers WHERE id=? AND store_id=?',(payload.customer_id,shop['id'])):http(404,'Mijoz topilmadi')
             did=uid();db.execute('INSERT INTO deliveries VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(did,shop['id'],payload.sale_id,payload.customer_id,clean_name(payload.destination,250),payload.driver[:100],payload.phone[:60],money(payload.fee),'new',payload.note[:250],now(),now()))
@@ -200,6 +206,9 @@ def install(app):
         allowed={'new':['assigned','cancelled'],'assigned':['transit','cancelled'],'transit':['delivered','cancelled'],'delivered':[],'cancelled':[]}
         with connection(write=True) as db:
             shop=store_from(request,user,db,['owner','manager','seller']);require_feature(db,shop,'delivery')
+            sector=__import__('sector_profiles').sector_config(db,shop['id'])
+            if sector['supported'] and not sector['features'].get('sector_delivery'):
+                http(403,'Yetkazib berish moduli ushbu do‘konda faol emas')
             d=onerow(db,'SELECT * FROM deliveries WHERE id=? AND store_id=?',(delivery_id,shop['id']))
             if not d:http(404,'Buyurtma topilmadi')
             if payload.status not in allowed[d['status']]:http(409,'Status ketma-ketligi noto‘g‘ri')
