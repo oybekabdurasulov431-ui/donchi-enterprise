@@ -1,0 +1,51 @@
+name: MEZON Enterprise 5.0
+on:
+  push:
+    branches: [feature/mezon-enterprise-5-kilyonka]
+  pull_request:
+    paths:
+      - 'mezon5_kilyonka.py'
+      - 'web/mezon5.js'
+      - 'tests/test_mezon5_enterprise.py'
+jobs:
+  sqlite-finance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: python -m pip install -r requirements.txt httpx
+      - name: Compile Python and JavaScript
+        run: |
+          python -m compileall -q server.py mezon5_kilyonka.py tests/test_mezon5_enterprise.py
+          node --check web/app.js
+          node --check web/kilyonka-pro.js
+          node --check web/mezon5.js
+      - name: Kilyonka 5.0 isolated SQLite tests
+        run: python -m unittest discover -s tests -p test_mezon5_enterprise.py -v
+  postgres-finance:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mezon5_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mezon5_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: python -m pip install -r requirements.txt httpx
+      - name: Kilyonka 5.0 isolated PostgreSQL test
+        env:
+          M5_ISOLATED_POSTGRES: '1'
+          M5_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/mezon5_test
+        run: python -m unittest discover -s tests -p test_mezon5_enterprise.py -v
