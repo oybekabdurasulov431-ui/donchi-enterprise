@@ -177,7 +177,8 @@ def install(app):
   with connection(write=True) as db:
    shop=store_from(request,user,db,['owner','manager','seller'])
    settings=check_work(db,shop['id'])
-   if payload.kind not in settings['kinds']:http(422,'Bu soha uchun buyurtma turi noto‘g‘ri')
+   if payload.kind not in SECTOR_DEFINITIONS[settings['store_type']]['kinds']:
+    http(422,'Bu soha uchun buyurtma turi noto‘g‘ri')
    if payload.unit not in settings['units']:http(422,'Bu soha uchun o‘lchov noto‘g‘ri')
    values=(payload.quantity,payload.total,payload.advance,payload.length_m,payload.width_m,payload.thickness_mm)
    if any(v is not None and not math.isfinite(v) for v in values):http(422,'Son noto‘g‘ri')
