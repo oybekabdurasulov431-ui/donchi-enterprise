@@ -578,6 +578,7 @@ async function doAction(el){const a=el.dataset.a,mid=el.dataset.id;
    if(await mezon4Action(el,a,mid))return;
    if(await sectorAction(el,a))return;
    if(await kilyonkaAction(el,a))return;
+   if(await mezon5Action(el,a))return;
   if(a==='mobile-toggle'||a==='mobile-close'){state.mobileNav=a==='mobile-toggle'?!state.mobileNav:false;render();return}
   if(a.startsWith('pa-')){await window.platformSettingsAction(el);return}
   if(a==='nav'){state.view=el.dataset.v;state.query='';state.mobileNav=false;if(state.view==='companies')await refreshCompanies();
@@ -678,7 +679,7 @@ document.addEventListener('click',e=>{
 const pendingFormSubmissions=new WeakSet();
 document.addEventListener('submit',async e=>{
   const f=e.target;
-  if(!f.id.startsWith('pa-')&&!['login-form','modal-form','settings-form','sector-order-form','kilyonka-roll-form','kilyonka-cut-form','kilyonka-quality-form'].includes(f.id))return;
+  if(!f.id.startsWith('pa-')&&!['login-form','modal-form','settings-form','sector-order-form','kilyonka-roll-form','kilyonka-cut-form','kilyonka-quality-form','m5-material','m5-manufacture','m5-schedule','m5-defect'].includes(f.id))return;
   e.preventDefault();
   if(pendingFormSubmissions.has(f))return;
   pendingFormSubmissions.add(f);
@@ -691,6 +692,7 @@ document.addEventListener('submit',async e=>{
     }else if(f.id==='modal-form')await onModalSubmit(f);
      else if(f.id==='sector-order-form')await sectorSubmit(f);
      else if(f.id.startsWith('kilyonka-'))await kilyonkaSubmit(f);
+     else if(f.id.startsWith('m5-'))await mezon5Submit(f);
     else await settingsSave(f);
   }catch(err){toast(err.message||'Xatolik',true)}
   finally{
