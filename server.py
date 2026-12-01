@@ -205,6 +205,8 @@ STORE_UNIT_PROFILES = {
     "household": {"label": "Uy-ro‘zg‘or", "units": ["dona","juft","komplekt","quti"]},
 }
 
+STORE_UNIT_PROFILES.update({k:{'label':v['label'],'units':v['units']} for k,v in __import__('sector_profiles').definitions().items()})
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS stores(id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT DEFAULT '', address TEXT DEFAULT '', logo TEXT DEFAULT '', plan TEXT DEFAULT 'Business', status TEXT DEFAULT 'active', created_at TEXT);
 CREATE TABLE IF NOT EXISTS store_unit_profiles(store_id TEXT PRIMARY KEY REFERENCES stores(id), store_type TEXT NOT NULL);
@@ -479,6 +481,7 @@ def bootstrap(request:Request,user=Depends(get_user)):
                 shop['features']=features_for(db,shop['id'])
                 shop['store_type']=profiles.get(shop['id'],'feed')
                 shop['units']=STORE_UNIT_PROFILES.get(shop['store_type'],STORE_UNIT_PROFILES['feed'])['units']
+                shop['sector']=__import__('sector_profiles').sector_config(db,shop['id'])
             releases=allrows(db,'SELECT * FROM releases ORDER BY created_at DESC LIMIT 100')
             inquiries=allrows(db,'SELECT * FROM demo_inquiries ORDER BY created_at DESC LIMIT 300')
             return {'user':user,'stores':stores,'data':{'platform':platform,'releases':releases,'inquiries':inquiries},'server_time':now()}
@@ -487,6 +490,7 @@ def bootstrap(request:Request,user=Depends(get_user)):
         profile=onerow(db,'SELECT store_type FROM store_unit_profiles WHERE store_id=?',(store['id'],))
         data['store_type']=profile['store_type'] if profile else 'feed'
         data['allowed_units']=STORE_UNIT_PROFILES.get(data['store_type'],STORE_UNIT_PROFILES['feed'])['units']
+        data['sector']=__import__('sector_profiles').sector_config(db,store['id'])
         extra=extra_summary(db,store,request.headers.get('X-Branch-ID'))
         data.update(extra)
         data['smart_insights']=smart_insights(data)
@@ -945,6 +949,7 @@ __import__('supplier_ledger').install(app)
 __import__('feed_profile').install(app)
 __import__('mezon4_controls').install(app)
 __import__('mezon4_workforce').install(app)
+__import__('sector_profiles').install(app)
 __import__('history_notifications').install(app)
 __import__('catalog_contacts').install(app)
 
