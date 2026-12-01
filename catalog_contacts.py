@@ -119,9 +119,9 @@ def install(app):
             shop=store_from(request,user,db,['owner','manager'])
             row=onerow(db,'SELECT id FROM customers WHERE id=? AND store_id=? AND active=1',(customer_id,shop['id']))
             if not row:http(404,'Mijoz topilmadi')
-            total=onerow(db,'SELECT COALESCE(SUM(debt),0) AS d FROM sales WHERE store_id=? AND customer_id=?',(shop['id'],customer_id))['d']
+            total=onerow(db,'SELECT COALESCE(SUM(debt),0) AS d FROM sales WHERE store_id=? AND customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)',(shop['id'],customer_id))['d']
             paid=onerow(db,'SELECT COALESCE(SUM(amount),0) AS p FROM debt_payments WHERE store_id=? AND customer_id=?',(shop['id'],customer_id))['p']
-            returned=onerow(db,'SELECT COALESCE(SUM(credit_reduction),0) AS r FROM sale_returns WHERE store_id=? AND customer_id=?',(shop['id'],customer_id))['r']
+            returned=onerow(db,'SELECT COALESCE(SUM(credit_reduction),0) AS r FROM sale_returns WHERE store_id=? AND customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sale_returns.sale_id)',(shop['id'],customer_id))['r']
             if float(total)-float(paid)-float(returned)>0.01:http(409,'Avval mijozning qarzini yoping')
             db.execute('UPDATE customers SET active=0 WHERE id=? AND store_id=?',(customer_id,shop['id']))
             audit(db,shop['id'],user,'CUSTOMER_ARCHIVED',{'id':customer_id})
