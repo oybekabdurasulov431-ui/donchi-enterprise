@@ -104,6 +104,7 @@ async function load(){
     state.data=result.data;state.stores=result.stores||[];
     if(can('owner','manager','warehouse')){try{await refreshCategories()}catch(e){console.warn('Categories unavailable',e)}}
     if(state.data?.store_type==='feed'&&navigator.onLine){await loadFeedCatalog()}
+    if(state.data?.store_type==='kilyonka'&&navigator.onLine){try{await refreshKilyonka()}catch(e){console.warn('Kilyonka data unavailable',e)}}
     if(can('owner','manager')){try{state.dayOverview=await request('/v6/today')}catch(e){console.warn('Daily overview unavailable',e)}}
     if(can('owner','manager')){try{await refreshNotifications()}catch(e){console.warn('Notifications unavailable',e)}}
     state.branchId=result.data?.branch_id||null;
@@ -237,7 +238,7 @@ const menus=[
  ['sync','Sinxronlash','refresh',['warehouse','seller','manager','owner'],'TAHLIL VA TIZIM']
 ];
 function canMenu(m){const sec=state.data?.sector;if(sec?.supported){if(m[0]==='sector'&&!sec.features?.sector_orders)return false;if(m[0]==='lots'&&!sec.features?.sector_batches)return false;if(m[0]==='deliveries'&&!sec.features?.sector_delivery)return false;}const key={debts:'debts',returns:'returns',analytics:'analytics',deliveries:'delivery',finance:'finance',companies:'finance',crm:'crm',branches:'branches',telegram:'telegram',insights:'insights'}[m[0]];return can(...m[3])&&(m[0]!=='feed-panel'||state.data?.store_type==='feed')&&(m[0]!=='sector'||sectorAvailable())&&(!key||state.data?.features?.[key]!==false)}
-function navItems(){let last='';return menus.filter(canMenu).map(m=>{const section=m[4]!==last?`<div class="nav-section">${m[4]}</div>`:'';last=m[4];return section+`<button class="navlink ${state.view===m[0]?'active':''}" data-a="nav" data-v="${m[0]}">${ico(m[2])}<span>${m[1]}</span>${m[0]==='notifications'&&state.notificationUnread?badge(state.notificationUnread,'warning'):m[0]==='sync'&&visibleOutbox().length?badge(visibleOutbox().length,'warning'):''}</button>`}).join('')}
+function navItems(){let last='';return menus.filter(canMenu).map(m=>{const section=m[4]!==last?`<div class="nav-section">${m[4]}</div>`:'';last=m[4];return section+`<button class="navlink ${state.view===m[0]?'active':''}" data-a="nav" data-v="${m[0]}">${ico(m[2])}<span>${isKilyonka()&&m[0]==='sector'?'Kilyonka buyurtmalari':m[1]}</span>${m[0]==='notifications'&&state.notificationUnread?badge(state.notificationUnread,'warning'):m[0]==='sync'&&visibleOutbox().length?badge(visibleOutbox().length,'warning'):''}</button>`}).join('')}
 function head(title,subtitle,actions=''){return `<div class="page-head"><div><p class="eyebrow">MEZON • BUSINESS SUITE</p><h1>${title}</h1><p class="subtitle">${subtitle}</p></div><div class="actions">${actions}</div></div>`}
 function btn(icon,text,a,cls=''){return `<button class="btn ${cls}" data-a="${a}">${ico(icon,16)} ${text}</button>`}
 function stat(label,value,sub,icon='chart',color=''){return `<div class="stat"><div class="stat-top"><span class="slabel">${label}</span><span class="stat-icon ${color}">${ico(icon)}</span></div><div class="svalue">${value}</div><small>${sub}</small></div>`}
@@ -263,7 +264,7 @@ function dailyPoints(){const s=state.data.sales||[];return Array.from({length:7}
 function lineChart(points){const w=740,h=230,p=28,max=Math.max(1,...points.map(x=>x.value)),coords=points.map((x,i)=>[p+i*(w-2*p)/(points.length-1),h-p-x.value/max*(h-2*p)]),path=coords.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' '),area=path+` L${w-p} ${h-p} L${p} ${h-p}Z`;
   return `<svg class="chart" viewBox="0 0 ${w} ${h+35}" role="img" aria-label="Oxirgi 7 kun savdolari"><defs><linearGradient id="shaded" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1cc39c" stop-opacity=".22"/><stop offset="1" stop-color="#1cc39c" stop-opacity="0"/></linearGradient></defs>${[0,.25,.5,.75,1].map(x=>`<line x1="${p}" x2="${w-p}" y1="${p+x*(h-2*p)}" y2="${p+x*(h-2*p)}" stroke="var(--stroke)" stroke-dasharray="4 5"/>`).join('')}<path d="${area}" fill="url(#shaded)"/><path d="${path}" fill="none" stroke="#12b795" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>${coords.map((c,i)=>`<circle cx="${c[0]}" cy="${c[1]}" r="5" fill="var(--surface)" stroke="#12b795" stroke-width="3"/><text x="${c[0]}" y="${h+10}" text-anchor="middle" font-size="12" fill="var(--muted)">${esc(points[i].label)}</text>`).join('')}</svg>`}
 function salesTable(items,limit=8){return table(['SAVDO','MIJOZ','SUMMA','TO‘LOV','HOLAT'],items.slice(0,limit).map(s=>`<tr><td><b>#${esc(s.id.slice(0,8).toUpperCase())}</b><small>${dt(s.created_at)}</small></td><td>${esc(s.customer_name||'Oddiy mijoz')}</td><td><b>${som(s.subtotal)}</b></td><td>${esc((s.method||'').toUpperCase()||'—')}</td><td>${s.offline?badge('Offline navbat','warning'):s.debt>0?badge('Nasiya','warning'):badge('To‘langan')}</td></tr>`))}
-function dashboard(){const d=state.data,stats=d.stats||{},low=d.products.filter(x=>x.stock<=x.min_stock).sort((a,b)=>a.stock-b.stock),pays=d.balances.filter(x=>x.balance>0),sales=d.sales||[];
+function dashboard(){if(isKilyonka())return kilyonkaPage();const d=state.data,stats=d.stats||{},low=d.products.filter(x=>x.stock<=x.min_stock).sort((a,b)=>a.stock-b.stock),pays=d.balances.filter(x=>x.balance>0),sales=d.sales||[];
   return head('Xush kelibsiz! 👋',`${esc(d.store.name)} do‘koni — bugungi biznes ko‘rsatkichlari`,btn('plus','Yangi savdo','go-pos')+ (can('owner','manager')?btn('cube','Mahsulot qo‘shish','new-product','secondary'):''))+
   `<div class="dash-welcome"><div class="dash-welcome-copy"><span class="dash-welcome-kicker">MEZON · PREMIUM</span><h2>Biznesingiz bir qarashda.</h2><p>Bugungi savdo, foyda, ombor va nasiyani aniq nazorat qiling.</p></div><div class="dash-welcome-mark" aria-hidden="true">${ico('trend',34)}</div></div>`+
   `<div class="stats-grid">${stat('Bugungi savdo',som(stats.today||0),'Bugungi tushum emas, jami sotuv', 'wallet')}${stat('Bugungi foyda',som(stats.today_profit||0),'Xarajat va qaytarishlardan keyin', 'trend','blue')}${stat('Umumiy savdo',som(stats.revenue||0),`${stats.sale_count||0} ta savdo yozuvi`,'trend','blue')}${stat('Ombor tannarxi',som(stats.stock_value||0),`${d.products.length} turdagi mahsulot`,'cube','orange')}${stat('Qolgan nasiya',som(stats.debt||0),`${pays.length} ta qarzdor mijoz`,'wallet','red')}</div>`+
@@ -576,11 +577,13 @@ async function doAction(el){const a=el.dataset.a,mid=el.dataset.id;
    if(await feedAction(el,a,mid))return;
    if(await mezon4Action(el,a,mid))return;
    if(await sectorAction(el,a))return;
+   if(await kilyonkaAction(el,a))return;
   if(a==='mobile-toggle'||a==='mobile-close'){state.mobileNav=a==='mobile-toggle'?!state.mobileNav:false;render();return}
   if(a.startsWith('pa-')){await window.platformSettingsAction(el);return}
   if(a==='nav'){state.view=el.dataset.v;state.query='';state.mobileNav=false;if(state.view==='companies')await refreshCompanies();
      if(state.view==='mezon4')await loadMezon4();
      if(state.view==='sector')await refreshSector();
+     if(isKilyonka()&&(state.view==='dashboard'||state.view==='sector'))await refreshKilyonka();
      if(state.view==='feed-panel'||(state.view==='pos'&&state.data?.store_type==='feed'))await loadFeedCatalog();
     if(state.view==='categories')await refreshCategories();
     if(state.view==='notifications')await refreshNotifications();
@@ -675,7 +678,7 @@ document.addEventListener('click',e=>{
 const pendingFormSubmissions=new WeakSet();
 document.addEventListener('submit',async e=>{
   const f=e.target;
-  if(!f.id.startsWith('pa-')&&!['login-form','modal-form','settings-form','sector-order-form'].includes(f.id))return;
+  if(!f.id.startsWith('pa-')&&!['login-form','modal-form','settings-form','sector-order-form','kilyonka-roll-form','kilyonka-cut-form','kilyonka-quality-form'].includes(f.id))return;
   e.preventDefault();
   if(pendingFormSubmissions.has(f))return;
   pendingFormSubmissions.add(f);
@@ -687,6 +690,7 @@ document.addEventListener('submit',async e=>{
       const x=Object.fromEntries(new FormData(f).entries());await login(x.username,x.password);
     }else if(f.id==='modal-form')await onModalSubmit(f);
      else if(f.id==='sector-order-form')await sectorSubmit(f);
+     else if(f.id.startsWith('kilyonka-'))await kilyonkaSubmit(f);
     else await settingsSave(f);
   }catch(err){toast(err.message||'Xatolik',true)}
   finally{

@@ -1,0 +1,33 @@
+name: MEZON Kilyonka Sex Pro tests
+on:
+  push:
+    branches:
+      - feature/mezon-kilyonka-sex-pro
+  pull_request:
+    paths:
+      - kilyonka_pro.py
+      - web/kilyonka-pro.js
+      - server.py
+      - sector_profiles.py
+      - tests/test_kilyonka_pro.py
+jobs:
+  kilyonka:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements.txt httpx
+      - name: Check backend syntax
+        run: python -m compileall -q server.py kilyonka_pro.py sector_profiles.py tests/test_kilyonka_pro.py
+      - name: Check frontend syntax
+        run: |
+          node --check web/app.js
+          node --check web/kilyonka-pro.js
+          node --check web/sector-ui.js
+      - name: Isolated stock and permission tests
+        run: python -m unittest discover -s tests -p 'test_kilyonka_pro.py' -v
