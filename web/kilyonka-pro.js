@@ -106,7 +106,7 @@ function kilyonkaPage(){
  (kilyonkaState.error?'<div class="alert mt">'+esc(kilyonkaState.error)+'</div>':'')+
  (kilyonkaNavigation(kilyonkaState.tab)&&kilyonkaAvailable(kilyonkaState.tab==='quality'?'sector_quality':kilyonkaState.tab==='production'?'sector_production':kilyonkaState.tab==='cut'?'sector_cutting':'sector_rolls')?
  '<div class="panel mt"><div class="panel-head"><div><h3>'+esc(KILYONKA_MODULES.find(x=>x[2]===kilyonkaState.tab)?.[0]||'Kilyonka')+'</h3></div></div>'+
- '<div class="panel-body">'+kilyonkaPanelContent()+'</div></div>':'');
+ '<div class="panel-body">'+kilyonkaPanelContent()+'</div></div>':'')+mezon5Dashboard();
 }
 async function refreshKilyonka(){
  if(!isKilyonka()||!navigator.onLine)return;
@@ -122,6 +122,7 @@ async function refreshKilyonka(){
  const results=await Promise.allSettled(jobs);
  if(results.some(x=>x.status==='rejected'))kilyonkaState.error='Ayrim Kilyonka ma’lumotlari yuklanmadi';
  kilyonkaState.loaded=true;
+ await mezon5Load();
 }
 async function kilyonkaAction(el,a){
  if(!isKilyonka())return false;
