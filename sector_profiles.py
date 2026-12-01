@@ -21,7 +21,7 @@ SECTOR_DEFINITIONS = {
  'tyres': {'label':'Shina va akkumulyator','units':['dona','juft','komplekt'],
   'kinds':['Shina o‘rnatish','Kafolatli servis'], 'features':['sector_orders','sector_warranty','sector_service']},
  'appliances': {'label':'Maishiy texnika','units':['dona','komplekt','quti'],
-  'kinds':['Yetkazib berish','O‘rnatish','Kafolatli servis'], 'features':['sector_orders','sector_warranty','sector_delivery']},
+  'kinds':['Yetkazib berish','O‘rnatish','Kafolatli servis'], 'features':['sector_orders','sector_warranty','sector_delivery','sector_service']},
  'flowers': {'label':'Gul do‘koni','units':['dona','bog‘','kompozitsiya','quti'],
   'kinds':['Gul kompozitsiyasi','Yetkazib berish'], 'features':['sector_orders','sector_delivery']},
  'confectionery': {'label':'Qandolat sexi','units':['dona','kg','gramm','quti','porsiya'],
@@ -43,6 +43,28 @@ SECTOR_FEATURES = {
  'sector_cutting':'Kesim va rulon'
 }
 
+KIND_FEATURE = {
+ 'Dori buyurtmasi':'sector_orders',
+ 'Yetkazib berish':'sector_delivery',
+ 'Fermer buyurtmasi':'sector_orders',
+ 'Optom yetkazish':'sector_delivery',
+ 'Montaj buyurtmasi':'sector_service',
+ 'Usta xizmati':'sector_service',
+ 'Mebel yasash':'sector_production',
+ 'Montaj':'sector_service',
+ 'Shina o‘rnatish':'sector_service',
+ 'Kafolatli servis':'sector_warranty',
+ 'O‘rnatish':'sector_service',
+ 'Gul kompozitsiyasi':'sector_orders',
+ 'Tort buyurtmasi':'sector_orders',
+ 'Shirinlik ishlab chiqarish':'sector_production',
+ 'Gilam kesish':'sector_cutting',
+ 'Gilam yetkazish':'sector_delivery',
+ 'Kilyonka kesish':'sector_cutting',
+ 'Rulon buyurtmasi':'sector_batches',
+ 'Kilyonka ishlab chiqarish':'sector_production'
+}
+
 def definitions():return SECTOR_DEFINITIONS
 
 def sector_config(db,sid):
@@ -58,7 +80,7 @@ def sector_config(db,sid):
   if row['feature'] in enabled and row['feature'] in definition['features']:
    enabled[row['feature']]=bool(row['enabled'])
  return {'store_type':kind,'label':definition['label'],'supported':True,
-         'units':definition['units'],'kinds':definition['kinds'],
+         'units':definition['units'],'kinds':[k for k in definition['kinds'] if enabled.get(KIND_FEATURE.get(k,'sector_orders'),False)],
          'available_features':definition['features'],'features':enabled}
 
 
@@ -162,11 +184,12 @@ def install(app):
    if payload.advance>payload.total:http(422,'Avans buyurtma summasidan oshmasin')
    if any(v is not None and v<=0 for v in (payload.length_m,payload.width_m,payload.thickness_mm)):
     http(422,'O‘lchamlar musbat bo‘lishi kerak')
+   required=KIND_FEATURE.get(payload.kind,'sector_orders')
+   if not settings['features'].get(required):
+    http(403,'Bu buyurtma moduli Super Admin tomonidan o‘chirilgan')
    if settings['store_type']=='kilyonka' and payload.kind=='Kilyonka kesish':
-    if not settings['features']['sector_cutting']:http(403,'Kesim moduli o‘chirilgan')
-    if not payload.length_m or not payload.width_m:http(422,'Kilyonka kesimi uchun uzunlik va eni kerak')
-   if payload.kind in ('Mebel yasash','Kilyonka ishlab chiqarish','Shirinlik ishlab chiqarish') and not settings['features'].get('sector_production'):
-    http(403,'Ishlab chiqarish moduli o‘chirilgan')
+    if not payload.length_m or not payload.width_m:
+     http(422,'Kilyonka kesimi uchun uzunlik va eni kerak')
    order_id=uid()
    db.execute('''INSERT INTO sector_orders(id,store_id,store_type,kind,customer_name,
        description,quantity,unit,length_m,width_m,thickness_mm,roll_code,total,
