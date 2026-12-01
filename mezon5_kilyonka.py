@@ -121,7 +121,7 @@ def install(app):
                 mid=existing['id']
             else:
                 mid=uid()
-                db.execute('INSERT INTO k5_materials VALUES(?,?,?,?,?,?,?)',
+                db.execute('INSERT INTO k5_materials VALUES(?,?,?,?,?,?,?,?)',
                    (mid,shop['id'],p.sku.strip(),p.name.strip(),p.unit,p.qty,p.unit_cost,now()))
             audit(db,shop['id'],user,'K5_MATERIAL_RECEIVED',
                   {'sku':p.sku,'qty':p.qty,'unit_cost':p.unit_cost})
