@@ -45,6 +45,23 @@ SECTOR_FEATURES = {
 
 def definitions():return SECTOR_DEFINITIONS
 
+def sector_config(db,sid):
+ from server import onerow,allrows
+ r=onerow(db,'SELECT store_type FROM store_unit_profiles WHERE store_id=?',(sid,))
+ kind=r['store_type'] if r else 'feed'
+ definition=SECTOR_DEFINITIONS.get(kind)
+ if not definition:return {'store_type':kind,'supported':False,'features':{},'kinds':[]}
+ enabled={f:False for f in SECTOR_FEATURES}
+ for f in definition['features']:enabled[f]=True
+ overrides=allrows(db,'SELECT feature,enabled FROM sector_feature_flags WHERE store_id=?',(sid,))
+ for row in overrides:
+  if row['feature'] in enabled and row['feature'] in definition['features']:
+   enabled[row['feature']]=bool(row['enabled'])
+ return {'store_type':kind,'label':definition['label'],'supported':True,
+         'units':definition['units'],'kinds':definition['kinds'],
+         'available_features':definition['features'],'features':enabled}
+
+
 def install(app):
  from server import (connection,onerow,allrows,get_user,store_from,role,
                      http,audit,uid,now)
@@ -80,20 +97,7 @@ def install(app):
       ON sector_orders(store_id,status,created_at);
   """)
 
- def config(db,sid):
-  r=onerow(db,'SELECT store_type FROM store_unit_profiles WHERE store_id=?',(sid,))
-  kind=r['store_type'] if r else 'feed'
-  definition=SECTOR_DEFINITIONS.get(kind)
-  if not definition:return {'store_type':kind,'supported':False,'features':{},'kinds':[]}
-  enabled={f:False for f in SECTOR_FEATURES}
-  for f in definition['features']:enabled[f]=True
-  overrides=allrows(db,'SELECT feature,enabled FROM sector_feature_flags WHERE store_id=?',(sid,))
-  for row in overrides:
-   if row['feature'] in enabled and row['feature'] in definition['features']:
-    enabled[row['feature']]=bool(row['enabled'])
-  return {'store_type':kind,'label':definition['label'],'supported':True,
-          'units':definition['units'],'kinds':definition['kinds'],
-          'available_features':definition['features'],'features':enabled}
+ config=sector_config
 
  def check_work(db,sid):
   settings=config(db,sid)
