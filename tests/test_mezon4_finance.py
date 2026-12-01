@@ -56,9 +56,9 @@ class Mezon4FinanceTests(unittest.TestCase):
                 assert after["shifts"][0]["sale_count"]==0,after["shifts"][0]
                 assert require(owner.get("/api/v7/sales"))["total"]==0
                 assert require(owner.get("/api/v6/customers/"+customer+"/ledger"))["balance"]==0
-                assert require(owner.post("/api/v10/sales/"+sale+"/void",json={"reason":"Takroriy bekor qilish"},status=409)
-                assert require(owner.post("/api/sales/"+sale+"/return",json={
-                    "client_id":str(uuid.uuid4()),"refund_method":"cash","items":[{"sale_item_id":"missing","qty":1}]},status=409)
+                require(owner.post("/api/v10/sales/"+sale+"/void",json={"reason":"Takroriy bekor qilish"}),409)
+                require(owner.post("/api/sales/"+sale+"/return",json={
+                    "client_id":str(uuid.uuid4()),"refund_method":"cash","items":[{"sale_item_id":"missing","qty":1}]}),409)
                 assert require(owner.get("/api/v10/backup/health"))["backup_verified"] is False
                 assert require(owner.get("/api/v10/ai/summary"))["answers"]["customer_debt"]["amount"]==0
                 assert require(owner.get("/api/v10/audit"))["total"]>=1
