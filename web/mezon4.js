@@ -1,9 +1,9 @@
 /* MEZON 4.0 — extension UI, no external dependencies. */
-const mezon4={audit:[],auditTotal:0,ai:null,backup:null,product:null};
+const mezon4={audit:[],auditTotal:0,ai:null,backup:null,product:null,attendance:null};
 async function loadMezon4(){
   if(!navigator.onLine){mezon4.ai=null;return}
   const jobs=[request('/v10/ai/summary').then(v=>mezon4.ai=v)];
-  if(can('owner','manager'))jobs.push(request('/v10/audit?limit=80').then(v=>{mezon4.audit=v.items||[];mezon4.auditTotal=v.total||0}));
+  if(can('owner','manager')){jobs.push(request('/v10/audit?limit=80').then(v=>{mezon4.audit=v.items||[];mezon4.auditTotal=v.total||0}));jobs.push(request('/v10/attendance').then(v=>mezon4.attendance=v));}
   if(can('owner'))jobs.push(request('/v10/backup/health').then(v=>mezon4.backup=v));
   await Promise.all(jobs);
 }
@@ -25,6 +25,7 @@ function mezon4Page(){
     table(['FILIAL','QOLDIQ'],mezon4.product.branches.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+fmt(x.qty)+'</td></tr>'))+
     '<p>So‘nggi savdo yozuvlari: '+mezon4.product.sales.length+'</p></div>':'')+
   '</div></div>'+
+  '<div class="panel mt"><div class="panel-head"><div><h3>Xodimlar davomati</h3><p>Kelish-ketish, sana va xodim holati</p></div></div><div class="panel-body"><div class="actions"><button class="btn sm secondary" data-a="mezon4-checkin">Ishga keldim</button><button class="btn sm secondary" data-a="mezon4-checkout">Ishdan ketdim</button></div></div>'+table(['XODIM','LAVOZIM','KELDI','KETDI','HOLAT'],(mezon4.attendance?.items||[]).map(x=>'<tr><td>'+esc(x.full_name)+'</td><td>'+esc(x.role)+'</td><td>'+(x.started_at?dt(x.started_at):'—')+'</td><td>'+(x.ended_at?dt(x.ended_at):'—')+'</td><td>'+esc(x.status==='working'?'Ishda':x.status==='completed'?'Ketgan':'Kelmagan')+'</td></tr>'))+'</div>'+ 
   '<div class="panel mt"><div class="panel-head"><div><h3>Audit Center</h3><p>Har bir moliyaviy o‘zgarish iz bilan qayd etiladi</p></div>'+
   '<span>'+mezon4.auditTotal+' ta yozuv</span></div>'+
   table(['SANA','XODIM','AMAL','TAFSILOT'],mezon4.audit.map(x=>'<tr><td>'+dt(x.created_at)+'</td><td>'+esc(x.username||'Tizim')+'</td><td>'+esc(x.action)+'</td><td><small>'+esc(x.details||'')+'</small></td></tr>'))+'</div>'+
@@ -35,6 +36,7 @@ function mezon4Page(){
 }
 async function mezon4Action(el,a,id){
   if(a==='mezon4-refresh'){await loadMezon4();render();return true}
+  if(a==='mezon4-checkin'||a==='mezon4-checkout'){await request('/v10/attendance/'+(a==='mezon4-checkin'?'check-in':'check-out'),{method:'POST',body:{}});await loadMezon4();render();toast('Davomat yangilandi');return true}
   if(a==='mezon4-product'){
     const pid=document.getElementById('mezon4-product')?.value;
     if(pid)mezon4.product=await request('/v10/products/'+encodeURIComponent(pid)+'/overview');
