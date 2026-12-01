@@ -951,6 +951,7 @@ __import__('mezon4_controls').install(app)
 __import__('mezon4_workforce').install(app)
 __import__('sector_profiles').install(app)
 __import__('kilyonka_pro').install(app)
+__import__('mezon5_kilyonka').install(app)
 __import__('history_notifications').install(app)
 __import__('catalog_contacts').install(app)
 
