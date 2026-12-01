@@ -69,6 +69,14 @@ class Mezon4FinanceTests(unittest.TestCase):
                 assert require(owner.get("/api/v10/ai/summary"))["answers"]["customer_debt"]["amount"]==0
                 assert require(owner.get("/api/v10/audit"))["total"]>=1
                 assert require(owner.get("/api/v10/products/"+product+"/overview"))["sales"]==[]
+                exported=require(owner.get("/api/export"))
+                assert exported["export_version"]>=5
+                assert len(exported["sales"])==1
+                assert len(exported["sale_items"])==1
+                assert len(exported["sale_returns"])==1
+                assert len(exported["return_items"])==1
+                assert len(exported["sale_voids"])==1
+                assert len(exported["attendance"])==1
                 with server.connection() as db:
                     assert db.execute("SELECT COUNT(*) FROM mezon_sale_voids WHERE store_id=?",(sid,)).fetchone()[0]==1
                     assert db.execute("SELECT COUNT(*) FROM sale_returns WHERE store_id=?",(sid,)).fetchone()[0]==1
