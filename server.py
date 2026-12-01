@@ -304,16 +304,16 @@ def summarize(db,store):
     store_id=store['id']
     p=allrows(db,'SELECT * FROM products WHERE store_id=? AND active=1 ORDER BY name',(store_id,))
     c=allrows(db,'SELECT * FROM customers WHERE store_id=? AND active=1 ORDER BY name',(store_id,))
-    sales=allrows(db,'SELECT s.*,c.name AS customer_name,u.full_name AS cashier_name FROM sales s LEFT JOIN customers c ON c.id=s.customer_id LEFT JOIN users u ON u.id=s.cashier_id WHERE s.store_id=? ORDER BY s.created_at DESC LIMIT 250',(store_id,))
+    sales=allrows(db,'SELECT s.*,c.name AS customer_name,u.full_name AS cashier_name FROM sales s LEFT JOIN customers c ON c.id=s.customer_id LEFT JOIN users u ON u.id=s.cashier_id WHERE s.store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=s.id) ORDER BY s.created_at DESC LIMIT 250',(store_id,))
     for sale in sales:
         sale['lines']=allrows(db,'SELECT id,product_id,name,qty,unit,price,cost FROM sale_items WHERE sale_id=?',(sale['id'],))
     payments=allrows(db,'SELECT dp.*,c.name AS customer_name FROM debt_payments dp JOIN customers c ON c.id=dp.customer_id WHERE dp.store_id=? ORDER BY dp.created_at DESC LIMIT 300',(store_id,))
-    debt_history=allrows(db,"""SELECT customer_id,created_at,'debt' AS kind,debt AS amount,id AS reference FROM sales WHERE store_id=? AND debt>0
+    debt_history=allrows(db,"""SELECT customer_id,created_at,'debt' AS kind,debt AS amount,id AS reference FROM sales WHERE store_id=? AND debt>0 AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)
         UNION ALL SELECT customer_id,created_at,'payment' AS kind,amount AS amount,id AS reference FROM debt_payments WHERE store_id=?
-        UNION ALL SELECT customer_id,created_at,'return' AS kind,credit_reduction AS amount,id AS reference FROM sale_returns WHERE store_id=? AND credit_reduction>0
+        UNION ALL SELECT customer_id,created_at,'return' AS kind,credit_reduction AS amount,id AS reference FROM sale_returns WHERE store_id=? AND credit_reduction>0 AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sale_returns.sale_id)
         ORDER BY created_at DESC LIMIT 1000""",(store_id,store_id,store_id))
-    bal=allrows(db,'SELECT c.id,c.name,c.phone, COALESCE((SELECT SUM(s.debt) FROM sales s WHERE s.customer_id=c.id),0)-COALESCE((SELECT SUM(d.amount) FROM debt_payments d WHERE d.customer_id=c.id),0)-COALESCE((SELECT SUM(r.credit_reduction) FROM sale_returns r WHERE r.customer_id=c.id),0) AS balance FROM customers c WHERE c.store_id=? ORDER BY c.name',(store_id,))
-    returns=allrows(db,'SELECT r.*,s.client_id AS sale_reference,c.name AS customer_name,u.full_name AS processed_by_name FROM sale_returns r JOIN sales s ON s.id=r.sale_id LEFT JOIN customers c ON c.id=r.customer_id LEFT JOIN users u ON u.id=r.processed_by WHERE r.store_id=? ORDER BY r.created_at DESC LIMIT 140',(store_id,))
+    bal=allrows(db,'SELECT c.id,c.name,c.phone, COALESCE((SELECT SUM(s.debt) FROM sales s WHERE s.customer_id=c.id AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=s.id)),0)-COALESCE((SELECT SUM(d.amount) FROM debt_payments d WHERE d.customer_id=c.id),0)-COALESCE((SELECT SUM(r.credit_reduction) FROM sale_returns r WHERE r.customer_id=c.id AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=r.sale_id)),0) AS balance FROM customers c WHERE c.store_id=? ORDER BY c.name',(store_id,))
+    returns=allrows(db,'SELECT r.*,s.client_id AS sale_reference,c.name AS customer_name,u.full_name AS processed_by_name FROM sale_returns r JOIN sales s ON s.id=r.sale_id LEFT JOIN customers c ON c.id=r.customer_id LEFT JOIN users u ON u.id=r.processed_by WHERE r.store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=r.sale_id) ORDER BY r.created_at DESC LIMIT 140',(store_id,))
     for ret in returns:
         ret['items']=allrows(db,'SELECT sale_item_id,qty FROM return_items WHERE return_id=?',(ret['id'],))
     shifts=allrows(db,'SELECT sh.*,u.full_name AS cashier_name FROM cash_shifts sh JOIN users u ON u.id=sh.cashier_id WHERE sh.store_id=? ORDER BY sh.opened_at DESC LIMIT 100',(store_id,))
@@ -324,19 +324,19 @@ def summarize(db,store):
     users=allrows(db,'SELECT id,username,full_name,role,active,created_at FROM users WHERE store_id=? ORDER BY created_at DESC',(store_id,))
     logs=allrows(db,'SELECT username,action,details,created_at FROM audit WHERE store_id=? ORDER BY created_at DESC LIMIT 80',(store_id,))
     date=datetime.now(LOCAL_TZ).date()
-    gross=onerow(db,'SELECT COUNT(*) AS n,COALESCE(SUM(subtotal),0) AS total FROM sales WHERE store_id=?',(store_id,))
-    refunds=onerow(db,'SELECT COALESCE(SUM(total),0) AS total FROM sale_returns WHERE store_id=?',(store_id,))
-    all_profit=onerow(db,'SELECT COALESCE(SUM(si.qty*(si.price-si.cost)),0) AS total FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.store_id=?',(store_id,))['total']
-    return_profit=onerow(db,'SELECT COALESCE(SUM(ri.qty*(ri.price-ri.cost)),0) AS total FROM return_items ri JOIN sale_returns r ON r.id=ri.return_id WHERE r.store_id=?',(store_id,))['total']
+    gross=onerow(db,'SELECT COUNT(*) AS n,COALESCE(SUM(subtotal),0) AS total FROM sales WHERE store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)',(store_id,))
+    refunds=onerow(db,'SELECT COALESCE(SUM(total),0) AS total FROM sale_returns WHERE store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sale_returns.sale_id)',(store_id,))
+    all_profit=onerow(db,'SELECT COALESCE(SUM(si.qty*(si.price-si.cost)),0) AS total FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=s.id)',(store_id,))['total']
+    return_profit=onerow(db,'SELECT COALESCE(SUM(ri.qty*(ri.price-ri.cost)),0) AS total FROM return_items ri JOIN sale_returns r ON r.id=ri.return_id WHERE r.store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=r.sale_id)',(store_id,))['total']
     exp_all=onerow(db,'SELECT COALESCE(SUM(amount),0) AS total FROM expenses WHERE store_id=?',(store_id,))['total']
     # Date-scoped totals computed over full history (not just the 250 visible latest rows).
-    today_sales=allrows(db,'SELECT subtotal,created_at FROM sales WHERE store_id=? AND created_at>=?',(store_id,(datetime.now(timezone.utc)-timedelta(days=2)).isoformat()))
-    today_returns=allrows(db,'SELECT total,created_at FROM sale_returns WHERE store_id=? AND created_at>=?',(store_id,(datetime.now(timezone.utc)-timedelta(days=2)).isoformat()))
+    today_sales=allrows(db,'SELECT subtotal,created_at FROM sales WHERE store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id) AND created_at>=?',(store_id,(datetime.now(timezone.utc)-timedelta(days=2)).isoformat()))
+    today_returns=allrows(db,'SELECT total,created_at FROM sale_returns WHERE store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sale_returns.sale_id) AND created_at>=?',(store_id,(datetime.now(timezone.utc)-timedelta(days=2)).isoformat()))
     today=sum(v['subtotal'] for v in today_sales if datetime.fromisoformat(v['created_at']).astimezone(LOCAL_TZ).date()==date)-sum(v['total'] for v in today_returns if datetime.fromisoformat(v['created_at']).astimezone(LOCAL_TZ).date()==date)
     day_start=datetime.combine(date,datetime.min.time(),LOCAL_TZ).astimezone(timezone.utc).isoformat()
     day_end=datetime.combine(date+timedelta(days=1),datetime.min.time(),LOCAL_TZ).astimezone(timezone.utc).isoformat()
-    day_profit=onerow(db,'SELECT COALESCE(SUM(si.qty*(si.price-si.cost)),0) AS total FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.store_id=? AND s.created_at>=? AND s.created_at<?',(store_id,day_start,day_end))['total']
-    day_returns=onerow(db,'SELECT COALESCE(SUM(ri.qty*(ri.price-ri.cost)),0) AS total FROM return_items ri JOIN sale_returns r ON r.id=ri.return_id WHERE r.store_id=? AND r.created_at>=? AND r.created_at<?',(store_id,day_start,day_end))['total']
+    day_profit=onerow(db,'SELECT COALESCE(SUM(si.qty*(si.price-si.cost)),0) AS total FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=s.id) AND s.created_at>=? AND s.created_at<?',(store_id,day_start,day_end))['total']
+    day_returns=onerow(db,'SELECT COALESCE(SUM(ri.qty*(ri.price-ri.cost)),0) AS total FROM return_items ri JOIN sale_returns r ON r.id=ri.return_id WHERE r.store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=r.sale_id) AND r.created_at>=? AND r.created_at<?',(store_id,day_start,day_end))['total']
     day_expenses=onerow(db,'SELECT COALESCE(SUM(amount),0) AS total FROM expenses WHERE store_id=? AND created_at>=? AND created_at<?',(store_id,day_start,day_end))['total']
     stats={'today':round(today,2),'today_profit':round(day_profit-day_returns-day_expenses,2),'revenue':round(gross['total']-refunds['total'],2),'gross_sales':gross['total'],'returned_total':refunds['total'],'debt':round(sum(max(0,v['balance']) for v in bal),2), 'stock_value':round(sum(v['stock']*v['cost'] for v in p),2),'low_stock':len([v for v in p if v['stock']<=v['min_stock']]),'profit':round(all_profit-return_profit-exp_all,2), 'sale_count':gross['n']}
     return {'store':store,'products':p,'customers':c,'sales':sales,'payments':payments,'debt_history':debt_history,'balances':bal,'movements':move,'expenses':exp,'users':users,'audit':logs,'stats':stats,'shifts':shifts,'returns':returns,'features':features_for(db,store_id)}
@@ -695,7 +695,7 @@ def create_sale(payload:SaleIn,request:Request,user=Depends(get_user)):
         if debt>0 and payload.customer_id:
             customer=onerow(db,'SELECT credit_limit FROM customers WHERE store_id=? AND id=?',(store['id'],payload.customer_id))
             if customer and customer['credit_limit']>0:
-                outstanding=onerow(db,'SELECT COALESCE((SELECT SUM(debt) FROM sales WHERE customer_id=?),0)-COALESCE((SELECT SUM(amount) FROM debt_payments WHERE customer_id=?),0)-COALESCE((SELECT SUM(credit_reduction) FROM sale_returns WHERE customer_id=?),0) AS balance',(payload.customer_id,payload.customer_id,payload.customer_id))['balance']
+                outstanding=onerow(db,'SELECT COALESCE((SELECT SUM(debt) FROM sales WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)),0)-COALESCE((SELECT SUM(amount) FROM debt_payments WHERE customer_id=?),0)-COALESCE((SELECT SUM(credit_reduction) FROM sale_returns WHERE customer_id=?),0) AS balance',(payload.customer_id,payload.customer_id,payload.customer_id))['balance']
                 if outstanding+debt>customer['credit_limit']+.01:http(409,'Mijoz nasiya limiti oshib ketdi')
         sid=uid()
         method='debt' if debt else ('mixed' if cash>0 and card>0 else 'card' if card>0 else 'cash')
@@ -720,7 +720,7 @@ def pay_debt(payload:PayIn,request:Request,user=Depends(get_user)):
         active_shift=open_shift_for(db,store['id'],user['id'])
         if not active_shift:http(409,'Qarz to‘lovidan oldin kassa smenasini oching')
         if not onerow(db,'SELECT id FROM customers WHERE id=? AND store_id=?',(payload.customer_id,store['id'])):http(422,'Mijoz topilmadi')
-        bal=onerow(db,'SELECT COALESCE((SELECT SUM(debt) FROM sales WHERE customer_id=?),0)-COALESCE((SELECT SUM(amount) FROM debt_payments WHERE customer_id=?),0)-COALESCE((SELECT SUM(credit_reduction) FROM sale_returns WHERE customer_id=?),0) AS balance',(payload.customer_id,payload.customer_id,payload.customer_id))['balance']
+        bal=onerow(db,'SELECT COALESCE((SELECT SUM(debt) FROM sales WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)),0)-COALESCE((SELECT SUM(amount) FROM debt_payments WHERE customer_id=?),0)-COALESCE((SELECT SUM(credit_reduction) FROM sale_returns WHERE customer_id=?),0) AS balance',(payload.customer_id,payload.customer_id,payload.customer_id))['balance']
         amount=money(payload.amount)
         if amount<=0 or amount-bal>0.01:http(422,f'Qarzdan ortiq to‘lov kiritib bo‘lmaydi. Qoldiq: {bal:,.0f}')
         did=uid()
@@ -775,14 +775,14 @@ def store_export(request:Request,user=Depends(get_user)):
         customers=allrows(db,'SELECT * FROM customers WHERE store_id=?',(sid,))
         sales=allrows(db,'SELECT * FROM sales WHERE store_id=?',(sid,))
         sale_ids=[x['id'] for x in sales]
-        items=allrows(db,'SELECT si.* FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.store_id=?',(sid,))
+        items=allrows(db,'SELECT si.* FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=s.id)',(sid,))
         payments=allrows(db,'SELECT * FROM debt_payments WHERE store_id=?',(sid,))
         movements=allrows(db,'SELECT * FROM movements WHERE store_id=?',(sid,))
         expenses=allrows(db,'SELECT * FROM expenses WHERE store_id=?',(sid,))
         users=allrows(db,'SELECT id,username,full_name,role,store_id,active,created_at FROM users WHERE store_id=?',(sid,))
         shifts=allrows(db,'SELECT * FROM cash_shifts WHERE store_id=?',(sid,))
         refunds=allrows(db,'SELECT * FROM sale_returns WHERE store_id=?',(sid,))
-        returned_items=allrows(db,'SELECT ri.* FROM return_items ri JOIN sale_returns r ON r.id=ri.return_id WHERE r.store_id=?',(sid,))
+        returned_items=allrows(db,'SELECT ri.* FROM return_items ri JOIN sale_returns r ON r.id=ri.return_id WHERE r.store_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=r.sale_id)',(sid,))
         branches=allrows(db,'SELECT * FROM branches WHERE store_id=?',(sid,))
         branch_stock=allrows(db,'SELECT * FROM branch_stock WHERE store_id=?',(sid,))
         lots=allrows(db,'SELECT * FROM inventory_lots WHERE store_id=?',(sid,))
@@ -835,6 +835,7 @@ def return_sale(sale_id:str,payload:ReturnIn,request:Request,user=Depends(get_us
         if not shift:http(409,'Qaytarishdan oldin o‘z kassa smenangizni oching')
         sale=onerow(db,'SELECT * FROM sales WHERE id=? AND store_id=?',(sale_id,store['id']))
         if not sale:http(404,'Savdo topilmadi')
+        if onerow(db,'SELECT sale_id FROM mezon_sale_voids WHERE sale_id=? AND store_id=?',(sale_id,store['id'])):http(409,'Bekor qilingan chek qaytarilmaydi')
         items=[];total=0
         for line in payload.items:
             if not (0 < line.qty <= 100000) or line.qty!=line.qty:http(422,'Miqdor noto‘g‘ri')
@@ -849,7 +850,7 @@ def return_sale(sale_id:str,payload:ReturnIn,request:Request,user=Depends(get_us
         outstanding=0
         if sale['customer_id']:
             cid=sale['customer_id']
-            bal=onerow(db,"""SELECT COALESCE((SELECT SUM(debt) FROM sales WHERE customer_id=?),0)
+            bal=onerow(db,"""SELECT COALESCE((SELECT SUM(debt) FROM sales WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)),0)
                      -COALESCE((SELECT SUM(amount) FROM debt_payments WHERE customer_id=?),0)
                      -COALESCE((SELECT SUM(credit_reduction) FROM sale_returns WHERE customer_id=?),0) AS balance""",(cid,cid,cid))['balance']
             outstanding=max(0,round(bal,2))
@@ -938,6 +939,7 @@ def update_inquiry(inquiry_id:str,payload:InquiryStatus,user=Depends(get_user)):
 extra_summary,smart_insights,branch_for,stock_at,adjust_branch,consume_lots = __import__('v5_features').install(app)
 __import__('supplier_ledger').install(app)
 __import__('feed_profile').install(app)
+__import__('mezon4_controls').install(app)
 __import__('history_notifications').install(app)
 __import__('catalog_contacts').install(app)
 
