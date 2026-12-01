@@ -941,6 +941,7 @@ extra_summary,smart_insights,branch_for,stock_at,adjust_branch,consume_lots = __
 __import__('supplier_ledger').install(app)
 __import__('feed_profile').install(app)
 __import__('mezon4_controls').install(app)
+__import__('mezon4_workforce').install(app)
 __import__('history_notifications').install(app)
 __import__('catalog_contacts').install(app)
 
