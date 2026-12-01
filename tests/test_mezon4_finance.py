@@ -60,6 +60,12 @@ class Mezon4FinanceTests(unittest.TestCase):
                 require(owner.post("/api/sales/"+sale+"/return",json={
                     "client_id":str(uuid.uuid4()),"refund_method":"cash","items":[{"sale_item_id":"missing","qty":1}]}),409)
                 assert require(owner.get("/api/v10/backup/health"))["backup_verified"] is False
+                assert require(owner.get("/api/v10/attendance"))["items"][0]["status"]=="absent"
+                require(owner.post("/api/v10/attendance/check-in",json={}))
+                assert require(owner.get("/api/v10/attendance"))["items"][0]["status"]=="working"
+                require(owner.post("/api/v10/attendance/check-in",json={}),409)
+                require(owner.post("/api/v10/attendance/check-out",json={}))
+                assert require(owner.get("/api/v10/attendance"))["items"][0]["status"]=="completed"
                 assert require(owner.get("/api/v10/ai/summary"))["answers"]["customer_debt"]["amount"]==0
                 assert require(owner.get("/api/v10/audit"))["total"]>=1
                 assert require(owner.get("/api/v10/products/"+product+"/overview"))["sales"]==[]
