@@ -695,7 +695,7 @@ def create_sale(payload:SaleIn,request:Request,user=Depends(get_user)):
         if debt>0 and payload.customer_id:
             customer=onerow(db,'SELECT credit_limit FROM customers WHERE store_id=? AND id=?',(store['id'],payload.customer_id))
             if customer and customer['credit_limit']>0:
-                outstanding=onerow(db,'SELECT COALESCE((SELECT SUM(debt) FROM sales WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)),0)-COALESCE((SELECT SUM(amount) FROM debt_payments WHERE customer_id=?),0)-COALESCE((SELECT SUM(credit_reduction) FROM sale_returns WHERE customer_id=?),0) AS balance',(payload.customer_id,payload.customer_id,payload.customer_id))['balance']
+                outstanding=onerow(db,'SELECT COALESCE((SELECT SUM(debt) FROM sales WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)),0)-COALESCE((SELECT SUM(amount) FROM debt_payments WHERE customer_id=?),0)-COALESCE((SELECT SUM(credit_reduction) FROM sale_returns WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sale_returns.sale_id)),0) AS balance',(payload.customer_id,payload.customer_id,payload.customer_id))['balance']
                 if outstanding+debt>customer['credit_limit']+.01:http(409,'Mijoz nasiya limiti oshib ketdi')
         sid=uid()
         method='debt' if debt else ('mixed' if cash>0 and card>0 else 'card' if card>0 else 'cash')
@@ -720,7 +720,7 @@ def pay_debt(payload:PayIn,request:Request,user=Depends(get_user)):
         active_shift=open_shift_for(db,store['id'],user['id'])
         if not active_shift:http(409,'Qarz to‘lovidan oldin kassa smenasini oching')
         if not onerow(db,'SELECT id FROM customers WHERE id=? AND store_id=?',(payload.customer_id,store['id'])):http(422,'Mijoz topilmadi')
-        bal=onerow(db,'SELECT COALESCE((SELECT SUM(debt) FROM sales WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)),0)-COALESCE((SELECT SUM(amount) FROM debt_payments WHERE customer_id=?),0)-COALESCE((SELECT SUM(credit_reduction) FROM sale_returns WHERE customer_id=?),0) AS balance',(payload.customer_id,payload.customer_id,payload.customer_id))['balance']
+        bal=onerow(db,'SELECT COALESCE((SELECT SUM(debt) FROM sales WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)),0)-COALESCE((SELECT SUM(amount) FROM debt_payments WHERE customer_id=?),0)-COALESCE((SELECT SUM(credit_reduction) FROM sale_returns WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sale_returns.sale_id)),0) AS balance',(payload.customer_id,payload.customer_id,payload.customer_id))['balance']
         amount=money(payload.amount)
         if amount<=0 or amount-bal>0.01:http(422,f'Qarzdan ortiq to‘lov kiritib bo‘lmaydi. Qoldiq: {bal:,.0f}')
         did=uid()
@@ -852,7 +852,7 @@ def return_sale(sale_id:str,payload:ReturnIn,request:Request,user=Depends(get_us
             cid=sale['customer_id']
             bal=onerow(db,"""SELECT COALESCE((SELECT SUM(debt) FROM sales WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)),0)
                      -COALESCE((SELECT SUM(amount) FROM debt_payments WHERE customer_id=?),0)
-                     -COALESCE((SELECT SUM(credit_reduction) FROM sale_returns WHERE customer_id=?),0) AS balance""",(cid,cid,cid))['balance']
+                     -COALESCE((SELECT SUM(credit_reduction) FROM sale_returns WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sale_returns.sale_id)),0) AS balance""",(cid,cid,cid))['balance']
             outstanding=max(0,round(bal,2))
         # Credits may only reverse existing recorded debt from this sale; any remaining
         # refund is paid back using the chosen tender. This demo uses account-level debt.
