@@ -348,11 +348,12 @@ def open_shift_for(db,store_id,user_id):
 
 def shift_money(db,shift):
     sid=shift['id']
-    a=onerow(db,'SELECT COALESCE(SUM(cash_paid),0) AS cash,COALESCE(SUM(card_paid),0) AS card,COUNT(*) AS count FROM sales WHERE shift_id=?',(sid,))
+    a=onerow(db,'SELECT COALESCE(SUM(cash_paid),0) AS cash,COALESCE(SUM(card_paid),0) AS card FROM sales WHERE shift_id=?',(sid,))
+    active_count=onerow(db,'SELECT COUNT(*) AS count FROM sales WHERE shift_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)',(sid,))['count']
     d=onerow(db,"SELECT COALESCE(SUM(amount),0) AS cash FROM debt_payments WHERE shift_id=? AND method='cash'",(sid,))
     r=onerow(db,'SELECT COALESCE(SUM(refund_cash),0) AS cash,COALESCE(SUM(refund_card),0) AS card FROM sale_returns WHERE shift_id=?',(sid,))
     cash_expected=round(shift['opening_cash']+a['cash']+d['cash']-r['cash'],2)
-    return {'expected_live':cash_expected,'sale_cash':round(a['cash'],2),'sale_card':round(a['card'],2),'debt_cash':round(d['cash'],2),'refund_cash_total':round(r['cash'],2),'refund_card_total':round(r['card'],2),'sale_count':a['count']}
+    return {'expected_live':cash_expected,'sale_cash':round(a['cash'],2),'sale_card':round(a['card'],2),'debt_cash':round(d['cash'],2),'refund_cash_total':round(r['cash'],2),'refund_card_total':round(r['card'],2),'sale_count':active_count}
 
 @app.middleware('http')
 async def sec_headers(request:Request,call_next):
