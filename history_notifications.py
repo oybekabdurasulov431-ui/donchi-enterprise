@@ -82,7 +82,17 @@ def install(app):
             ensure_due(db,shop['id'])
             rows=allrows(db,'SELECT * FROM store_notifications WHERE store_id=? ORDER BY created_at DESC LIMIT 365',(shop['id'],))
             for n in rows:
-                try:n['report']=make_report(db,shop['id'],n['report_date']) if n['kind']=='daily_report' else json.loads(n['body'])
+                try:
+                    # Keep archived snapshots immutable unless a receipt from
+                    # that day was actually voided afterwards.
+                    n['report']=json.loads(n['body'])
+                    if n['kind']=='daily_report':
+                        start,end=day_bounds(n['report_date'])
+                        changed=onerow(db,'''SELECT 1 AS found FROM mezon_sale_voids v
+                            JOIN sales s ON s.id=v.sale_id
+                            WHERE v.store_id=? AND s.created_at>=? AND s.created_at<?
+                            LIMIT 1''',(shop['id'],start,end))
+                        if changed:n['report']=make_report(db,shop['id'],n['report_date'])
                 except (ValueError,TypeError):n['report']={}
             return {'items':rows,'unread':sum(n['read_at'] is None for n in rows),'timezone':'Asia/Tashkent','report_hour':21}
 
