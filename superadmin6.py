@@ -73,13 +73,20 @@ def install(app):
              (SELECT COUNT(*) FROM sales t WHERE t.store_id=s.id) AS sales,
              (SELECT COALESCE(SUM(t.subtotal),0) FROM sales t WHERE t.store_id=s.id) AS gross_sales
              FROM stores s ORDER BY s.created_at DESC LIMIT 1000''')
-            totals={'stores':len(stores),'active':sum(s['status']=='active' for s in stores),
-                    'users':sum(s['staff'] for s in stores),'total_sales':sum(s['gross_sales'] for s in stores)}
+            # Dashboard totals must cover every tenant, even when the preview list is capped.
+            summary=onerow(db,'''SELECT COUNT(*) AS stores,
+                 COALESCE(SUM(CASE WHEN status='active' THEN 1 ELSE 0 END),0) AS active
+                 FROM stores''')
+            staff=onerow(db,'SELECT COUNT(*) AS users FROM users WHERE store_id IS NOT NULL')
+            sales_total=onerow(db,'SELECT COALESCE(SUM(subtotal),0) AS total_sales FROM sales')
+            totals={'stores':summary['stores'],'active':summary['active'],
+                    'users':staff['users'],'total_sales':sales_total['total_sales']}
             receipts=onerow(db,'SELECT COUNT(*) AS count,COALESCE(SUM(amount),0) AS total FROM sa6_billing_receipts')
             tickets=onerow(db,"SELECT COUNT(*) AS count FROM sa6_support_tickets WHERE status!='closed'")
             plans=allrows(db,'SELECT name,price,days,max_users,max_branches FROM platform_plan_catalog ORDER BY price')
             return {'totals':totals,'stores':stores,'receipts':receipts,'open_support':tickets['count'],
-                    'plans':plans,'currency':'UZS','billing_integrated':False}
+                    'plans':plans,'currency':'UZS','billing_integrated':False,
+                    'listed_stores':len(stores),'stores_truncated':totals['stores']>len(stores)}
 
     @app.get('/api/v14/superadmin/stores/{store_id}')
     def store_360(store_id:str,user=Depends(get_user)):
