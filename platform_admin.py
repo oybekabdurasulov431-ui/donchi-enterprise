@@ -5,7 +5,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
-from server import app, DB, DATA, connection, onerow, allrows, audit, get_user, role, now, checkpwd, COOKIE_NAME
+from server import app, DB, DATA, DB_ENGINE, connection, onerow, allrows, audit, get_user, role, now, checkpwd, COOKIE_NAME
 
 STARTED=time.monotonic()
 DEFAULTS={'brand_name':'DONCHI Enterprise','tagline':'Savdo, ombor va nasiyani bir joydan boshqaring','support_phone':'','support_email':'','logo':'',
@@ -108,31 +108,42 @@ def pa_settings(request:Request,user=Depends(get_user)):
         logs=allrows(db,'SELECT username,action,details,created_at FROM audit ORDER BY created_at DESC LIMIT 80')
         twofa=onerow(db,'SELECT enabled FROM platform_totp WHERE user_id=?',(user['id'],))
         counts={name:db.execute('SELECT COUNT(*) FROM '+name).fetchone()[0] for name in ('stores','users','sales','products','audit')}
-    fs=os.statvfs(DATA)
-    try: size=DB.stat().st_size
-    except OSError: size=0
-    # A non-empty database path does not prove durability. Render's free
-    # service has no persistent disk attached. Only a verified infrastructure
-    # migration can remove this warning.
-    render_free = bool(os.environ.get('RENDER')) and os.environ.get('RENDER_SERVICE_TYPE','web')=='web'
-    storage_warning = (
-        'Render Free SQLite: qayta ishga tushganda ma’lumotlar yo‘qolishi mumkin.'
-        if render_free else
-        'SQLite bazasi ishlayapti, lekin doimiy saqlash alohida tasdiqlanishi kerak.'
-    )
+    # Real database connectivity; filesystem checks are not PostgreSQL integrity checks.
+    disk_free=0
     try:
-        with connection() as check_db:
-            integrity = check_db.execute('PRAGMA quick_check(1)').fetchone()[0]
-    except sqlite3.DatabaseError:
-        integrity = 'database_error'
+        disk_free=os.statvfs(DATA).f_bavail*os.statvfs(DATA).f_frsize
+    except (OSError,ValueError):
+        pass
+    if DB_ENGINE=='postgres':
+        size=0
+        try:
+            with connection() as db:
+                r=onerow(db,'SELECT pg_database_size(current_database()) AS bytes')
+                size=r['bytes'] if r else 0
+                db.execute('SELECT 1').fetchone()
+            integrity='connection_ok'
+        except Exception:
+            integrity='connection_error'
+        storage_warning='PostgreSQL ulangan. Offsite backup va restore drill alohida tasdiqlanishi kerak.'
+        storage_mode='PostgreSQL'
+    else:
+        try: size=DB.stat().st_size
+        except OSError: size=0
+        storage_mode='SQLite (doimiy saqlash tasdiqlanmagan)'
+        storage_warning='SQLite saqlash va tashqi backup holati alohida tekshirilishi kerak.'
+        try:
+            with connection() as db:
+                integrity=db.execute('PRAGMA quick_check(1)').fetchone()[0]
+        except sqlite3.DatabaseError:
+            integrity='database_error'
     return {'profile':{'username':user['username'],'full_name':user['full_name']},
             'brand':{k:prefs[k] for k in ('brand_name','tagline','support_phone','support_email','logo')},
             'notifications':{k:prefs[k] for k in ('telegram_enabled','telegram_chat_id','notify_new_store','notify_service_errors')},
             'telegram_token_configured':bool(os.environ.get('DONCHI_TELEGRAM_BOT_TOKEN')),
             'plans':plans,'sessions':sess,'audit':logs,'totp_enabled':bool(twofa and twofa['enabled']),
             'monitor':{'uptime_seconds':int(time.monotonic()-STARTED),'database_bytes':size,
-                       'disk_available_bytes':fs.f_bavail*fs.f_frsize,'counts':counts,'server_time':now(),
-                       'mode':'SQLite (doimiy saqlash tasdiqlanmagan)',
+                       'disk_available_bytes':disk_free,'counts':counts,'server_time':now(),
+                       'mode':storage_mode,
                        'storage_warning':storage_warning,
                        'integrity_check':integrity,
                        'automatic_offsite_backup':False,
@@ -257,6 +268,8 @@ def pa_revoke_other_sessions(request:Request,user=Depends(get_user)):
 @app.get('/api/platform-admin/backup')
 def pa_backup(user=Depends(get_user)):
     _admin(user)
+    if DB_ENGINE=='postgres':
+        raise HTTPException(409,'PostgreSQL backupini bu SQLite tugmasi orqali yuklab bo‘lmaydi. Pg_dump va tiklash testi talab qilinadi.')
     fd,path=tempfile.mkstemp(prefix='donchi-backup-',suffix='.sqlite3')
     os.close(fd)
     try:
