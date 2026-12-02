@@ -1,10 +1,11 @@
 /* MEZON Super Admin 6.0 — tenant-safe control plane. */
-const SA6={data:null,profiles:null,health:null,tickets:[],store:null,tab:'overview',search:'',loading:false,error:''};
+const SA6={data:null,profiles:null,health:null,tickets:[],notifications:[],unread:0,store:null,tab:'overview',search:'',loading:false,error:''};
 const SA6_TABS=[
  ['overview','Dashboard 360°','grid'],['stores','Do‘konlar 360°','store'],
  ['builder','Business Profile Builder','cube'],['modules','Module Control','gear'],
  ['billing','Tarif va Billing','wallet'],['support','Support Mode','users'],
- ['audit','Audit va xavfsizlik','shield'],['health','Backup va System Health','activity']
+ ['audit','Audit va xavfsizlik','shield'],['health','Backup va System Health','activity'],
+ ['alerts','Xabarnomalar','bell']
 ];
 async function sa6Load(){
  if(menuRole()!=='superadmin'||!navigator.onLine)return;
@@ -13,10 +14,30 @@ async function sa6Load(){
   request('/v14/superadmin/overview',{storeId:null}).then(x=>SA6.data=x),
   request('/v14/superadmin/profiles',{storeId:null}).then(x=>SA6.profiles=x),
   request('/v14/superadmin/health',{storeId:null}).then(x=>SA6.health=x),
-  request('/v14/superadmin/tickets',{storeId:null}).then(x=>SA6.tickets=x.items||[])
+  request('/v14/superadmin/tickets',{storeId:null}).then(x=>SA6.tickets=x.items||[]),
+  sa6RefreshNotifications()
  ]);
  if(results.some(x=>x.status==='rejected'))SA6.error='Ayrim bo‘limlar yuklanmadi. Yangilash orqali qayta urinib ko‘ring.';
  SA6.loading=false;
+}
+async function sa6RefreshNotifications(){
+ if(menuRole()!=='superadmin'||!navigator.onLine)return;
+ const data=await request('/v14/superadmin/notifications',{storeId:null});
+ SA6.notifications=data.items||[];
+ SA6.unread=Number(data.unread)||0;
+}
+function sa6NotificationPage(){
+ const items=SA6.notifications||[];
+ return '<div class="sa6-section"><div class="sa6-alerts-head"><div><h3>Super Admin xabarnomalari</h3><p class="sa6-muted">Yangi demo arizalari va ochiq support murojaatlari. O‘qilgan xabarlar saqlanadi.</p></div>'+
+ '<button class="btn sm secondary" data-a="sa6-alert-read-all" '+(SA6.unread?'':'disabled')+'>Barchasini o‘qilgan qilish</button></div>'+
+ '<div class="sa6-alert-count">'+badge(SA6.unread+' ta o‘qilmagan',SA6.unread?'warning':'blue')+'</div>'+
+ (items.length?'<div class="sa6-notification-list">'+items.map(n=>'<div class="sa6-notification '+(n.read_at?'is-read':'is-unread')+'">'+
+ '<div class="sa6-notification-icon">'+ico(n.kind==='demo'?'users':'bell',20)+'</div><div class="sa6-notification-body"><b>'+esc(n.kind==='demo'?'Yangi demo so‘rovi':'Support murojaati')+'</b><p>'+esc(n.title)+'</p><small>'+dt(n.created_at)+'</small></div>'+
+ (n.read_at?badge('O‘qilgan','blue'):'<button class="btn sm secondary" data-a="sa6-alert-read" data-kind="'+esc(n.kind)+'" data-id="'+esc(n.id)+'">O‘qildi</button>')+
+ '</div>').join('')+'</div>':'<p class="sa6-muted">Hozircha xabarlar yo‘q.</p>')+
+ '<div class="sa6-flex"><button class="btn secondary" data-a="sa6-alert-refresh">Yangilash</button>'+
+ '<button class="btn secondary" data-a="sa6-alert-open-inquiries">Demo so‘rovlari</button>'+
+ '<button class="btn secondary" data-a="sa6-tab" data-v="support">Support Center</button></div></div>';
 }
 async function sa6Store(id){
  if(!id||menuRole()!=='superadmin')return;
@@ -155,7 +176,7 @@ function superadmin6Page(){
  sa6Top()+
  '<div class="sa6-tabstrip" role="navigation" aria-label="Super Admin bo‘limlari">'+
  SA6_TABS.map(([key,title,icon])=>'<button class="sa6-tab '+(key===current?'active':'')+
- '" data-a="sa6-tab" data-v="'+key+'">'+ico(icon,16)+' '+esc(title)+'</button>').join('')+'</div>'+
+ '" data-a="sa6-tab" data-v="'+key+'">'+ico(icon,16)+' '+esc(title)+(key==='alerts'&&SA6.unread?' <span class="sa6-tab-count">'+(SA6.unread>99?'99+':SA6.unread)+'</span>':'')+'</button>').join('')+'</div>'+
  (SA6.error?'<div class="alert">'+esc(SA6.error)+'</div>':'')+
  '<div class="panel sa6-main"><div class="panel-body">'+
  (current==='overview'?'<div class="sa6-section"><h3>Do‘konlar holati</h3>'+sa6StoreTable()+'</div>'+
@@ -165,11 +186,16 @@ function superadmin6Page(){
  current==='stores'?'<div class="sa6-section"><h3>Do‘konlar 360°</h3>'+sa6StoreTable()+'</div>':
  current==='builder'?sa6Builder():current==='modules'?'<div class="sa6-section"><h3>Module Control Center</h3>'+
  '<p class="sa6-muted">Do‘konni tanlang, keyin modullarni boshqaring.</p>'+sa6StoreTable()+'</div>':
- current==='billing'?sa6Billing():current==='support'?sa6Support():current==='audit'?sa6Audit():sa6Health())+
+ current==='billing'?sa6Billing():current==='support'?sa6Support():current==='audit'?sa6Audit():current==='alerts'?sa6NotificationPage():sa6Health())+
  (SA6.store&&['overview','stores','modules','billing'].includes(current)?sa6Detail():'')+'</div></div>';
 }
 async function sa6Action(el,a){
  if(menuRole()!=='superadmin')return false;
+ if(a==='sa6-alert-read'){await request('/v14/superadmin/notifications/'+encodeURIComponent(el.dataset.kind)+'/'+encodeURIComponent(el.dataset.id)+'/read',{method:'POST',body:{},storeId:null});await sa6RefreshNotifications();render();return true}
+ if(a==='sa6-alert-read-all'){await request('/v14/superadmin/notifications/read-all',{method:'POST',body:{},storeId:null});await sa6RefreshNotifications();render();return true}
+ if(a==='sa6-alert-refresh'){await sa6RefreshNotifications();render();return true}
+ if(a==='sa6-alert-open-inquiries'){state.view='inquiries';render();return true}
+ if(a==='sa6-alerts-open'){state.view='platform';SA6.tab='alerts';await sa6RefreshNotifications();render();return true}
  if(a==='sa6-tab'){SA6.tab=el.dataset.v;if(!SA6.data)await sa6Load();
    if(SA6.tab==='audit'&&!PA.data){try{PA.data=await request('/platform-admin/settings',{storeId:null})}catch(e){SA6.error=e.message}}render();return true}
  if(a==='sa6-store'){await sa6Store(el.dataset.id);render();return true}

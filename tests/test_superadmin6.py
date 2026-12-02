@@ -42,6 +42,23 @@ assert 'password_hash' not in str(store)
 assert store['sector']['supported'] is True
 assert check(root.get(prefix+'/superadmin/health'))['database_reachable'] is True
 check(owner.get(prefix+'/superadmin/health'),403)
+check(owner.get(prefix+'/superadmin/notifications'),403)
+alerts=check(root.get(prefix+'/superadmin/notifications'))
+assert alerts['unread']==0 and alerts['items']==[]
+with server.connection(write=True) as db:
+ db.execute("INSERT INTO demo_inquiries(id,name,phone,business,city,status,created_at) VALUES(?,?,?,?,?,?,?)",
+ ('lead-test-1','Test Customer','+998901234567','Metall','Denov','new',server.now()))
+ db.execute("INSERT INTO demo_inquiries(id,name,phone,business,city,status,created_at) VALUES(?,?,?,?,?,?,?)",
+ ('lead-test-2','Test Customer2','+998901234568','Yem','Denov','new',server.now()))
+ db.execute("INSERT INTO demo_inquiries(id,name,phone,business,city,status,created_at) VALUES(?,?,?,?,?,?,?)",
+ ('lead-test-3','Test Customer3','+998901234569','Yem','Denov','new',server.now()))
+assert check(root.get(prefix+'/superadmin/notifications'))['unread']==3
+check(root.post(prefix+'/superadmin/notifications/demo/lead-test-1/read',json={}))
+assert check(root.get(prefix+'/superadmin/notifications'))['unread']==2
+check(owner.post(prefix+'/superadmin/notifications/read-all',json={}),403)
+assert check(root.post(prefix+'/superadmin/notifications/read-all',json={}))['marked']==2
+assert check(root.get(prefix+'/superadmin/notifications'))['unread']==0
+
 receipt={'store_id':sid1,'amount':99000,'method':'bank','reference':'BANK-0061','note':'manual',
          'paid_on':'2026-12-02'}
 one=check(root.post(prefix+'/superadmin/billing',json=receipt))
