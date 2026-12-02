@@ -34,6 +34,10 @@ class LandingPageTest(unittest.TestCase):
         self.assertIn('IntersectionObserver',JS)
         self.assertIn('prefers-reduced-motion',JS)
         self.assertIn('reveal-on-scroll',CSS)
-        self.assertIn('motion-20261202-1',HTML)
+        self.assertIn('scroll-20261202-2',HTML)
+        self.assertIn('class="page-progress"',HTML)
+        self.assertIn("entry.target.classList.toggle('is-visible',entry.isIntersecting)",JS)
+        self.assertIn('data-motion="slide-left"',CSS)
+        self.assertIn('data-motion="slide-right"',CSS)
 
 if __name__=='__main__': unittest.main()
