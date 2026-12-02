@@ -51,6 +51,14 @@ def install(app):
           created_at TEXT NOT NULL,updated_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS sa6_support_store ON sa6_support_tickets(store_id,status);
+        CREATE TABLE IF NOT EXISTS sa6_notification_reads(
+          user_id TEXT NOT NULL REFERENCES users(id),
+          kind TEXT NOT NULL,
+          ref_id TEXT NOT NULL,
+          read_at TEXT NOT NULL,
+          PRIMARY KEY(user_id,kind,ref_id)
+        );
+        CREATE INDEX IF NOT EXISTS sa6_notification_reads_user ON sa6_notification_reads(user_id);
         CREATE TABLE IF NOT EXISTS sa6_support_access(
           id TEXT PRIMARY KEY,store_id TEXT NOT NULL REFERENCES stores(id),
           admin_user_id TEXT NOT NULL REFERENCES users(id),
@@ -63,6 +71,57 @@ def install(app):
         store=onerow(db,'SELECT id,name,plan,status,created_at FROM stores WHERE id=?',(sid,))
         if not store:http(404,'Do‘kon topilmadi')
         return store
+
+    # Real inbox sources: new demo applications and open support tickets.
+    # Read state is durable and scoped to each superadmin user.
+    def notification_source():
+        return """FROM (
+          SELECT 'demo' AS kind,id,name AS title,created_at
+            FROM demo_inquiries WHERE status='new'
+          UNION ALL
+          SELECT 'support' AS kind,id,subject AS title,created_at
+            FROM sa6_support_tickets WHERE status='open'
+        ) n LEFT JOIN sa6_notification_reads r
+          ON r.kind=n.kind AND r.ref_id=n.id AND r.user_id=?"""
+
+    @app.get('/api/v14/superadmin/notifications')
+    def admin_notifications(user=Depends(get_user)):
+        admin(user)
+        with connection() as db:
+            source=notification_source()
+            items=allrows(db,
+              'SELECT n.kind,n.id,n.title,n.created_at,r.read_at '+source+
+              ' ORDER BY n.created_at DESC,n.id DESC LIMIT 100',(user['id'],))
+            row=onerow(db,'SELECT COUNT(*) AS n '+source+' WHERE r.read_at IS NULL',(user['id'],))
+            return {'items':items,'unread':row['n'],'total_returned':len(items)}
+
+    @app.post('/api/v14/superadmin/notifications/{kind}/{ref_id}/read')
+    def read_admin_notification(kind:str,ref_id:str,user=Depends(get_user)):
+        admin(user)
+        tables={'demo':'demo_inquiries','support':'sa6_support_tickets'}
+        if kind not in tables:http(404,'Xabarnoma turi topilmadi')
+        with connection(write=True) as db:
+            row=onerow(db,'SELECT id FROM '+tables[kind]+' WHERE id=?',(ref_id,))
+            if not row:http(404,'Xabarnoma topilmadi')
+            db.execute("""INSERT INTO sa6_notification_reads(user_id,kind,ref_id,read_at)
+              VALUES(?,?,?,?) ON CONFLICT(user_id,kind,ref_id)
+              DO UPDATE SET read_at=excluded.read_at""",
+              (user['id'],kind,ref_id,now()))
+            return {'ok':True}
+
+    @app.post('/api/v14/superadmin/notifications/read-all')
+    def read_all_admin_notifications(user=Depends(get_user)):
+        admin(user)
+        with connection(write=True) as db:
+            source=notification_source()
+            unread=allrows(db,'SELECT n.kind,n.id '+source+' WHERE r.read_at IS NULL',(user['id'],))
+            marked_at=now()
+            for notice in unread:
+                db.execute("""INSERT INTO sa6_notification_reads(user_id,kind,ref_id,read_at)
+                  VALUES(?,?,?,?) ON CONFLICT(user_id,kind,ref_id)
+                  DO UPDATE SET read_at=excluded.read_at""",
+                  (user['id'],notice['kind'],notice['id'],marked_at))
+            return {'ok':True,'marked':len(unread)}
 
     @app.get('/api/v14/superadmin/overview')
     def overview(user=Depends(get_user)):
