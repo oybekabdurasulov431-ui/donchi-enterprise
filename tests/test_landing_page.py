@@ -15,7 +15,9 @@ class LandingPageTest(unittest.TestCase):
     def test_accessible_navigation(self):
         for anchor in ('imkoniyatlar','jarayon','tariflar','savollar','demo'):
             self.assertIn(f'id="{anchor}"',HTML)
-        self.assertIn('href="/app/"',HTML)
+        self.assertNotIn('href="/app/"',HTML)
+        self.assertNotIn('Super Admin',HTML)
+        self.assertIn('href="#demo"',HTML)
         self.assertIn('name="consent"',HTML)
     def test_lead_submission_wired(self):
         self.assertIn('id="demo-form"',HTML)
