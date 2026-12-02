@@ -26,6 +26,8 @@ check(other.post('/api/login',json={'username':'sa6shop2','password':'SafeOwnerP
 prefix='/api/v14'
 overview=check(root.get(prefix+'/superadmin/overview'))
 assert overview['totals']['stores']==2
+assert overview['listed_stores']==2 and overview['stores_truncated'] is False
+assert overview['totals']['active']==2 and overview['totals']['users']==2
 assert overview['billing_integrated']==False
 check(owner.get(prefix+'/superadmin/overview'),403)
 check(other.get(prefix+'/superadmin/stores/'+sid1),403)
