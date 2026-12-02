@@ -27,5 +27,9 @@ class LandingPageTest(unittest.TestCase):
         self.assertIn('@media(max-width:650px)',CSS)
         self.assertIn('.industry-grid',CSS)
         self.assertIn('.faq-list',CSS)
+        self.assertIn('.showcase-grid',CSS)
+        self.assertIn('class="mobile-demo-cta"',HTML)
+        self.assertIn('Biznesingizni',HTML)
+        self.assertNotIn('DONCHI',HTML)
 
 if __name__=='__main__': unittest.main()
