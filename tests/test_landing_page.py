@@ -1,0 +1,29 @@
+"""Static landing page regression checks; no server/database needed."""
+import unittest
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parents[1]
+HTML=(ROOT/'web/site/index.html').read_text(encoding='utf-8')
+CSS=(ROOT/'web/site/style.css').read_text(encoding='utf-8')
+JS=(ROOT/'web/site/site.js').read_text(encoding='utf-8')
+
+class LandingPageTest(unittest.TestCase):
+    def test_brand_consistency(self):
+        self.assertIn('<title>MEZON',HTML)
+        self.assertNotIn('DON<span',HTML)
+        self.assertIn('ME<span class="gold">ZON',HTML)
+    def test_accessible_navigation(self):
+        for anchor in ('imkoniyatlar','jarayon','tariflar','savollar','demo'):
+            self.assertIn(f'id="{anchor}"',HTML)
+        self.assertIn('href="/app/"',HTML)
+        self.assertIn('name="consent"',HTML)
+    def test_lead_submission_wired(self):
+        self.assertIn('id="demo-form"',HTML)
+        self.assertIn('/api/public/inquiries',JS)
+        self.assertIn('result.textContent',JS)
+    def test_mobile_styles(self):
+        self.assertIn('@media(max-width:650px)',CSS)
+        self.assertIn('.industry-grid',CSS)
+        self.assertIn('.faq-list',CSS)
+
+if __name__=='__main__': unittest.main()
