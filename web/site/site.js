@@ -18,27 +18,49 @@ catch(error){result.textContent=error.message||'Ulanishni tekshiring';result.sty
   const targets = document.querySelectorAll(
     '.features .section-intro, .features .feature, .showcase-copy, .showcase-art, .industries .section-intro, .industry-grid > div, .process .section-intro, .steps > div, .pricing .section-intro, .pricing .plan, .faq .section-intro, .faq-list > details, .contact-side, .contact-form'
   );
+  const motionTypes = ['rise','slide-left','slide-right','scale','tilt'];
+  const motionFor = (item,index) => {
+    if(item.classList.contains('showcase-art') || item.classList.contains('contact-form')) return 'slide-right';
+    if(item.classList.contains('showcase-copy') || item.classList.contains('contact-side')) return 'slide-left';
+    if(item.matches('.section-intro')) return 'rise';
+    if(item.matches('.faq-list > details')) return 'scale';
+    return motionTypes[index % motionTypes.length];
+  };
   const observer = new IntersectionObserver(entries=>{
-    entries.forEach(entry=>{
-      if(!entry.isIntersecting) return;
-      entry.target.classList.add('is-visible');
-      observer.unobserve(entry.target);
-    });
-  }, {rootMargin:'0px 0px -34px 0px', threshold:0.08});
-  targets.forEach((item, index)=>{
+    for(const entry of entries){
+      // Replay as sections enter in either scroll direction.
+      // Keep the last visible frame until an element actually leaves the viewport.
+      entry.target.classList.toggle('is-visible',entry.isIntersecting);
+    }
+  }, {rootMargin:'-6% 0px -6% 0px',threshold:0.06});
+  targets.forEach((item,index)=>{
     item.classList.add('reveal-on-scroll');
+    item.dataset.motion=motionFor(item,index);
     const section=item.closest('section');
     const siblings=section ? Array.from(section.querySelectorAll('.feature, .industry-grid > div, .steps > div, .plan')):[];
     const position=siblings.indexOf(item);
     if(position>=0)item.dataset.stagger=String(position%4);
     observer.observe(item);
   });
+  // Do not conceal content until observers are registered.
   document.documentElement.classList.add('motion-ready');
-  // Elements already in viewport must not remain hidden after initialization.
   requestAnimationFrame(()=>{
-    targets.forEach(item=>{
+    for(const item of targets){
       const rect=item.getBoundingClientRect();
       if(rect.top < window.innerHeight && rect.bottom > 0)item.classList.add('is-visible');
-    });
+    }
   });
+  // Section rail indicates the user's progress but does not intercept scrolling.
+  const progress=document.querySelector('.page-progress');
+  if(progress){
+    let scheduled=false;
+    const update=()=>{
+      scheduled=false;
+      const max=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+      progress.style.transform='scaleX('+Math.min(1,Math.max(0,scrollY/max))+')';
+    };
+    update();
+    window.addEventListener('scroll',()=>{if(!scheduled){scheduled=true;requestAnimationFrame(update)}},{passive:true});
+    window.addEventListener('resize',update,{passive:true});
+  }
 })();
