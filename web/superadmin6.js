@@ -47,7 +47,8 @@ function sa6StoreTable(){
  const rows=sa6Stores();
  return '<div class="sa6-toolbar"><div class="search">'+ico('search',18)+
  '<input id="sa6-search" placeholder="Do‘kon nomi, ID yoki tarif..." value="'+esc(SA6.search)+'" aria-label="Do‘konlarni qidirish"></div>'+
- '<span class="sa6-muted">'+rows.length+' ta natija</span></div>'+
+ '<span class="sa6-muted">'+rows.length+' ta natija'+(SA6.data?.stores_truncated?' (dastlabki '+SA6.data.listed_stores+' do‘kon ichidan)':'')+'</span></div>'+
+ (SA6.data?.stores_truncated?'<div class="notice-strip">Ro‘yxatda dastlabki 1000 ta do‘kon ko‘rsatilgan. Yuqoridagi umumiy statistika esa barcha do‘konlarni hisobga oladi.</div>':'')+
  table(['DO‘KON','TARIF','HOLAT','XODIM','SAVDO','BOSHQARUV'],rows.map(s=>'<tr>'+
  '<td><b>'+esc(s.name)+'</b><small>'+esc(s.id.slice(0,8))+'</small></td>'+
  '<td>'+badge(s.plan,'blue')+'</td>'+
