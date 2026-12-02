@@ -31,5 +31,9 @@ class LandingPageTest(unittest.TestCase):
         self.assertIn('class="mobile-demo-cta"',HTML)
         self.assertIn('Biznesingizni',HTML)
         self.assertNotIn('DONCHI',HTML)
+        self.assertIn('IntersectionObserver',JS)
+        self.assertIn('prefers-reduced-motion',JS)
+        self.assertIn('reveal-on-scroll',CSS)
+        self.assertIn('motion-20261202-1',HTML)
 
 if __name__=='__main__': unittest.main()
