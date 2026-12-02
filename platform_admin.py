@@ -101,7 +101,7 @@ def pa_settings(request:Request,user=Depends(get_user)):
     current_hash=hashlib.sha256(raw.encode()).hexdigest() if raw else ''
     with connection() as db:
         prefs=_prefs(db)
-        plans=allrows(db,'SELECT * FROM platform_plan_catalog ORDER BY CASE name WHEN "Start" THEN 1 WHEN "Business" THEN 2 WHEN "Premium" THEN 3 ELSE 4 END')
+        plans=allrows(db,"SELECT * FROM platform_plan_catalog ORDER BY CASE name WHEN 'Start' THEN 1 WHEN 'Business' THEN 2 WHEN 'Premium' THEN 3 ELSE 4 END")
         sessions=allrows(db,'SELECT token_hash,created_at,last_seen,expires_at FROM device_sessions WHERE user_id=? AND revoked_at IS NULL AND expires_at>? ORDER BY last_seen DESC LIMIT 30',(user['id'],stamp))
         sess=[{'id':hashlib.sha256(s['token_hash'].encode()).hexdigest()[:24],'created_at':s['created_at'],'last_seen':s['last_seen'],
               'expires_at':s['expires_at'],'current':s['token_hash']==current_hash} for s in sessions]
