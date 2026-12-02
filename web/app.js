@@ -102,6 +102,7 @@ async function load(){
       try{localStorage.removeItem('donchi-clean-branch')}catch(e){console.warn('Branch preference unavailable',e)}
     }
     state.data=result.data;state.stores=result.stores||[];
+    if(menuRole()==='superadmin'&&navigator.onLine){try{await sa6Load()}catch(e){console.warn('SuperAdmin 6 summary unavailable',e)}}
     if(can('owner','manager','warehouse')){try{await refreshCategories()}catch(e){console.warn('Categories unavailable',e)}}
     if(state.data?.store_type==='feed'&&navigator.onLine){await loadFeedCatalog()}
     if(state.data?.store_type==='kilyonka'&&navigator.onLine){try{await refreshKilyonka()}catch(e){console.warn('Kilyonka data unavailable',e)}}
@@ -277,7 +278,8 @@ function inquiries(){const rows=state.data?.inquiries||[];
  `<div class="panel"><div class="panel-head"><div><h3>Mijozlar murojaatlari</h3><p>Telefon raqamlari faqat Super Admin uchun ko‘rinadi.</p></div></div>${table(['MIJOZ','BIZNES','HUDUD','TELEFON','SANA','HOLAT'],rows.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.business)}</td><td>${esc(x.city||'—')}</td><td><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a></td><td>${dt(x.created_at)}</td><td><select class="storeselect" data-lead-id="${esc(x.id)}" aria-label="Murojaat holatini o‘zgartirish">${opts([['new','Yangi'],['contacted','Bog‘lanildi'],['closed','Yakunlandi']],x.status)}</select></td></tr>`))}</div>`+
  `<div class="notice-strip mt">${ico('shield',16)} Bu demo murojaatlari lokal bazada saqlanadi. Ommaviy internetga chiqarishdan oldin maxfiylik siyosati va himoya vositalarini joriy eting.</div>`;
 }
-function platform(){const d=state.data||{},stores=d.platform||[];const total=stores.reduce((n,x)=>n+x.revenue,0);return head('Super Admin panel', 'Barcha do‘konlar, obunalar, savdo va holatlarni boshqaring',btn('plus','Yangi do‘kon ochish','new-store'))+
+function platform(){return superadmin6Page();}
+function legacyPlatform(){const d=state.data||{},stores=d.platform||[];const total=stores.reduce((n,x)=>n+x.revenue,0);return head('Super Admin panel', 'Barcha do‘konlar, obunalar, savdo va holatlarni boshqaring',btn('plus','Yangi do‘kon ochish','new-store'))+
   `<div class="stats-grid">${stat('Barcha do‘konlar',stores.length,'Platformadagi filiallar','store')}${stat('Faol do‘konlar',stores.filter(x=>x.status==='active').length,'Sistemadan foydalanmoqda','check')}${stat('Jami foydalanuvchilar',stores.reduce((a,b)=>a+b.users,0),'Do‘kon xodimlari','users','blue')}${stat('Jami savdolar',som(total),'Platformadagi sotuvlar','chart','orange')}</div>`+
   `<div class="panel"><div class="panel-head"><div><h3>Do‘konlar ro‘yxati</h3><p>Ma’lumotlar do‘kon bo‘yicha alohida saqlanadi</p></div></div>${table(['DO‘KON','TARIF','STATUS','XODIMLAR','SAVDOLAR','AMALLAR'],stores.map(s=>`<tr><td><b>${esc(s.name)}</b><small>ID: ${esc(s.id.slice(0,8))}</small></td><td>${badge(s.plan,'blue')}</td><td>${badge(s.status==='active'?'Faol':'To‘xtatilgan',s.status==='active'?'':'danger')}</td><td>${s.users}</td><td><b>${som(s.revenue)}</b><small>${s.sales} ta savdo</small></td><td><select class="storeselect" data-plan-id="${s.id}" aria-label="Do‘kon tarifini belgilash">${opts([['Start','Start'],['Business','Business'],['Premium','Premium'],['Enterprise','Enterprise']],s.plan)}</select> <button class="btn sm secondary" data-a="store-modules" data-id="${s.id}">${ico('gear',14)} Modullar</button> <button class="btn sm ${s.status==='active'?'secondary':'soft'}" data-a="toggle-store" data-id="${s.id}" data-status="${s.status}">${s.status==='active'?'To‘xtatish':'Faollashtirish'}</button></td></tr>`))}</div>`+
   `<div class="donchi-insight-grid" aria-label="Platforma xavfsizligi"><article class="donchi-insight-card warning"><div class="donchi-insight-icon">${ico('alert',19)}</div><div><strong>Ma’lumotlarni himoyalash</strong><p>SQLite uchun doimiy disk va tashqi backup hali tasdiqlanmagan. Server qayta yaratilsa ma’lumotlar yo‘qolishi mumkin.</p><span class="donchi-insight-detail">Demo uchun • Production bazasini sozlash talab etiladi</span></div></article><article class="donchi-insight-card"><div class="donchi-insight-icon">${ico('shield',19)}</div><div><strong>Platforma boshqaruvi</strong><p>Super Admin do‘konlar, tariflar va xavfsizlikni boshqaradi. Savdolar do‘kon xodimlari panelida amalga oshiriladi.</p><span class="donchi-insight-detail">To‘lov integratsiyasi hozircha demo rejimida</span></div></article></div>`}
@@ -579,11 +581,13 @@ async function doAction(el){const a=el.dataset.a,mid=el.dataset.id;
    if(await sectorAction(el,a))return;
    if(await kilyonkaAction(el,a))return;
    if(await mezon5Action(el,a))return;
+   if(await sa6Action(el,a))return;
   if(a==='mobile-toggle'||a==='mobile-close'){state.mobileNav=a==='mobile-toggle'?!state.mobileNav:false;render();return}
   if(a.startsWith('pa-')){await window.platformSettingsAction(el);return}
   if(a==='nav'){state.view=el.dataset.v;state.query='';state.mobileNav=false;if(state.view==='companies')await refreshCompanies();
      if(state.view==='mezon4')await loadMezon4();
      if(state.view==='sector')await refreshSector();
+     if(state.view==='platform')await sa6Load();
      if(isKilyonka()&&(state.view==='dashboard'||state.view==='sector'))await refreshKilyonka();
      if(state.view==='feed-panel'||(state.view==='pos'&&state.data?.store_type==='feed'))await loadFeedCatalog();
     if(state.view==='categories')await refreshCategories();
@@ -679,7 +683,7 @@ document.addEventListener('click',e=>{
 const pendingFormSubmissions=new WeakSet();
 document.addEventListener('submit',async e=>{
   const f=e.target;
-  if(!f.id.startsWith('pa-')&&!['login-form','modal-form','settings-form','sector-order-form','kilyonka-roll-form','kilyonka-cut-form','kilyonka-quality-form','m5-material','m5-manufacture','m5-schedule','m5-defect'].includes(f.id))return;
+  if(!f.id.startsWith('pa-')&&!['login-form','modal-form','settings-form','sector-order-form','kilyonka-roll-form','kilyonka-cut-form','kilyonka-quality-form','m5-material','m5-manufacture','m5-schedule','m5-defect','sa6-billing-form','sa6-support-form'].includes(f.id))return;
   e.preventDefault();
   if(pendingFormSubmissions.has(f))return;
   pendingFormSubmissions.add(f);
@@ -693,6 +697,7 @@ document.addEventListener('submit',async e=>{
      else if(f.id==='sector-order-form')await sectorSubmit(f);
      else if(f.id.startsWith('kilyonka-'))await kilyonkaSubmit(f);
      else if(f.id.startsWith('m5-'))await mezon5Submit(f);
+     else if(f.id.startsWith('sa6-'))await sa6Submit(f);
     else await settingsSave(f);
   }catch(err){toast(err.message||'Xatolik',true)}
   finally{
@@ -706,6 +711,7 @@ document.addEventListener('change',async e=>{const t=e.target;
  if(t.dataset.qtyId){const p=state.data.products.find(x=>x.id===t.dataset.qtyId);const q=Number(t.value);if(!p||!Number.isFinite(q)||q<=0||q>(state.data.branch_stock?.[p.id]??p.stock)){toast('Miqdor ombor qoldig‘idan oshmasin',true);render();return}state.cart[p.id]=Math.round(q*100)/100;applyFeedPrice(p.id);render();return}
  if(t.dataset.planId){try{await mutate('/stores/'+t.dataset.planId+'/plan',{plan:t.value});toast('Tarif yangilandi')}catch(e){toast(e.message,true)}return}
  if(t.dataset.leadId){try{await mutate('/platform/inquiries/'+t.dataset.leadId+'/status',{status:t.value});toast('Murojaat holati yangilandi')}catch(e){toast(e.message,true)}return}
+ if(t.dataset.sa6Ticket){try{await sa6TicketStatus(t)}catch(e){toast(e.message,true);await sa6Load();render()}return}
  if(t.id==='store-select'){await switchShop(t.value);return}
  if(t.id==='branch-select'){if(visibleOutbox().length)return toast('Filial almashtirishdan oldin offline navbatni sinxronlang',true);state.branchId=t.value;localStorage.setItem('donchi-clean-branch',t.value);state.cart={};await load();return}
  if(t.id==='pos-customer'){state.posCustomer=t.value;render();return}
@@ -713,6 +719,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 });
 document.addEventListener('input',e=>{
  const t=e.target;
+ if(t.id==='sa6-search'){SA6.search=t.value;const pos=t.selectionStart;render();const next=document.getElementById('sa6-search');if(next){next.focus();next.setSelectionRange(pos,pos)}return}
  if(['pos-search','product-search','pos-customer-search','customer-search','debt-search'].includes(t.id)){
    if(t.id==='pos-customer-search'||t.id==='customer-search')state.customerSearch=t.value;
    else if(t.id==='debt-search')state.debtSearch=t.value;
