@@ -64,3 +64,39 @@ catch(error){result.textContent=error.message||'Ulanishni tekshiring';result.sty
     window.addEventListener('resize',update,{passive:true});
   }
 })();
+
+
+/* Accessible mobile navigation, independent of animation support. */
+(function initMobileMenu(){
+  const header=document.querySelector('.navigation');
+  const toggle=header?.querySelector('.menu-toggle');
+  const navigation=header?.querySelector('#site-navigation');
+  if(!header || !toggle || !navigation)return;
+  const close=()=>{
+    header.classList.remove('menu-open');
+    toggle.setAttribute('aria-expanded','false');
+    toggle.setAttribute('aria-label','Menyuni ochish');
+  };
+  toggle.addEventListener('click',()=>{
+    const open=!header.classList.contains('menu-open');
+    header.classList.toggle('menu-open',open);
+    toggle.setAttribute('aria-expanded',String(open));
+    toggle.setAttribute('aria-label',open?'Menyuni yopish':'Menyuni ochish');
+  });
+  navigation.addEventListener('click',event=>{
+    if(event.target.closest('a'))close();
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && header.classList.contains('menu-open')){
+      close();
+      toggle.focus();
+    }
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(header.classList.contains('menu-open')&&!header.contains(event.target))close();
+  });
+  const desktop=window.matchMedia('(min-width: 961px)');
+  const onBreakpoint=()=>{if(desktop.matches)close();};
+  if(desktop.addEventListener)desktop.addEventListener('change',onBreakpoint);
+  else if(desktop.addListener)desktop.addListener(onBreakpoint);
+})();
