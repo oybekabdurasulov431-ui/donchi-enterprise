@@ -1,0 +1,40 @@
+/* MEZON Super Admin 6.0 — premium, compact and responsive. */
+.sa6-hero{background:linear-gradient(115deg,#153e39 0%,#0d554d 65%,#0c6b59 100%);border-radius:20px;padding:30px 34px;margin-bottom:18px;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:18px;box-shadow:0 14px 38px rgba(12,72,60,.17)}
+.sa6-hero h2{font-size:clamp(20px,3vw,30px);margin:6px 0 10px;letter-spacing:-.025em;color:#fff}
+.sa6-hero p{margin:0;max-width:520px;color:#d5efea;font-size:13px;line-height:1.6}
+.sa6-hero .btn{background:white!important;color:#15594f!important;white-space:nowrap}
+.sa6-kicker{font-size:10px;letter-spacing:.14em;font-weight:800;color:#a7e8d7}
+.sa6-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:16px}
+.sa6-kpis .stat{min-width:0}
+.sa6-tabstrip{display:flex;overflow-x:auto;gap:8px;padding:7px 2px 14px;scrollbar-width:thin}
+.sa6-tab{font:inherit;font-size:12px;font-weight:700;background:transparent;border:1px solid var(--stroke,#d7e3df);color:var(--text,#20352e);padding:11px 14px;border-radius:12px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:7px;transition:background .15s,border .15s}
+.sa6-tab:hover{background:var(--soft,#edf3f1)}
+.sa6-tab.active{background:#126655;border-color:#126655;color:#fff}
+.sa6-main{overflow:hidden}
+.sa6-main>.panel-body{padding:20px}
+.sa6-section{margin:0 0 20px}
+.sa6-section h3{font-size:17px;letter-spacing:-.01em;margin:0 0 10px}
+.sa6-section h4{font-size:14px;margin:16px 0 10px}
+.sa6-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 17px}
+.sa6-toolbar .search{flex:1;max-width:480px}
+.sa6-muted{color:var(--muted,#798883);font-size:12px;line-height:1.65}
+.sa6-quick,.sa6-flex{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0}
+.sa6-detail{border:1px solid var(--stroke,#dce6e2);border-radius:16px;margin-top:22px;padding:18px;box-shadow:0 8px 26px rgba(0,0,0,.025)}
+.sa6-detail .panel-head{margin-bottom:14px}
+.sa6-detail .stats-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sa6-profile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.sa6-profile{appearance:none;border:1px solid var(--stroke,#dce5e2);background:var(--panel,#fff);color:inherit;padding:18px;text-align:left;border-radius:16px;cursor:pointer;display:flex;flex-direction:column;gap:10px;transition:transform .15s,border-color .15s}
+.sa6-profile:hover{transform:translateY(-2px);border-color:#1b806a}
+.sa6-profile>span{color:#169178;background:rgba(17,125,101,.09);border-radius:11px;display:inline-flex;width:42px;height:42px;align-items:center;justify-content:center}
+.sa6-profile b{font-size:13px}
+.sa6-profile small{font-size:11px;color:var(--muted,#7c8d88);line-height:1.5}
+.sa6-plans,.sa6-health-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.sa6-plan,.sa6-health{display:flex;flex-direction:column;gap:9px;border:1px solid var(--stroke,#dce5e2);border-radius:14px;padding:17px;background:var(--panel,#fff)}
+.sa6-plan strong{font-size:19px;letter-spacing:-.02em}
+.sa6-plan small,.sa6-health small{font-size:11px;color:var(--muted,#798883)}
+.sa6-health-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sa6-health b{font-size:15px}
+.sa6-section .tablewrap{max-width:100%}
+@media(max-width:1100px){.sa6-kpis,.sa6-profile-grid,.sa6-health-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sa6-plans{grid-template-columns:repeat(2,minmax(0,1fr))}.sa6-detail .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.sa6-hero{padding:22px;align-items:flex-start;flex-direction:column;border-radius:15px}.sa6-kpis,.sa6-profile-grid,.sa6-plans,.sa6-health-grid{grid-template-columns:1fr 1fr;gap:9px}.sa6-main>.panel-body{padding:13px}.sa6-tab{padding:9px 11px}.sa6-toolbar{flex-direction:column;align-items:stretch}.sa6-toolbar .search{max-width:none}.sa6-detail{padding:12px}}
+@media(max-width:370px){.sa6-profile-grid,.sa6-plans{grid-template-columns:1fr}}
