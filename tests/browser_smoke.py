@@ -59,7 +59,14 @@ try:
             page.locator('input[name="username"]').fill(username)
             page.locator('input[name="password"]').fill(password)
             page.locator('form#login-form button[type="submit"]').click()
-            page.locator('nav.sidebar-nav').wait_for(timeout=12000)
+            try:
+                page.locator('nav.sidebar-nav').wait_for(timeout=12000)
+            except Exception:
+                print("LOGIN DIAGNOSTICS",username,"URL",page.url,flush=True)
+                print("PAGE ERRORS",errors,flush=True)
+                print("BODY",page.locator("body").inner_text()[:1200],flush=True)
+                print("CURRENT VIEW",page.evaluate("() => typeof state !== 'undefined' ? {view:state.view,role:session?.user?.role, hasData:!!state.data?.store} : 'no state'"),flush=True)
+                raise
             # Cookie persists across full reload: no new password prompt.
             page.reload(wait_until="domcontentloaded")
             page.locator('nav.sidebar-nav').wait_for(timeout=12000)
