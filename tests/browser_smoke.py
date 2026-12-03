@@ -59,7 +59,16 @@ try:
             page.locator('input[name="username"]').fill(username)
             page.locator('input[name="password"]').fill(password)
             page.locator('form#login-form button[type="submit"]').click()
-            page.locator('nav.sidebar-nav').wait_for(timeout=12000)
+            try:
+                page.locator('nav.sidebar-nav').wait_for(timeout=12000)
+            except Exception:
+                print("LOGIN DIAGNOSTICS",username,"URL",page.url,flush=True)
+                print("PAGE ERRORS",errors,flush=True)
+                print("BODY",page.locator("body").inner_text()[:1200],flush=True)
+                print("CURRENT VIEW",page.evaluate("() => typeof state !== 'undefined' ? {view:state.view,role:session?.user?.role, hasData:!!state.data?.store} : 'no state'"),flush=True)
+                print("TOASTS",page.locator('#toasts').inner_text(),flush=True)
+                print("FORCED RENDER",page.evaluate("() => { try { render(); return {ok:true, app:document.querySelector('#app')?.innerText.slice(0,140)} } catch(e) { return {ok:false,error:e.stack} } }"),flush=True)
+                raise
             # Cookie persists across full reload: no new password prompt.
             page.reload(wait_until="domcontentloaded")
             page.locator('nav.sidebar-nav').wait_for(timeout=12000)
@@ -110,7 +119,7 @@ try:
             if username=="admin_smoke":
                 # No more long, overlapping fixed settings button.
                 page.locator('[data-a="nav"][data-v="platform"]').click()
-                page.locator('.donchi-insight-card').first.wait_for(timeout=5000)
+                page.locator('.sa6-hero').first.wait_for(timeout=5000)
                 assert page.get_by_text("Render Free").count()==0
                 assert page.locator('.donchi-settings-link').count()==1
                 api_status=[]

@@ -1,4 +1,4 @@
-"""DONCHI 1.0 Enterprise — two-portal offline-first POS demonstration server.
+"""MEZON Enterprise — two-portal offline-first POS demonstration server.
 Python 3.10+, FastAPI, SQLite. Not production hardened.
 """
 from __future__ import annotations
@@ -60,7 +60,7 @@ TOKEN_TTL = 72 * 3600  # legacy API tokens, for old client compatibility
 COOKIE_NAME = "yempro_session"
 SESSION_TTL = 30 * 24 * 3600  # 30 days; renewed on each online application visit
 LOCAL_TZ = ZoneInfo(os.environ.get('DONCHI_TZ', os.environ.get('YEMPRO_TZ','Asia/Tashkent')))
-app = FastAPI(title='DONCHI Clean Start 1.1 API', version='5.1.1', docs_url=None, redoc_url=None)
+app = FastAPI(title='MEZON Enterprise API', version='5.1.1', docs_url=None, redoc_url=None)
 
 
 def uid(): return str(uuid.uuid4())
@@ -884,7 +884,7 @@ def return_sale(sale_id:str,payload:ReturnIn,request:Request,user=Depends(get_us
     return {'ok':True,'id':return_id,'total':total,'credit_reduction':credit,'refund_cash':cash,'refund_card':card}
 
 
-# DONCHI public demo inquiries — local MVP, restricted platform review.
+# MEZON public demo inquiries — local MVP, restricted platform review.
 # PII is stored only in the local server database; do not use on public internet
 # without a privacy policy, HTTPS, retention controls and proper spam protection.
 from collections import defaultdict
@@ -953,6 +953,7 @@ __import__('sector_profiles').install(app)
 __import__('kilyonka_pro').install(app)
 __import__('mezon5_kilyonka').install(app)
 __import__('superadmin6').install(app)
+__import__('mezon_ui8_api').install(app)
 __import__('history_notifications').install(app)
 __import__('catalog_contacts').install(app)
 
@@ -966,10 +967,10 @@ def health():
         # Never expose DB paths, statements or credentials in public responses.
         return JSONResponse(
             status_code=503,
-            content={'ok': False, 'service': 'DONCHI 1.0', 'status': 'database_unavailable'},
+            content={'ok': False, 'service': 'MEZON', 'status': 'database_unavailable'},
             headers={'Cache-Control': 'no-store', 'Retry-After': '10'},
         )
-    return {'ok': True, 'service': 'DONCHI 1.0', 'status': 'ready', 'time': now()}
+    return {'ok': True, 'service': 'MEZON', 'status': 'ready', 'time': now()}
 
 # The web UI is intentionally served from the same origin as the API.
 from platform_admin import totp_required, verify_login_totp

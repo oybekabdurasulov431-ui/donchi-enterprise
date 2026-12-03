@@ -88,5 +88,6 @@
     event.stopImmediatePropagation();
     install();
   },true);
-  window.DONCHI_PWA={button,refresh,install,canInstall,isInstalled:()=>installed,hasPrompt:hasInstaller};
+  window.MEZON_PWA={button,refresh,install,canInstall,isInstalled:()=>installed,hasPrompt:hasInstaller};
+  window.DONCHI_PWA=window.MEZON_PWA; // Backward compatibility with older cached modules.
 })();
