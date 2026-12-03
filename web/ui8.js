@@ -26,6 +26,8 @@ const UI8={
   ownerStrip(){
     if(!this.owner())return '';
     return '<div class="ui8-tools" aria-label="Boshqaruv tezkor amallari">'+
+      '<button type="button" class="ui8-tool ui8-tool-primary" data-a="go-pos">'+ico('cart',17)+' Yangi savdo</button>'+
+      '<button type="button" class="ui8-tool" data-a="new-product">'+ico('plus',17)+' Mahsulot qo‘shish</button>'+
       '<button type="button" class="ui8-tool" data-a="ui8-search">'+ico('search',17)+' Umumiy qidiruv <kbd>Ctrl K</kbd></button>'+
       '<button type="button" class="ui8-tool" data-a="ui8-widgets">'+ico('grid',17)+' Widgetlar</button>'+
       '<button type="button" class="ui8-tool" data-a="ui8-timeline">'+ico('clock',17)+' Faoliyat tarixi</button>'+
