@@ -66,6 +66,8 @@ try:
                 print("PAGE ERRORS",errors,flush=True)
                 print("BODY",page.locator("body").inner_text()[:1200],flush=True)
                 print("CURRENT VIEW",page.evaluate("() => typeof state !== 'undefined' ? {view:state.view,role:session?.user?.role, hasData:!!state.data?.store} : 'no state'"),flush=True)
+                print("TOASTS",page.locator('#toasts').inner_text(),flush=True)
+                print("FORCED RENDER",page.evaluate("() => { try { render(); return {ok:true, app:document.querySelector('#app')?.innerText.slice(0,140)} } catch(e) { return {ok:false,error:e.stack} } }"),flush=True)
                 raise
             # Cookie persists across full reload: no new password prompt.
             page.reload(wait_until="domcontentloaded")
