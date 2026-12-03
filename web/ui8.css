@@ -70,3 +70,12 @@ html[data-ui8="emerald"] .ui8-kpi[hidden]{display:none!important}
 @media(max-width:550px){.ui8-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.ui8-tool{font-size:11px;padding:9px 7px;gap:6px}.ui8-tool svg{width:15px}.ui8-dialog-head,.ui8-dialog-body{padding:16px}.ui8-dialog{border-radius:16px}.ui8-backdrop{padding:12px}.ui8-result{flex-wrap:wrap}.ui8-result-kind{min-width:60px}.ui8-result small{max-width:100%}}
 @media(max-width:350px){.ui8-tools{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){html[data-ui8="emerald"] .content,html[data-ui8="emerald"] .ui8-kpi,.ui8-dialog{animation:none!important}.ui8-tool,.ui8-result,html[data-ui8="emerald"] .panel,html[data-ui8="emerald"] .stat{transition:none!important}html[data-ui8="emerald"] .panel:hover,html[data-ui8="emerald"] .stat:hover{transform:none!important}}
+
+/* UI 8.0 Super Admin mobile command bar and quick-action emphasis */
+.ui8-admin-tools{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 20px}
+.ui8-admin-tools .ui8-tool{flex:0 1 auto;min-width:132px}
+.ui8-tool-primary{background:linear-gradient(120deg,#0b8867,#0aa87b);border-color:#0b8867;color:#fff;box-shadow:0 10px 23px #096d512c}
+.ui8-tool-primary:hover{box-shadow:0 15px 34px #08734f40;border-color:#15ba88}
+html[data-ui8="emerald"] .ui8-search-input:focus-visible,html[data-ui8="emerald"] .ui8-tool:focus-visible{outline:3px solid #56c9a0;outline-offset:3px}
+@media(max-width:850px){.ui8-admin-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ui8-admin-tools .ui8-tool{min-width:0;justify-content:center}}
+@media(max-width:420px){.ui8-admin-tools .ui8-tool{font-size:11px;padding:10px 7px}}
