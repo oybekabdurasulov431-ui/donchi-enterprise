@@ -39,12 +39,12 @@ const UI8={
     return '<div class="ui8-admin-tools" aria-label="Mobile Admin Center">'+
       '<button class="ui8-tool" data-a="ui8-search">'+ico('search',17)+' Qidiruv</button>'+
       '<button class="ui8-tool" data-a="sa6-alerts-open">'+ico('bell',17)+' Xabarnomalar '+(SA6.unread?'<b class="ui8-count">'+SA6.unread+'</b>':'')+'</button>'+
-      '<button class="ui8-tool" data-a="sa6-tab" data-v="stores">'+ico('store',17)+' Do‘konlar</button>'+
+      '<button class="ui8-tool" data-a="ui8-admin-stores">'+ico('store',17)+' Do‘konlar</button>'+
       '<button class="ui8-tool" data-a="theme">'+ico('gear',17)+' Ko‘rinish</button>'+
       '</div>';
   },
   applyWidgets(){
-    if(!this.owner()||state.view!=='dashboard'||typeof isKilyonka==='function'&&isKilyonka())return;
+    if(!this.owner()||state.view!=='dashboard'||(typeof isKilyonka==='function'&&isKilyonka()))return;
     const root=document.querySelector('.layout[data-view="dashboard"] .dash-welcome + .stats-grid');
     if(!root)return;
     const allowed=this.widgets();
@@ -82,7 +82,7 @@ const UI8={
   search(q=''){
     const safe=esc(q);
     this.htmlFrame('Umumiy qidiruv','<label class="ui8-search-label">Mahsulot, mijoz, savdo yoki do‘kon</label><input class="ui8-search-input" id="ui8-query" autocomplete="off" placeholder="Qidirishni boshlang…" value="'+safe+'"><div id="ui8-results" class="ui8-results" aria-live="polite"></div><p class="ui8-hint">Natijalar sizning rolingiz va do‘koningizga tegishli server ma’lumotlaridan olinadi.</p>');
-    const input=document.getElementById('ui8-query');input.focus();input.addEventListener('input',()=>this.searchResults(input.value));this.searchResults(q);
+    const input=document.getElementById('ui8-query');input.focus();let timer;input.addEventListener('input',()=>{clearTimeout(timer);const next=input.value;this.searchRequest++;timer=setTimeout(()=>this.searchResults(next),230)});this.searchResults(q);
   },
   async searchResults(value){
     const target=document.getElementById('ui8-results');if(!target)return;
