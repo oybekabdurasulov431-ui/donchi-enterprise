@@ -34,6 +34,15 @@ const UI8={
       '<button type="button" class="ui8-tool" data-a="ui8-alerts">'+ico('bell',17)+' Xabarnomalar '+(state.notificationUnread?'<b class="ui8-count">'+state.notificationUnread+'</b>':'')+'</button>'+
       '</div>';
   },
+  adminStrip(){
+    if(menuRole()!=='superadmin')return '';
+    return '<div class="ui8-admin-tools" aria-label="Mobile Admin Center">'+
+      '<button class="ui8-tool" data-a="ui8-search">'+ico('search',17)+' Qidiruv</button>'+
+      '<button class="ui8-tool" data-a="sa6-alerts-open">'+ico('bell',17)+' Xabarnomalar '+(SA6.unread?'<b class="ui8-count">'+SA6.unread+'</b>':'')+'</button>'+
+      '<button class="ui8-tool" data-a="sa6-tab" data-v="stores">'+ico('store',17)+' Do‘konlar</button>'+
+      '<button class="ui8-tool" data-a="theme">'+ico('gear',17)+' Ko‘rinish</button>'+
+      '</div>';
+  },
   applyWidgets(){
     if(!this.owner()||state.view!=='dashboard'||typeof isKilyonka==='function'&&isKilyonka())return;
     const root=document.querySelector('.layout[data-view="dashboard"] .dash-welcome + .stats-grid');
