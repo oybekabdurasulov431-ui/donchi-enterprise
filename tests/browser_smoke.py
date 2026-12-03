@@ -110,7 +110,7 @@ try:
             if username=="admin_smoke":
                 # No more long, overlapping fixed settings button.
                 page.locator('[data-a="nav"][data-v="platform"]').click()
-                page.locator('.donchi-insight-card').first.wait_for(timeout=5000)
+                page.locator('.sa6-hero').first.wait_for(timeout=5000)
                 assert page.get_by_text("Render Free").count()==0
                 assert page.locator('.donchi-settings-link').count()==1
                 api_status=[]
