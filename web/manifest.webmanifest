@@ -1,12 +1,12 @@
 {
-  "id": "/app/?mezon=20261203",
+  "id": "/app/?mezon=20261129",
   "name": "MEZON — Biznes boshqaruv platformasi",
   "short_name": "MEZON",
   "description": "Savdo, ombor, kassa va nasiya boshqaruvi — barcha turdagi do‘konlar uchun",
   "start_url": "/app/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#092d24",
+  "background_color": "#f3f8f5",
   "theme_color": "#092d24",
   "orientation": "any",
   "categories": [
