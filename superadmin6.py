@@ -123,6 +123,15 @@ def install(app):
                   (user['id'],notice['kind'],notice['id'],marked_at))
             return {'ok':True,'marked':len(unread)}
 
+    @app.get('/api/v14/superadmin/activity')
+    def admin_activity(user=Depends(get_user)):
+        admin(user)
+        with connection() as db:
+            # Avoid returning sensitive or unbounded audit details across tenants.
+            return {'items':allrows(db,
+                'SELECT username,action,created_at FROM audit '
+                'ORDER BY created_at DESC LIMIT 30')}
+
     @app.get('/api/v14/superadmin/overview')
     def overview(user=Depends(get_user)):
         admin(user)
