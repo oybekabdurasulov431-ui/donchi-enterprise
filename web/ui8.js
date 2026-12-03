@@ -35,8 +35,8 @@ const UI8={
       '</div>';
   },
   applyWidgets(){
-    if(!this.owner()||state.view!=='dashboard')return;
-    const root=document.querySelector('.layout[data-view="dashboard"] .stats-grid');
+    if(!this.owner()||state.view!=='dashboard'||typeof isKilyonka==='function'&&isKilyonka())return;
+    const root=document.querySelector('.layout[data-view="dashboard"] .dash-welcome + .stats-grid');
     if(!root)return;
     const allowed=this.widgets();
     const ids=['sales','profit','revenue','stock','debt'];
@@ -53,7 +53,7 @@ const UI8={
     host.addEventListener('click',e=>{if(e.target===host||e.target.closest('[data-ui8="close"]'))this.close()});
     host.querySelector('.ui8-close').focus();
   },
-  close(){document.querySelector('#ui8-dialog')?.remove();this.overlay=null},
+  close(){this.searchRequest=(this.searchRequest||0)+1;document.querySelector('#ui8-dialog')?.remove();this.overlay=null},
   index(){
     const values=[],d=state.data||{};
     const add=(kind,title,detail,view)=>values.push({kind,title:String(title||''),detail:String(detail||''),view});
@@ -69,20 +69,35 @@ const UI8={
     }
     return values.slice(0,2500);
   },
+  searchRequest:0,
   search(q=''){
     const safe=esc(q);
-    this.htmlFrame('Umumiy qidiruv','<label class="ui8-search-label">Mahsulot, mijoz, savdo yoki do‘kon</label><input class="ui8-search-input" id="ui8-query" autocomplete="off" placeholder="Qidirishni boshlang…" value="'+safe+'"><div id="ui8-results" class="ui8-results" aria-live="polite"></div><p class="ui8-hint">Faqat ushbu hisobga ruxsat berilgan, yuklangan ma’lumotlar orasidan qidiriladi.</p>');
+    this.htmlFrame('Umumiy qidiruv','<label class="ui8-search-label">Mahsulot, mijoz, savdo yoki do‘kon</label><input class="ui8-search-input" id="ui8-query" autocomplete="off" placeholder="Qidirishni boshlang…" value="'+safe+'"><div id="ui8-results" class="ui8-results" aria-live="polite"></div><p class="ui8-hint">Natijalar sizning rolingiz va do‘koningizga tegishli server ma’lumotlaridan olinadi.</p>');
     const input=document.getElementById('ui8-query');input.focus();input.addEventListener('input',()=>this.searchResults(input.value));this.searchResults(q);
   },
-  searchResults(value){
+  async searchResults(value){
     const target=document.getElementById('ui8-results');if(!target)return;
-    const needle=value.trim().toLocaleLowerCase('uz-UZ');
-    if(!needle){target.innerHTML='<p class="ui8-hint">Qidiruv so‘zini kiriting.</p>';return}
-    const rows=this.index().filter(x=>(x.title+' '+x.detail+' '+x.kind).toLocaleLowerCase('uz-UZ').includes(needle)).slice(0,25);
-    target.replaceChildren();
-    if(!rows.length){target.textContent='Mos ma’lumot topilmadi.';return}
-    rows.forEach(row=>{const btn=document.createElement('button');btn.type='button';btn.className='ui8-result';btn.innerHTML='<span class="ui8-result-kind">'+esc(row.kind)+'</span><strong>'+esc(row.title)+'</strong><small>'+esc(row.detail)+'</small>';
-      btn.addEventListener('click',()=>{this.close();state.view=row.view;if(row.view==='platform')SA6.tab='stores';render()});target.append(btn)});
+    const needle=value.trim();
+    const turn=++this.searchRequest;
+    if(needle.length<2){target.textContent='Kamida 2 ta belgi kiriting.';return}
+    target.textContent='Qidirilmoqda…';
+    try{
+      const payload=await request('/v16/search?q='+encodeURIComponent(needle),{storeId:menuRole()==='superadmin'?null:state.storeId});
+      if(turn!==this.searchRequest||!document.getElementById('ui8-results'))return;
+      const items=payload.items||[];
+      target.replaceChildren();
+      if(!items.length){target.textContent='Mos ma’lumot topilmadi.';return}
+      items.forEach(row=>{
+        const item=document.createElement('button');item.className='ui8-result';item.type='button';
+        item.innerHTML='<span class="ui8-result-kind">'+esc(row.kind)+'</span><strong>'+esc(row.title)+'</strong><small>'+esc(row.detail)+'</small>';
+        item.addEventListener('click',async()=>{
+          this.close();state.view=row.view;state.mobileNav=false;
+          if(row.view==='platform'){SA6.tab='stores';await sa6Load()}
+          if(row.view==='sales-history')await refreshSalesHistory(true);
+          render();
+        });target.append(item);
+      });
+    }catch(e){if(turn===this.searchRequest&&document.getElementById('ui8-results'))target.textContent=e.message||'Qidiruv xatosi'}
   },
   widgetsDialog(){
     const widgets=[['sales','Bugungi savdo'],['profit','Bugungi foyda'],['revenue','Umumiy savdo'],['stock','Ombor tannarxi'],['debt','Qolgan nasiya']];
@@ -93,11 +108,16 @@ const UI8={
       this.save({widgets:ids});this.close();this.applyWidgets();toast('Dashboard kartalari saqlandi');
     };
   },
-  timeline(){
-    const list=state.data?.audit||[];
-    const rows=list.slice(0,40);
-    this.htmlFrame('Activity Timeline','<p class="ui8-hint">Sizning do‘koningiz bo‘yicha qayd etilgan oxirgi amallar.</p>'+
-      (rows.length?'<div class="ui8-activity">'+rows.map(a=>'<div><span class="ui8-activity-dot"></span><strong>'+esc(a.action)+'</strong><small>'+esc(a.username||'')+' · '+esc(dt(a.created_at))+'</small></div>').join('')+'</div>':'<p class="ui8-hint">Hozircha qayd etilgan amallar yo‘q.</p>'));
+  async timeline(){
+    this.htmlFrame('Activity Timeline','<p class="ui8-hint" id="ui8-activity-loading">Faoliyat tarixi yuklanmoqda…</p><div id="ui8-activity-items"></div>');
+    try{
+      const payload=await request('/v16/activity');
+      const box=document.getElementById('ui8-activity-items');
+      if(!box)return;
+      const rows=payload.items||[];
+      document.getElementById('ui8-activity-loading').textContent='Do‘koningizdagi so‘nggi amallar, eng yangisidan boshlab.';
+      box.innerHTML=rows.length?'<div class="ui8-activity">'+rows.map(a=>'<div><span class="ui8-activity-dot"></span><strong>'+esc(a.action)+'</strong><small>'+esc(a.username||'')+' · '+esc(dt(a.created_at))+'</small></div>').join('')+'</div>':'<p class="ui8-hint">Hozircha qayd etilgan amallar yo‘q.</p>';
+    }catch(e){const el=document.getElementById('ui8-activity-loading');if(el)el.textContent=e.message||'Tarixni olishda xatolik'}
   },
   alerts(){
     if(menuRole()==='superadmin'){this.close();SA6.tab='alerts';state.view='platform';render();return}
@@ -117,7 +137,7 @@ const UI8={
     this.overlay.querySelectorAll('[data-ui8-theme]').forEach(b=>b.onclick=()=>this.chooseTheme(b.dataset.ui8Theme));
   },
   open(which){if(!this.allowed())return;if(which==='search')return this.search();if(which==='widgets'&&this.owner())return this.widgetsDialog();if(which==='timeline'&&this.owner())return this.timeline();if(which==='alerts')return this.alerts();if(which==='settings')return this.settings()},
-  afterRender(){if(!this.allowed())return;this.applyTheme();this.applyWidgets()}
+  afterRender(){if(!this.allowed()){delete document.documentElement.dataset.ui8;return}this.applyTheme();this.applyWidgets()}
 };
 const ui8Media=window.matchMedia('(prefers-color-scheme: dark)');
 if(ui8Media.addEventListener)ui8Media.addEventListener('change',()=>{if(UI8.allowed()&&UI8.theme()==='auto')UI8.applyTheme()});
