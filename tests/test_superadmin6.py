@@ -23,6 +23,28 @@ owner=TestClient(server.app)
 check(owner.post('/api/login',json={'username':'sa6shop1','password':'SafeOwnerPass2026!'}))
 other=TestClient(server.app)
 check(other.post('/api/login',json={'username':'sa6shop2','password':'SafeOwnerPass2026!'}))
+# MEZON UI8: server search and timeline remain tenant and role scoped.
+with server.connection(write=True) as db:
+ db.execute("INSERT INTO products(id,store_id,name,sku,unit,price,cost,stock,min_stock,active,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+  ('ui8-p1',sid1,'Unique-Ombor-Alpha','ui8-sku-a','dona',100,60,5,1,1,server.now()))
+ db.execute("INSERT INTO products(id,store_id,name,sku,unit,price,cost,stock,min_stock,active,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+  ('ui8-p2',sid2,'Unique-Ombor-Beta','ui8-sku-b','dona',100,60,5,1,1,server.now()))
+ db.execute("INSERT INTO customers(id,store_id,name,phone,address,created_at) VALUES(?,?,?,?,?,?)",
+  ('ui8-c1',sid1,'UI8-Mijoz-A','+998903333333','Denov',server.now()))
+ db.execute("INSERT INTO customers(id,store_id,name,phone,address,created_at) VALUES(?,?,?,?,?,?)",
+  ('ui8-c2',sid2,'UI8-Mijoz-B','+998904444444','Denov',server.now()))
+ db.execute("INSERT INTO audit(id,store_id,user_id,username,action,details,created_at) VALUES(?,?,?,?,?,?,?)",
+  ('ui8-a1',sid1,None,'shop-one','UI8_STORE_ONE','{}',server.now()))
+ db.execute("INSERT INTO audit(id,store_id,user_id,username,action,details,created_at) VALUES(?,?,?,?,?,?,?)",
+  ('ui8-a2',sid2,None,'shop-two','UI8_STORE_TWO','{}',server.now()))
+assert any(x['title']=='Unique-Ombor-Alpha' for x in check(owner.get('/api/v16/search?q=Unique-Ombor'))['items'])
+assert not any(x['title']=='Unique-Ombor-Beta' for x in check(owner.get('/api/v16/search?q=Unique-Ombor'))['items'])
+assert any(x['title']=='Unique-Ombor-Beta' for x in check(other.get('/api/v16/search?q=Unique-Ombor'))['items'])
+check(owner.get('/api/v16/search?q=Unique-Ombor',headers={'X-Store-ID':sid2}),403)
+assert check(root.get('/api/v16/search?q=sa6shop'))['items'][0]['kind']=='Do‘kon'
+assert check(owner.get('/api/v16/activity'))['items'][0]['action']=='UI8_STORE_ONE'
+assert not any(x['action']=='UI8_STORE_TWO' for x in check(owner.get('/api/v16/activity'))['items'])
+check(root.get('/api/v16/activity'),403)
 prefix='/api/v14'
 overview=check(root.get(prefix+'/superadmin/overview'))
 assert overview['totals']['stores']==2
