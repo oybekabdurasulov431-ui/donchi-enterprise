@@ -583,7 +583,8 @@ async function doAction(el){const a=el.dataset.a,mid=el.dataset.id;
    if(await kilyonkaAction(el,a))return;
    if(await mezon5Action(el,a))return;
    if(await sa6Action(el,a))return;
-  if(a==='ui8-search'){UI8.open('search');return}
+  if(a==='ui8-admin-stores'){state.view='platform';SA6.tab='stores';state.mobileNav=false;await sa6Load();render();return}
+   if(a==='ui8-search'){UI8.open('search');return}
    if(a==='ui8-widgets'){UI8.open('widgets');return}
    if(a==='ui8-timeline'){UI8.open('timeline');return}
    if(a==='ui8-alerts'){UI8.open('alerts');return}
