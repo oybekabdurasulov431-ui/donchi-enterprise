@@ -84,6 +84,21 @@ try:
                 if errors:
                     raise AssertionError(f"{username}/{section}: browser errors: {errors}")
             if username=="owner_smoke":
+                # MEZON Owner Clean Header 8.1 must be compact without losing functionality.
+                page.locator('nav.sidebar-nav [data-v="dashboard"]').click()
+                page.locator('h1').wait_for(timeout=6000)
+                assert page.locator('.dash-welcome').count()==0, "Legacy promo banner remains"
+                assert page.locator('.ui8-tools').count()==0, "Redundant quick action bar remains"
+                assert page.locator('.sidebar-store').count()==0, "Legacy store/user card remains"
+                assert page.locator('nav.sidebar-nav [data-v="mezon4"]').count()==0, "Legacy MEZON 4.0 menu remains"
+                assert page.locator('.notification-top.mezon-bell').count()==1, "Notification bell absent"
+                assert page.locator('.notification-top.mezon-bell [data-a="nav"]').count()==0
+                page.locator('.notification-top.mezon-bell').click()
+                page.get_by_text("Xabarnomalar va 21:00 hisobotlar").first.wait_for(timeout=7000)
+                page.locator('nav.sidebar-nav [data-v="dashboard"]').click()
+                page.wait_for_timeout(150)
+                print("PASS: MEZON 8.1 clean owner dashboard and working bell",flush=True)
+            if username=="owner_smoke":
                 # Reproduce the real production failure: login session persists,
                 # but the browser points at a branch deleted after Render restart.
                 page.evaluate("""() => localStorage.setItem(

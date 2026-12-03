@@ -45,7 +45,7 @@ const UI8={
   },
   applyWidgets(){
     if(!this.owner()||state.view!=='dashboard'||(typeof isKilyonka==='function'&&isKilyonka()))return;
-    const root=document.querySelector('.layout[data-view="dashboard"] .dash-welcome + .stats-grid');
+    const root=document.querySelector('.layout[data-view="dashboard"] .page-head + .stats-grid');
     if(!root)return;
     const allowed=this.widgets();
     const ids=['sales','profit','revenue','stock','debt'];
