@@ -953,6 +953,7 @@ __import__('sector_profiles').install(app)
 __import__('kilyonka_pro').install(app)
 __import__('mezon5_kilyonka').install(app)
 __import__('superadmin6').install(app)
+__import__('mezon_ui8_api').install(app)
 __import__('history_notifications').install(app)
 __import__('catalog_contacts').install(app)
 
