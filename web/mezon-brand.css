@@ -1,4 +1,4 @@
-/* MEZON classic appearance: preserve the original green/white DONCHI-era layout.
+/* MEZON classic appearance: preserve the original green/white earlier layout.
    This only changes colors, never tenant data, auth, POS, or database behavior. */
 :root{
  --bg:#f4f8f6;--surface:#fff;--surface2:#f8fbfa;--surface3:#eaf4ef;
