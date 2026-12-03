@@ -6,7 +6,7 @@
   "start_url": "/app/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f3f8f5",
+  "background_color": "#092d24",
   "theme_color": "#092d24",
   "orientation": "any",
   "categories": [
@@ -15,7 +15,7 @@
   ],
   "icons": [
     {
-      "src": "/icon.svg?v=mezon-8.0-20261203",
+      "src": "/icon.svg?v=mezon-8-20261203",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
@@ -28,7 +28,7 @@
       "url": "/app/",
       "icons": [
         {
-          "src": "/icon.svg?v=mezon-8.0-20261203",
+          "src": "/icon.svg?v=mezon-8-20261203",
           "sizes": "any",
           "type": "image/svg+xml"
         }
@@ -40,7 +40,7 @@
       "url": "/platform/",
       "icons": [
         {
-          "src": "/icon.svg?v=mezon-8.0-20261203",
+          "src": "/icon.svg?v=mezon-8-20261203",
           "sizes": "any",
           "type": "image/svg+xml"
         }
