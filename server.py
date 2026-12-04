@@ -975,5 +975,6 @@ def health():
 # The web UI is intentionally served from the same origin as the API.
 from platform_admin import totp_required, verify_login_totp
 import mezon_enterprise10  # registers staging Enterprise 10 CRM routes
+import mezon_enterprise11  # registers staging Enterprise 11 owner and Super Admin routes
 
 app.mount('/',StaticFiles(directory=BASE/'web',html=True),name='web')
