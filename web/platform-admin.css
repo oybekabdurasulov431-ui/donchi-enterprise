@@ -15,3 +15,32 @@
 .pa-stat{display:grid;gap:6px;padding:13px;border:1px solid var(--stroke);border-radius:12px}
 .pa-stat small{color:var(--muted)}.pa-stat strong{font-size:20px}
 @media(max-width:700px){.pa-tab{flex:1 1 42%}.pa-form .btn{width:100%}}
+/* MEZON Bot so‘rovlar — responsive Super Admin CRM */
+.br-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:14px 0 20px}
+.br-stat{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0;border-radius:15px}
+.br-stat small{color:var(--muted);font-weight:600;font-size:12px;line-height:1.4}
+.br-stat strong{font-size:clamp(21px,2.3vw,31px);line-height:1.2;font-weight:750;font-variant-numeric:tabular-nums}
+.br-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+.br-search{display:flex;flex:1 1 280px;align-items:center;gap:8px}
+.br-search .input{min-width:0;flex:1}
+.br-toolbar>select{max-width:220px;min-width:150px}
+.pa-table td small{display:block;margin-top:4px;color:var(--muted)}
+.pa-table a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.br-status{display:inline-flex;align-items:center;padding:5px 9px;border:1px solid var(--stroke);border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.br-new{background:#edf7ff;color:#175d94;border-color:#b9dbf8}
+.br-contacted{background:#f1f2fc;color:#554cad;border-color:#d0ccf7}
+.br-demo{background:#fff5e7;color:#986209;border-color:#f1d6a6}
+.br-won{background:#e9f9ef;color:#15743d;border-color:#b1e4bf}
+.br-closed{background:#f3f4f6;color:#5b6470;border-color:#d7dbe0}
+.br-pagination{display:flex;justify-content:flex-end;align-items:center;gap:12px;padding:16px 0 0;color:var(--muted);font-size:13px}
+.br-detail{margin-top:14px;border-radius:16px}
+.br-detail h3{margin:0 0 16px}
+.br-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:20px}
+.br-fields>div{min-width:0;overflow-wrap:anywhere}
+.br-fields small{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.br-fields strong{font-size:14px;line-height:1.6}
+.br-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:7px}
+.br-actions select{max-width:220px}
+@media(max-width:1000px){.br-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.br-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.br-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.br-toolbar,.br-search{align-items:stretch}.br-toolbar>select{max-width:none;flex:1 1 100%}.br-fields{grid-template-columns:1fr}.br-actions select,.br-actions .btn{max-width:none;width:100%}.br-pagination{justify-content:space-between}.br-stat strong{font-size:22px}}
+@media(prefers-reduced-motion:reduce){.br-status,.br-stat{transition:none}}
