@@ -5,7 +5,7 @@ const SA6_TABS=[
  ['builder','Business Profile Builder','cube'],['modules','Module Control','gear'],
  ['billing','Tarif va Billing','wallet'],['support','Support Mode','users'],
  ['audit','Audit va xavfsizlik','shield'],['health','Backup va System Health','activity'],
- ['alerts','Xabarnomalar','bell'],['bot','Bot so‘rovlar','users'],['enterprise10','Enterprise 10.0','chart']
+ ['alerts','Xabarnomalar','bell'],['bot','Bot so‘rovlar','users'],['enterprise10','Enterprise 10.0','chart'],['enterprise11','Enterprise 11.0','shield']
 ];
 async function sa6Load(){
  if(menuRole()!=='superadmin'||!navigator.onLine)return;
@@ -187,7 +187,7 @@ function superadmin6Page(){
  current==='stores'?'<div class="sa6-section"><h3>Do‘konlar 360°</h3>'+sa6StoreTable()+'</div>':
  current==='builder'?sa6Builder():current==='modules'?'<div class="sa6-section"><h3>Module Control Center</h3>'+
  '<p class="sa6-muted">Do‘konni tanlang, keyin modullarni boshqaring.</p>'+sa6StoreTable()+'</div>':
- current==='billing'?sa6Billing():current==='support'?sa6Support():current==='bot'?botRequestsPage():current==='enterprise10'?enterprise10Page():current==='audit'?sa6Audit():current==='alerts'?sa6NotificationPage():sa6Health())+
+ current==='billing'?sa6Billing():current==='support'?sa6Support():current==='bot'?botRequestsPage():current==='enterprise10'?enterprise10Page():current==='enterprise11'?enterprise11AdminPage():current==='audit'?sa6Audit():current==='alerts'?sa6NotificationPage():sa6Health())+
  (SA6.store&&['overview','stores','modules','billing'].includes(current)?sa6Detail():'')+'</div></div>';
 }
 async function sa6Action(el,a){
@@ -197,7 +197,7 @@ async function sa6Action(el,a){
  if(a==='sa6-alert-refresh'){await sa6RefreshNotifications();render();return true}
  if(a==='sa6-alert-open-inquiries'){state.view='inquiries';render();return true}
  if(a==='sa6-alerts-open'){state.view='platform';SA6.tab='alerts';await sa6RefreshNotifications();render();return true}
- if(a==='sa6-tab'){SA6.tab=el.dataset.v;if(SA6.tab==='enterprise10')await window.enterprise10Load();if(SA6.tab==='bot')await window.botRequestsLoad();if(!SA6.data)await sa6Load();
+ if(a==='sa6-tab'){SA6.tab=el.dataset.v;if(SA6.tab==='enterprise10')await window.enterprise10Load();if(SA6.tab==='enterprise11')await window.enterprise11AdminLoad();if(SA6.tab==='bot')await window.botRequestsLoad();if(!SA6.data)await sa6Load();
    if(SA6.tab==='audit'&&!PA.data){try{PA.data=await request('/platform-admin/settings',{storeId:null})}catch(e){SA6.error=e.message}}render();return true}
  if(a==='sa6-store'){await sa6Store(el.dataset.id);render();return true}
  if(a==='sa6-detail-close'){SA6.store=null;render();return true}
