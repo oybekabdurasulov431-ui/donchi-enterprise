@@ -1,0 +1,52 @@
+name: MEZON Enterprise 10 staging validation
+on:
+  push:
+    branches:
+      - feature/mezon10-superadmin-staging-20261204
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Python compile checks
+        run: python -m compileall -q server.py platform_admin.py mezon_enterprise10.py postgres_backend.py
+      - name: Frontend syntax checks
+        run: |
+          node --check web/app.js
+          node --check web/platform-admin.js
+          node --check web/superadmin6.js
+          node --check web/enterprise10.js
+          node --check web/sw.js
+      - name: Test startup in isolated SQLite database
+        run: |
+          python -m pip install -r requirements.txt
+          python - <<'PY'
+          import os, tempfile
+          with tempfile.TemporaryDirectory() as tmp:
+              os.environ['DONCHI_DATA_DIR'] = tmp
+              os.environ['DONCHI_DB_ENGINE'] = 'sqlite'
+              import server
+              paths = {r.path for r in server.app.routes}
+              required = {
+                  '/api/health', '/api/enterprise10/overview',
+                  '/api/enterprise10/operators', '/api/enterprise10/health',
+                  '/api/enterprise10/leads/{lead_id}/meta',
+                  '/api/enterprise10/leads/{lead_id}/notes',
+                  '/api/enterprise10/export.csv',
+                  '/api/enterprise10/followups',
+                  '/api/enterprise10/marketing',
+                  '/api/enterprise10/duplicates',
+              }
+              assert required <= paths, sorted(required-paths)
+              with server.connection() as db:
+                  for table in ('mezon10_operators','mezon10_lead_meta','mezon10_lead_events'):
+                      db.execute('SELECT COUNT(*) FROM ' + table).fetchone()
+              print('MEZON Enterprise 10 routes and tables verified')
+          PY
