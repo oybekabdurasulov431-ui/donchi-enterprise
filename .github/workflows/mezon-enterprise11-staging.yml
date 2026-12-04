@@ -24,7 +24,7 @@ jobs:
           node --check web/superadmin6.js
           node --check web/sw.js
       - name: Install dependencies
-        run: python -m pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt httpx2
       - name: Enterprise 11 permissions and integration
         run: python -m unittest discover -s tests -p test_mezon_enterprise11.py -v
       - name: Existing handler regressions
