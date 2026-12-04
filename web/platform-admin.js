@@ -99,3 +99,57 @@ window.platformSettingsAction=platformSettingsAction;
 window.platformSettingsSubmit=platformSettingsSubmit;
 window.platformSettingsLogoChange=platformSettingsLogoChange;
 window.platformAdmin=PA;
+
+/* MEZON Super Admin: Telegram Bot so‘rovlar — access enforced server side. */
+const BR={data:null,status:"all",q:"",page:1,selected:null,loading:false,error:""};
+const BR_STATUSES={all:"Barchasi",new:"Yangi",contacted:"Aloqada",demo:"Demo belgilandi",won:"Mijoz bo‘ldi",closed:"Yopildi"};
+function botRequestsPage(){
+ const d=BR.data||{items:[],stats:{},total:0,page:1,limit:20};
+ const total=d.total||0,stats=d.stats||{};
+ const cards='<div class="br-stats">'+[
+  ['Jami so‘rovlar',total],['Yangi',stats.new||0],['Aloqada',stats.contacted||0],['Demo',stats.demo||0],['Mijoz bo‘ldi',stats.won||0]
+ ].map(([label,n])=>'<div class="panel panelpad br-stat"><small>'+esc(label)+'</small><strong>'+esc(n)+'</strong></div>').join('')+'</div>';
+ const rows=(d.items||[]).map(x=>'<tr><td><strong>#'+esc(x.id)+'</strong><small>'+esc(dt(x.created_at))+'</small></td><td><strong>'+esc(x.full_name)+'</strong><small>'+esc(x.shop_name)+'</small></td><td>'+esc(x.shop_type)+'</td><td><a href="tel:'+esc(String(x.phone).replace(/[^+\d]/g,''))+'">'+esc(x.phone)+'</a></td><td><span class="br-status br-'+esc(x.status)+'">'+esc(BR_STATUSES[x.status]||x.status)+'</span></td><td><button class="btn sm secondary" data-a="br-view" data-v="'+esc(x.id)+'">Batafsil</button></td></tr>').join('');
+ const pagination='<div class="br-pagination"><button class="btn secondary sm" data-a="br-prev" '+(BR.page<=1?'disabled':'')+'>← Oldingi</button><span>Sahifa '+BR.page+'</span><button class="btn secondary sm" data-a="br-next" '+((d.items||[]).length<20?'disabled':'')+'>Keyingi →</button></div>';
+ const filters='<div class="br-toolbar"><form id="br-search" class="br-search"><input class="input" name="q" value="'+esc(BR.q)+'" placeholder="Ism, do‘kon yoki telefon qidirish"><button class="btn" type="submit">Qidirish</button></form><select id="br-status" class="input" aria-label="Ariza holati">'+Object.entries(BR_STATUSES).map(([v,label])=>'<option value="'+v+'" '+(v===BR.status?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select><button class="btn secondary" data-a="br-refresh">Yangilash</button></div>';
+ const selected=BR.selected?'<section class="panel panelpad br-detail"><h3>Ariza #'+esc(BR.selected.id)+'</h3><div class="br-fields">'+[
+  ['Ism-familiya',BR.selected.full_name],['Do‘kon',BR.selected.shop_name],['Yo‘nalish',BR.selected.shop_type],['Telefon',BR.selected.phone],['Manzil',BR.selected.location||'Ko‘rsatilmagan'],['Kelgan sana',dt(BR.selected.created_at)]
+ ].map(([label,value])=>'<div><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join('')+'</div><label for="br-change-status">Ariza holati</label><div class="br-actions"><select id="br-change-status" class="input">'+Object.entries(BR_STATUSES).filter(([v])=>v!=='all').map(([v,label])=>'<option value="'+v+'" '+(v===BR.selected.status?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select><button class="btn" data-a="br-save" data-v="'+esc(BR.selected.id)+'">Holatni saqlash</button><button class="btn secondary" data-a="br-close">Yopish</button></div></section>':'';
+ return head('Bot so‘rovlar','Telegram botdan kelgan demo arizalar — faqat Super Admin uchun')+
+ cards+filters+(BR.error?'<div class="alert mt">'+esc(BR.error)+'</div>':'')+
+ '<section class="panel panelpad"><div class="pa-table-scroll"><table class="pa-table"><thead><tr><th>Raqam / vaqt</th><th>Mijoz / do‘kon</th><th>Yo‘nalish</th><th>Telefon</th><th>Holat</th><th>Amal</th></tr></thead><tbody>'+ (BR.loading?'<tr><td colspan="6">Yuklanmoqda...</td></tr>':rows||'<tr><td colspan="6">Hozircha so‘rov yo‘q</td></tr>')+'</tbody></table></div>'+pagination+'</section>'+selected;
+}
+async function botRequestsLoad(){
+ BR.loading=true;BR.error='';if(state.view==='bot-requests')render();
+ try{
+  const qs=new URLSearchParams({status:BR.status,q:BR.q,page:String(BR.page)});
+  BR.data=await request('/platform-admin/bot-requests?'+qs,{storeId:null});
+  if(BR.selected)BR.selected=(BR.data.items||[]).find(x=>String(x.id)===String(BR.selected.id))||null;
+ }catch(e){BR.error=e.message||'Bot so‘rovlariga ulanib bo‘lmadi';BR.data=null}
+ finally{BR.loading=false;if(state.view==='bot-requests')render()}
+}
+async function botRequestsAction(el){
+ const a=el.dataset.a;
+ if(a==='br-refresh')return botRequestsLoad();
+ if(a==='br-view'){BR.selected=(BR.data?.items||[]).find(x=>String(x.id)===el.dataset.v)||null;render();return}
+ if(a==='br-close'){BR.selected=null;render();return}
+ if(a==='br-prev'||a==='br-next'){BR.page=Math.max(1,BR.page+(a==='br-next'?1:-1));BR.selected=null;return botRequestsLoad()}
+ if(a==='br-save'&&BR.selected){
+  const status=document.getElementById('br-change-status')?.value;
+  if(!BR_STATUSES[status]||status==='all')return;
+  try{
+   await request('/platform-admin/bot-requests/'+encodeURIComponent(BR.selected.id)+'/status',{method:'PATCH',body:{status},storeId:null});
+   toast('Ariza holati saqlandi');await botRequestsLoad();
+  }catch(e){toast(e.message||'Xatolik',true)}
+ }
+}
+async function botRequestsSearch(form){
+ BR.q=String(new FormData(form).get('q')||'').trim().slice(0,100);
+ BR.page=1;BR.selected=null;await botRequestsLoad();
+}
+window.botRequestsPage=botRequestsPage;
+window.botRequestsLoad=botRequestsLoad;
+window.botRequestsAction=botRequestsAction;
+window.botRequestsSearch=botRequestsSearch;
+window.botRequestsFilter=async value=>{BR.status=BR_STATUSES[value]?value:'all';BR.page=1;BR.selected=null;await botRequestsLoad()};
+
