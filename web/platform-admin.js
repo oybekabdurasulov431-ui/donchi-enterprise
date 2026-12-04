@@ -120,13 +120,13 @@ function botRequestsPage(){
  '<section class="panel panelpad"><div class="pa-table-scroll"><table class="pa-table"><thead><tr><th>Raqam / vaqt</th><th>Mijoz / do‘kon</th><th>Yo‘nalish</th><th>Telefon</th><th>Holat</th><th>Amal</th></tr></thead><tbody>'+ (BR.loading?'<tr><td colspan="6">Yuklanmoqda...</td></tr>':rows||'<tr><td colspan="6">Hozircha so‘rov yo‘q</td></tr>')+'</tbody></table></div>'+pagination+'</section>'+selected;
 }
 async function botRequestsLoad(){
- BR.loading=true;BR.error='';if(state.view==='bot-requests')render();
+ BR.loading=true;BR.error='';if(state.view==='bot-requests'||(state.view==='platform'&&SA6.tab==='bot'))render();
  try{
   const qs=new URLSearchParams({status:BR.status,q:BR.q,page:String(BR.page)});
   BR.data=await request('/platform-admin/bot-requests?'+qs,{storeId:null});
   if(BR.selected)BR.selected=(BR.data.items||[]).find(x=>String(x.id)===String(BR.selected.id))||null;
  }catch(e){BR.error=e.message||'Bot so‘rovlariga ulanib bo‘lmadi';BR.data=null}
- finally{BR.loading=false;if(state.view==='bot-requests')render()}
+ finally{BR.loading=false;if(state.view==='bot-requests'||(state.view==='platform'&&SA6.tab==='bot'))render()}
 }
 async function botRequestsAction(el){
  const a=el.dataset.a;
