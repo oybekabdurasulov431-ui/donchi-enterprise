@@ -175,6 +175,37 @@ def enterprise10_duplicates(phone:str,user=Depends(get_user)):
     matches=[x for x in data.get('items',[]) if re.sub(r'\D','',str(x.get('phone',''))).endswith(digits[-9:])]
     return {'items':matches,'count':len(matches),'has_more':len(data.get('items',[]))==20}
 
+
+class ConversationNoteIn(BaseModel):
+    text:str=Field(min_length=1,max_length=1500)
+
+@app.post('/api/enterprise10/leads/{lead_id}/notes')
+def enterprise10_add_note(lead_id:int,body:ConversationNoteIn,user=Depends(get_user)):
+    require_admin(user)
+    get_lead(lead_id)
+    if not body.text.strip(): raise HTTPException(422,'Izoh kiriting')
+    with connection(write=True) as db:
+        # Operator notes, NOT messages sent to Telegram users.
+        add_event(db,user,lead_id,'operator_note',{'note':body.text.strip()[:1500]})
+    return {'ok':True,'delivered_to_telegram':False}
+
+@app.get('/api/enterprise10/marketing')
+def enterprise10_marketing(user=Depends(get_user)):
+    require_admin(user)
+    with connection() as db:
+        rows=allrows(db,'SELECT source,COUNT(*) AS n FROM mezon10_lead_meta GROUP BY source ORDER BY n DESC')
+    return {'tagged_sources':[{'source':r['source'],'count':int(r['n'])} for r in rows],
+       'caveat':'Faqat manbasi operator tomonidan belgilangan CRM arizalari hisoblandi.'}
+
+@app.get('/api/enterprise10/followups')
+def enterprise10_followups(user=Depends(get_user)):
+    require_admin(user)
+    with connection() as db:
+        rows=allrows(db,'''SELECT m.lead_id,m.followup_at,m.note,o.name AS operator_name
+          FROM mezon10_lead_meta m LEFT JOIN mezon10_operators o ON o.id=m.assigned_operator
+          WHERE m.followup_at IS NOT NULL ORDER BY m.followup_at ASC LIMIT 100''')
+    return {'items':rows}
+
 @app.get('/api/enterprise10/health')
 def enterprise10_health(user=Depends(get_user)):
     require_admin(user)
@@ -195,8 +226,6 @@ def csv_safe(value):
 @app.get('/api/enterprise10/export.csv')
 def enterprise10_export(user=Depends(get_user)):
     require_admin(user)
-    with connection() as db:
-        meta=metadata_for(db,[])
     rows=[]
     for page in range(1,51):
         batch=remote_page(page=page).get('items',[])
