@@ -278,3 +278,65 @@ def pa_backup(user=Depends(get_user)):
     return FileResponse(path,filename='DONCHI-full-backup-'+time.strftime('%Y-%m-%d')+'.sqlite3',
                         media_type='application/octet-stream',background=BackgroundTask(os.unlink,path),
                         headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+
+
+# MEZON Telegram demo requests: secure server-to-server proxy, Super Admin only.
+# External Railway bot database stays isolated; credentials never reach the browser.
+_BOT_REQUEST_STATUSES = {'new', 'contacted', 'demo', 'won', 'closed'}
+
+def _bot_request_proxy(path, method='GET', payload=None):
+    base = os.environ.get('MEZON_BOT_API_URL', '').strip().rstrip('/')
+    key = os.environ.get('MEZON_BOT_SYNC_KEY', '').strip()
+    if not base.startswith('https://') or not key or len(key) < 32:
+        raise HTTPException(503, 'Bot so‘rovlar integratsiyasi hali sozlanmagan')
+    if not path.startswith('/internal/superadmin/requests'):
+        raise HTTPException(400, 'Noto‘g‘ri so‘rov yo‘li')
+    url = base + path
+    body = json.dumps(payload, ensure_ascii=False).encode() if payload is not None else None
+    req = urllib.request.Request(url, data=body, method=method, headers={
+        'Authorization': 'Bearer ' + key,
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=8) as response:
+            if int(response.headers.get('Content-Length', '0') or 0) > 1024 * 1024:
+                raise HTTPException(502, 'Bot serveridan juda katta javob')
+            return json.loads(response.read(1024 * 1024).decode('utf-8'))
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise HTTPException(404, 'Ariza topilmadi') from None
+        if exc.code in (401, 403):
+            raise HTTPException(503, 'Bot integratsiyasi kaliti mos emas') from None
+        raise HTTPException(502, 'Bot serveri javob bermadi') from None
+    except (urllib.error.URLError, TimeoutError, ValueError, UnicodeError) as exc:
+        raise HTTPException(502, 'Bot so‘rovlariga ulanib bo‘lmadi') from None
+
+
+@app.get('/api/platform-admin/bot-requests')
+def pa_bot_requests(status: str = 'all', q: str = '', page: int = 1, user=Depends(get_user)):
+    _admin(user)
+    if status not in (_BOT_REQUEST_STATUSES | {'all'}):
+        raise HTTPException(400, 'Noto‘g‘ri holat')
+    if page < 1 or page > 1000:
+        raise HTTPException(400, 'Noto‘g‘ri sahifa')
+    query = urllib.parse.urlencode({'status': status, 'q': q[:100], 'page': page})
+    return _bot_request_proxy('/internal/superadmin/requests?' + query)
+
+
+class BotRequestStatusIn(BaseModel):
+    status: str = Field(min_length=2, max_length=16)
+
+
+@app.patch('/api/platform-admin/bot-requests/{request_id}/status')
+def pa_bot_request_status(request_id: int, body: BotRequestStatusIn, user=Depends(get_user)):
+    _admin(user)
+    if request_id < 1 or body.status not in _BOT_REQUEST_STATUSES:
+        raise HTTPException(400, 'Noto‘g‘ri ariza yoki holat')
+    result = _bot_request_proxy(
+        '/internal/superadmin/requests/' + str(request_id) + '/status',
+        method='POST', payload={'status': body.status},
+    )
+    with connection(write=True) as db:
+        audit(db, None, user, 'PLATFORM_BOT_REQUEST_STATUS', {'request_id': request_id, 'status': body.status})
+    return result
