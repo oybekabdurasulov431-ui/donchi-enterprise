@@ -208,6 +208,7 @@ const menus=[
  ['platform','Super Admin','shield',['superadmin'],'PLATFORMA'],
  ['releases-admin','Yangiliklarni boshqarish','megaphone',['superadmin'],'PLATFORMA'],
  ['inquiries','Demo so‘rovlari','users',['superadmin'],'PLATFORMA'],
+ ['bot-requests','Bot so‘rovlar','message',['superadmin'],'PLATFORMA'],
  ['sa-alerts','Xabarnomalar','bell',['superadmin'],'PLATFORMA'],
  ['platform-settings','Sozlamalar','gear',['superadmin'],'PLATFORMA'],
  ['dashboard','Boshqaruv paneli','grid',['owner','manager'],'ASOSIY BOSHQARUV'],
@@ -259,7 +260,7 @@ function renderLogin(){return `<div class="login-wrap"><div class="login-left"><
 function shell(page){const u=session.user,s=(menuRole()==='superadmin'&&window.platformAdmin?.data?.brand?{name:'MEZON platformasi',logo:''}:state.data?.store)||{},pending=visibleOutbox();return `<div class="mobile-shade ${state.mobileNav?'open':''}" data-a="mobile-close"></div><div class="layout" data-view="${esc(state.view)}"><aside class="sidebar ${state.mobileNav?'open':''}"><div class="sidebar-logo"><span class="brand-mark brand-icon"><img src="/icon.svg" alt="" /></span><div><div class="brand-text">ME<span>ZON</span> <span style="font-size:10px;background:#1c655e;padding:3px 5px;border-radius:5px;color:#d9f8ed">8.0</span></div><div class="brand-sub">BIZNES BOSHQARUVI</div></div></div><nav class="sidebar-nav">${navItems()}</nav><div class="sidebar-foot"><div class="side-help"><strong>${ico('refresh',15)} Sinxronlash nazorati</strong>${pending.length?`${pending.length} ta amalga navbat bor`:state.online?'Ma’lumotlar server bilan ulangan':'Offline savdolar navbatda saqlanadi'}</div>MEZON • ${state.usingCache?'Offline snapshot':'Online server'}</div></aside><div class="main"><header class="topbar"><button class="icon-btn mobile-toggle" data-a="mobile-toggle" aria-label="Menyu">${ico('menu')}</button><div class="breadcrumbs">MEZON <span style="margin:0 8px;color:var(--stroke)">›</span> <strong>${menus.find(m=>m[0]===state.view)?.[1]||'Boshqaruv'}</strong></div><div class="rightbar">${UI8.allowed()?`<button class="icon-btn ui8-global-search" data-a="ui8-search" title="Umumiy qidiruv (Ctrl+K)" aria-label="Umumiy qidiruv">${ico('search',19)}</button>`:'' }${menuRole()==='superadmin'?`<button class="icon-btn sa6-top-bell mezon-bell" data-a="sa6-alerts-open" title="Super Admin xabarnomalari" aria-label="${SA6.unread} ta o‘qilmagan Super Admin xabarnomasi">${ico('bell',20)}${SA6.unread?`<span class="notification-count">${SA6.unread>99?'99+':SA6.unread}</span>`:''}</button>`:''}${menuRole()==='superadmin'?'<a class="donchi-settings-link" href="/platform/settings.html" aria-label="Super Admin sozlamalari">'+ico('gear',17)+' <span>Sozlamalar</span></a>':''}${can('owner','manager')?`<button class="icon-btn notification-top mezon-bell" data-a="nav" data-v="notifications" title="Xabarnomalar" aria-label="${state.notificationUnread} ta o‘qilmagan xabarnoma">${ico('bell',20)}${state.notificationUnread?`<span class="notification-count">${state.notificationUnread>99?'99+':state.notificationUnread}</span>`:''}</button>`:''}${window.DONCHI_PWA?.button(true)||''}${menuRole()!=='superadmin'&&state.stores.length>1?`<select class="storeselect" id="store-select" aria-label="Do‘konni tanlang">${opts(state.stores.filter(x=>x.status==='active').map(x=>[x.id,x.name]),state.storeId)}</select>`:''}${menuRole()!=='superadmin'&&(state.data?.branches||[]).length>1?`<select class="storeselect" id="branch-select" aria-label="Filialni tanlang">${opts(state.data.branches.map(b=>[b.id,b.name]),state.branchId)}</select>`:''}<span class="online ${state.online?'':'offline'}"><span class="dot"></span>${state.online?'Online':'Offline'}${pending.length?` · ${pending.length}`:''}</span><button class="icon-btn" data-a="theme" aria-label="Tungi yoki kunduzgi rejim">${ico(state.theme==='light'?'moon':'sun',18)}</button><button class="icon-btn" data-a="sync-now" title="Sinxronlash">${ico('refresh',18)}</button><button class="icon-btn" data-a="logout" title="Chiqish">${ico('logout',17)}</button></div></header><main class="content">${menuRole()==='superadmin'?UI8.adminStrip():''}${state.usingCache?`<div class="alert mb">${ico('alert',16)} Offline nusxa ko‘rsatilmoqda. Savdolar qurilmada navbatga yoziladi; serverga yuborish uchun internet va ushbu hisob kerak.</div>`:''}${page}</main></div></div>`}
 function render(){const app=$('#app');if(!session){delete document.documentElement.dataset.ui8;app.innerHTML=renderLogin();$('#modal-root').innerHTML='';return}
   if(!hasData()&&menuRole()!=='superadmin'){app.innerHTML=shell(`<div class="panel panelpad">${empty('Do‘kon ma’lumotlari yuklanmadi','Internet ulanishini tekshiring yoki oldin online ishlatilgan do‘konni tanlang')}<div style="text-align:center;margin-top:14px">${btn('refresh','Qayta urinish','load','secondary')}</div></div>`);return}
-  const pages={'sa-alerts':sa6NotificationPage,sector:sectorPage,mezon4:mezon4Page,'feed-panel':feedPanel,platform,inquiries,'platform-settings':window.platformSettingsPage,dashboard,pos,shifts,returns:returnsPage,products,categories:categoriesPage,inventory,debts,customers,companies:companyPage,'sales-history':salesHistoryPage,notifications:notificationsPage,analytics,team,settings,sync,...v5Pages()};const view=pages[state.view]&&canMenu(menus.find(m=>m[0]===state.view))?state.view:(menuRole()==='superadmin'?'platform':menuRole()==='seller'?'pos':menuRole()==='warehouse'?'inventory':'dashboard');app.innerHTML=shell(pages[view]());UI8.afterRender();renderModal();
+  const pages={'sa-alerts':sa6NotificationPage,sector:sectorPage,mezon4:mezon4Page,'feed-panel':feedPanel,platform,inquiries,'platform-settings':window.platformSettingsPage,'bot-requests':window.botRequestsPage,dashboard,pos,shifts,returns:returnsPage,products,categories:categoriesPage,inventory,debts,customers,companies:companyPage,'sales-history':salesHistoryPage,notifications:notificationsPage,analytics,team,settings,sync,...v5Pages()};const view=pages[state.view]&&canMenu(menus.find(m=>m[0]===state.view))?state.view:(menuRole()==='superadmin'?'platform':menuRole()==='seller'?'pos':menuRole()==='warehouse'?'inventory':'dashboard');app.innerHTML=shell(pages[view]());UI8.afterRender();renderModal();
 }
 function dailyPoints(){const s=state.data.sales||[];return Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));const key=d.toDateString();return {label:String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0'),value:s.filter(x=>new Date(x.created_at).toDateString()===key).reduce((a,b)=>a+b.subtotal,0)}})}
 function lineChart(points){const w=740,h=230,p=28,max=Math.max(1,...points.map(x=>x.value)),coords=points.map((x,i)=>[p+i*(w-2*p)/(points.length-1),h-p-x.value/max*(h-2*p)]),path=coords.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' '),area=path+` L${w-p} ${h-p} L${p} ${h-p}Z`;
@@ -588,6 +589,7 @@ async function doAction(el){const a=el.dataset.a,mid=el.dataset.id;
    if(a==='ui8-alerts'){UI8.open('alerts');return}
    if(a==='mobile-toggle'||a==='mobile-close'){state.mobileNav=a==='mobile-toggle'?!state.mobileNav:false;render();return}
   if(a.startsWith('pa-')){await window.platformSettingsAction(el);return}
+  if(a.startsWith('br-')){await window.botRequestsAction(el);return}
   if(a==='nav'){state.view=el.dataset.v;state.query='';state.mobileNav=false;if(state.view==='companies')await refreshCompanies();
      if(state.view==='mezon4')await loadMezon4();
      if(state.view==='sector')await refreshSector();
@@ -598,7 +600,7 @@ async function doAction(el){const a=el.dataset.a,mid=el.dataset.id;
     if(state.view==='categories')await refreshCategories();
     if(state.view==='notifications')await refreshNotifications();
     if(state.view==='sales-history')await refreshSalesHistory(true);
-    render();if(state.view==='platform-settings')await window.platformSettingsLoad();window.scrollTo({top:0,behavior:'smooth'});return}
+    render();if(state.view==='platform-settings')await window.platformSettingsLoad();if(state.view==='bot-requests')await window.botRequestsLoad();window.scrollTo({top:0,behavior:'smooth'});return}
   if(a==='theme'){if(UI8.allowed()){UI8.open('settings');return}state.theme=state.theme==='light'?'dark':'light';localStorage.setItem('donchi-clean-theme',state.theme);document.documentElement.dataset.theme=state.theme;render();return}
   if(a==='logout'){await signOut();return}
   if(a==='close-modal'||a==='modal-overlay'){closeModal();return}
@@ -695,7 +697,8 @@ document.addEventListener('submit',async e=>{
   const submit=f.querySelector('[type="submit"]');
   if(submit)submit.disabled=true;
   try{
-    if(f.id.startsWith('pa-'))await window.platformSettingsSubmit(f);
+    if(f.id==='br-search')await window.botRequestsSearch(f);
+    else if(f.id.startsWith('pa-'))await window.platformSettingsSubmit(f);
     else if(f.id==='login-form'){
       const x=Object.fromEntries(new FormData(f).entries());await login(x.username,x.password);
     }else if(f.id==='modal-form')await onModalSubmit(f);
@@ -711,6 +714,7 @@ document.addEventListener('submit',async e=>{
   }
 });
 document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='br-status'){await window.botRequestsFilter(t.value);return;}
  if(t.id==='pa-logo-file'){await window.platformSettingsLogoChange(t.files[0]);return}
  if(t.dataset.priceId){const price=Number(t.value);if(!Number.isFinite(price)||price<=0){delete state.cartPrices[t.dataset.priceId];toast('Sotuv narxi musbat bo‘lsin',true)}else {state.cartPrices[t.dataset.priceId]=Math.round(price*100)/100;feedManualPrices.add(t.dataset.priceId)}render();return}
  if(t.dataset.qtyId){const p=state.data.products.find(x=>x.id===t.dataset.qtyId);const q=Number(t.value);if(!p||!Number.isFinite(q)||q<=0||q>(state.data.branch_stock?.[p.id]??p.stock)){toast('Miqdor ombor qoldig‘idan oshmasin',true);render();return}state.cart[p.id]=Math.round(q*100)/100;applyFeedPrice(p.id);render();return}
