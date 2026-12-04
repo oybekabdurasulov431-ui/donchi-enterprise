@@ -590,6 +590,7 @@ async function doAction(el){const a=el.dataset.a,mid=el.dataset.id;
    if(a==='mobile-toggle'||a==='mobile-close'){state.mobileNav=a==='mobile-toggle'?!state.mobileNav:false;render();return}
   if(a.startsWith('pa-')){await window.platformSettingsAction(el);return}
   if(a.startsWith('br-')){await window.botRequestsAction(el);return}
+  if(a.startsWith('e10-')){await window.enterprise10Action(el);return}
   if(a==='nav'){state.view=el.dataset.v;state.query='';state.mobileNav=false;if(state.view==='companies')await refreshCompanies();
      if(state.view==='mezon4')await loadMezon4();
      if(state.view==='sector')await refreshSector();
@@ -690,14 +691,15 @@ document.addEventListener('click',e=>{
 const pendingFormSubmissions=new WeakSet();
 document.addEventListener('submit',async e=>{
   const f=e.target;
-  if(!f.id.startsWith('pa-')&&!['login-form','modal-form','settings-form','sector-order-form','kilyonka-roll-form','kilyonka-cut-form','kilyonka-quality-form','m5-material','m5-manufacture','m5-schedule','m5-defect','sa6-billing-form','sa6-support-form'].includes(f.id))return;
+  if(!f.id.startsWith('pa-')&&!['login-form','modal-form','settings-form','sector-order-form','kilyonka-roll-form','kilyonka-cut-form','kilyonka-quality-form','m5-material','m5-manufacture','m5-schedule','m5-defect','sa6-billing-form','sa6-support-form','br-search','e10-search','e10-operator','e10-meta'].includes(f.id))return;
   e.preventDefault();
   if(pendingFormSubmissions.has(f))return;
   pendingFormSubmissions.add(f);
   const submit=f.querySelector('[type="submit"]');
   if(submit)submit.disabled=true;
   try{
-    if(f.id==='br-search')await window.botRequestsSearch(f);
+    if(f.id.startsWith('e10-'))await window.enterprise10Submit(f);
+    else if(f.id==='br-search')await window.botRequestsSearch(f);
     else if(f.id.startsWith('pa-'))await window.platformSettingsSubmit(f);
     else if(f.id==='login-form'){
       const x=Object.fromEntries(new FormData(f).entries());await login(x.username,x.password);
@@ -715,6 +717,7 @@ document.addEventListener('submit',async e=>{
 });
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='br-status'){await window.botRequestsFilter(t.value);return;}
+ if(t.id==='e10-filter'){await window.enterprise10Filter(t.value);return;}
  if(t.id==='pa-logo-file'){await window.platformSettingsLogoChange(t.files[0]);return}
  if(t.dataset.priceId){const price=Number(t.value);if(!Number.isFinite(price)||price<=0){delete state.cartPrices[t.dataset.priceId];toast('Sotuv narxi musbat bo‘lsin',true)}else {state.cartPrices[t.dataset.priceId]=Math.round(price*100)/100;feedManualPrices.add(t.dataset.priceId)}render();return}
  if(t.dataset.qtyId){const p=state.data.products.find(x=>x.id===t.dataset.qtyId);const q=Number(t.value);if(!p||!Number.isFinite(q)||q<=0||q>(state.data.branch_stock?.[p.id]??p.stock)){toast('Miqdor ombor qoldig‘idan oshmasin',true);render();return}state.cart[p.id]=Math.round(q*100)/100;applyFeedPrice(p.id);render();return}
