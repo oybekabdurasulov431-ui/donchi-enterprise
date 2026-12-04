@@ -182,7 +182,8 @@ function superadmin6Page(){
  (current==='overview'?'<div class="sa6-section"><h3>Do‘konlar holati</h3>'+sa6StoreTable()+'</div>'+
  '<div class="sa6-quick"><button class="btn secondary" data-a="sa6-tab" data-v="billing">Billing Center</button>'+
  '<button class="btn secondary" data-a="sa6-tab" data-v="support">Support Center</button>'+
- '<button class="btn secondary" data-a="sa6-tab" data-v="health">System Health</button></div>':
+ '<button class="btn secondary" data-a="sa6-tab" data-v="health">System Health</button>'+ 
+ '<button class="btn" data-a="nav" data-v="bot-requests">'+ico('users',16)+' Bot so‘rovlar</button></div>':
  current==='stores'?'<div class="sa6-section"><h3>Do‘konlar 360°</h3>'+sa6StoreTable()+'</div>':
  current==='builder'?sa6Builder():current==='modules'?'<div class="sa6-section"><h3>Module Control Center</h3>'+
  '<p class="sa6-muted">Do‘konni tanlang, keyin modullarni boshqaring.</p>'+sa6StoreTable()+'</div>':
