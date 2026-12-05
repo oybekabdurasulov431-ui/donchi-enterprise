@@ -693,7 +693,7 @@ document.addEventListener('click',e=>{
 const pendingFormSubmissions=new WeakSet();
 document.addEventListener('submit',async e=>{
   const f=e.target;
-  if(!f.id.startsWith('pa-')&&!['login-form','modal-form','settings-form','sector-order-form','kilyonka-roll-form','kilyonka-cut-form','kilyonka-quality-form','m5-material','m5-manufacture','m5-schedule','m5-defect','sa6-billing-form','sa6-support-form','br-search','e10-search','e10-operator','e10-meta','e10-note','e11-branch'].includes(f.id))return;
+  if(!f.id.startsWith('pa-')&&!['login-form','modal-form','settings-form','sector-order-form','kilyonka-roll-form','kilyonka-cut-form','kilyonka-quality-form','m5-material','m5-manufacture','m5-schedule','m5-defect','sa6-billing-form','sa6-support-form','br-search','br-user-search','e10-search','e10-operator','e10-meta','e10-note','e11-branch'].includes(f.id))return;
   e.preventDefault();
   if(pendingFormSubmissions.has(f))return;
   pendingFormSubmissions.add(f);
@@ -702,6 +702,7 @@ document.addEventListener('submit',async e=>{
   try{
     if(f.id.startsWith('e11-'))await window.enterprise11Submit(f);
     else if(f.id.startsWith('e10-'))await window.enterprise10Submit(f);
+    else if(f.id==='br-user-search')await window.botUsersSearch(f);
     else if(f.id==='br-search')await window.botRequestsSearch(f);
     else if(f.id.startsWith('pa-'))await window.platformSettingsSubmit(f);
     else if(f.id==='login-form'){
