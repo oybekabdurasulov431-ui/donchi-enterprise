@@ -218,6 +218,7 @@ CREATE TABLE IF NOT EXISTS customers(id TEXT PRIMARY KEY, store_id TEXT NOT NULL
 CREATE TABLE IF NOT EXISTS sales(id TEXT PRIMARY KEY, store_id TEXT NOT NULL REFERENCES stores(id), cashier_id TEXT NOT NULL REFERENCES users(id), customer_id TEXT REFERENCES customers(id), subtotal REAL NOT NULL, cash_paid REAL NOT NULL, card_paid REAL NOT NULL, debt REAL NOT NULL, method TEXT NOT NULL, client_id TEXT NOT NULL, created_at TEXT, UNIQUE(store_id, client_id));
 CREATE TABLE IF NOT EXISTS sale_items(id TEXT PRIMARY KEY, sale_id TEXT NOT NULL REFERENCES sales(id), product_id TEXT NOT NULL REFERENCES products(id), name TEXT NOT NULL, qty REAL NOT NULL, unit TEXT NOT NULL, price REAL NOT NULL, cost REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS debt_payments(id TEXT PRIMARY KEY, store_id TEXT NOT NULL REFERENCES stores(id), customer_id TEXT NOT NULL REFERENCES customers(id), amount REAL NOT NULL, method TEXT NOT NULL, client_id TEXT NOT NULL, created_at TEXT, UNIQUE(store_id,client_id));
+CREATE TABLE IF NOT EXISTS mezon_debt_payment_receipts(payment_id TEXT PRIMARY KEY REFERENCES debt_payments(id),store_id TEXT NOT NULL REFERENCES stores(id),customer_id TEXT NOT NULL REFERENCES customers(id),store_name TEXT NOT NULL,customer_name TEXT NOT NULL,customer_phone TEXT NOT NULL DEFAULT '',method TEXT NOT NULL,payment_amount REAL NOT NULL,debt_before REAL NOT NULL,debt_after REAL NOT NULL,total_accrued REAL NOT NULL,total_paid REAL NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS movements(id TEXT PRIMARY KEY,store_id TEXT NOT NULL REFERENCES stores(id),product_id TEXT NOT NULL REFERENCES products(id),delta REAL NOT NULL,reason TEXT NOT NULL,note TEXT DEFAULT '',created_at TEXT,user_id TEXT REFERENCES users(id));
 CREATE TABLE IF NOT EXISTS expenses(id TEXT PRIMARY KEY,store_id TEXT NOT NULL REFERENCES stores(id),category TEXT NOT NULL,note TEXT DEFAULT '',amount REAL NOT NULL,created_at TEXT,user_id TEXT REFERENCES users(id));
 CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY,store_id TEXT,user_id TEXT,username TEXT,action TEXT,details TEXT,created_at TEXT);
@@ -714,6 +715,22 @@ def create_sale(payload:SaleIn,request:Request,user=Depends(get_user)):
         audit(db,store['id'],user,'SALE_CREATED',{'id':sid,'total':total,'debt':debt,'customer':payload.customer_id})
     return {'ok':True,'id':sid,'total':total,'debt':debt}
 
+def debt_receipt_from_db(db, payment_id, store_id):
+    """Immutable payment snapshot. Never calculate historical balances using current state."""
+    return onerow(db, """SELECT payment_id AS id,store_id,customer_id,store_name,customer_name,
+        customer_phone,method,payment_amount,debt_before,debt_after,total_accrued,
+        total_paid,created_at FROM mezon_debt_payment_receipts
+        WHERE payment_id=? AND store_id=?""",(payment_id,store_id))
+
+@app.get('/api/debts/payments/{payment_id}/receipt')
+def get_debt_payment_receipt(payment_id:str,request:Request,user=Depends(get_user)):
+    with connection() as db:
+        store=store_from(request,user,db,['seller','owner','manager'])
+        require_feature(db,store,'debts')
+        receipt=debt_receipt_from_db(db,payment_id,store['id'])
+        if not receipt:http(404,'Ushbu to‘lov uchun saqlangan chek topilmadi')
+    return {'ok':True,'receipt':receipt}
+
 @app.post('/api/debts/pay')
 def pay_debt(payload:PayIn,request:Request,user=Depends(get_user)):
     if payload.method not in ('cash','card'):http(422,'To‘lov usuli noto‘g‘ri')
@@ -721,17 +738,39 @@ def pay_debt(payload:PayIn,request:Request,user=Depends(get_user)):
         store=store_from(request,user,db,['seller','owner','manager'])
         require_feature(db,store,'debts')
         dup=onerow(db,'SELECT id FROM debt_payments WHERE store_id=? AND client_id=?',(store['id'],payload.client_id))
-        if dup:return {'ok':True,'id':dup['id'],'duplicate':True}
+        if dup:
+            receipt=debt_receipt_from_db(db,dup['id'],store['id'])
+            return {'ok':True,'id':dup['id'],'duplicate':True,'receipt':receipt}
         active_shift=open_shift_for(db,store['id'],user['id'])
         if not active_shift:http(409,'Qarz to‘lovidan oldin kassa smenasini oching')
-        if not onerow(db,'SELECT id FROM customers WHERE id=? AND store_id=?',(payload.customer_id,store['id'])):http(422,'Mijoz topilmadi')
-        bal=onerow(db,'SELECT COALESCE((SELECT SUM(debt) FROM sales WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)),0)-COALESCE((SELECT SUM(amount) FROM debt_payments WHERE customer_id=?),0)-COALESCE((SELECT SUM(credit_reduction) FROM sale_returns WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sale_returns.sale_id)),0) AS balance',(payload.customer_id,payload.customer_id,payload.customer_id))['balance']
+        customer=onerow(db,'SELECT id,name,phone FROM customers WHERE id=? AND store_id=?',(payload.customer_id,store['id']))
+        if not customer:http(422,'Mijoz topilmadi')
+        totals=onerow(db,'''SELECT
+             COALESCE((SELECT SUM(s.debt) FROM sales s WHERE s.customer_id=? AND s.store_id=?
+               AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=s.id)),0)
+             -COALESCE((SELECT SUM(r.credit_reduction) FROM sale_returns r WHERE r.customer_id=? AND r.store_id=?
+               AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=r.sale_id)),0)
+                 AS accrued,
+             COALESCE((SELECT SUM(p.amount) FROM debt_payments p WHERE p.customer_id=? AND p.store_id=?),0)
+                 AS already_paid''',(payload.customer_id,store['id'],payload.customer_id,store['id'],payload.customer_id,store['id']))
+        accrued=round(float(totals['accrued']),2)
+        already_paid=round(float(totals['already_paid']),2)
+        before=round(accrued-already_paid,2)
         amount=money(payload.amount)
-        if amount<=0 or amount-bal>0.01:http(422,f'Qarzdan ortiq to‘lov kiritib bo‘lmaydi. Qoldiq: {bal:,.0f}')
+        if amount<=0 or amount-before>0.01:http(422,f'Qarzdan ortiq to‘lov kiritib bo‘lmaydi. Qoldiq: {before:,.0f}')
+        after=max(0,round(before-amount,2))
         did=uid()
-        db.execute('INSERT INTO debt_payments(id,store_id,customer_id,amount,method,client_id,created_at,shift_id) VALUES(?,?,?,?,?,?,?,?)',(did,store['id'],payload.customer_id,amount,payload.method,payload.client_id,now(),active_shift['id']))
-        audit(db,store['id'],user,'DEBT_PAYMENT',{'id':did,'amount':amount,'customer':payload.customer_id})
-    return {'ok':True,'id':did}
+        stamp=now()
+        db.execute('INSERT INTO debt_payments(id,store_id,customer_id,amount,method,client_id,created_at,shift_id) VALUES(?,?,?,?,?,?,?,?)',
+                   (did,store['id'],payload.customer_id,amount,payload.method,payload.client_id,stamp,active_shift['id']))
+        db.execute('''INSERT INTO mezon_debt_payment_receipts(payment_id,store_id,customer_id,store_name,customer_name,customer_phone,
+            method,payment_amount,debt_before,debt_after,total_accrued,total_paid,created_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+            (did,store['id'],payload.customer_id,store['name'],customer['name'],customer['phone'] or '',
+             payload.method,amount,before,after,accrued,round(already_paid+amount,2),stamp))
+        audit(db,store['id'],user,'DEBT_PAYMENT',{'id':did,'amount':amount,'customer':payload.customer_id,'balance_after':after})
+        receipt=debt_receipt_from_db(db,did,store['id'])
+    return {'ok':True,'id':did,'receipt':receipt}
 
 @app.post('/api/inventory/adjust')
 def stock_adjust(payload:MovementIn,request:Request,user=Depends(get_user)):
