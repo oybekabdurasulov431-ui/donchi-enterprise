@@ -352,3 +352,17 @@ def pa_bot_request_status(request_id: int, body: BotRequestStatusIn, user=Depend
     with connection(write=True) as db:
         audit(db, None, user, 'PLATFORM_BOT_REQUEST_STATUS', {'request_id': request_id, 'status': body.status})
     return result
+
+
+@app.get('/api/platform-admin/bot-users')
+def pa_bot_users(q: str = '', page: int = 1, user=Depends(get_user)):
+    """Only Super Admin can see Telegram /start users and voluntarily shared contacts."""
+    _admin(user)
+    if page < 1 or page > 1000:
+        raise HTTPException(422, 'Sahifa noto‘g‘ri')
+    if len(q) > 100:
+        raise HTTPException(422, 'Qidiruv matni uzun')
+    query = urllib.parse.urlencode({'q': q.strip(), 'page': page})
+    result = _bot_request_proxy('/internal/superadmin/users?' + query)
+    # Bot data is never presented from the client's direct browser connection.
+    return result
