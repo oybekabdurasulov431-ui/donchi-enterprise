@@ -1,5 +1,5 @@
 /* MEZON safe offline shell; no auth API responses or user data cached. */
-const CACHE='mezon-production-debt-receipts-20261205-v1';
+const CACHE='mezon-enterprise-prod-debt-receipts-20261205-v1';
 const SHELL=[
   '/', '/index.html', '/app/', '/platform/', '/platform/settings.html',
   '/site/','/site/style.css',
