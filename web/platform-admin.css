@@ -44,3 +44,11 @@
 @media(max-width:1000px){.br-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.br-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.br-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.br-toolbar,.br-search{align-items:stretch}.br-toolbar>select{max-width:none;flex:1 1 100%}.br-fields{grid-template-columns:1fr}.br-actions select,.br-actions .btn{max-width:none;width:100%}.br-pagination{justify-content:space-between}.br-stat strong{font-size:22px}}
 @media(prefers-reduced-motion:reduce){.br-status,.br-stat{transition:none}}
+
+/* Telegram /start tracking inside Bot so‘rovlar */
+.br-note{font-size:13px;line-height:1.6;color:var(--muted);margin:10px 0 18px}
+.br-muted{color:var(--muted);font-size:12px}
+.br-toolbar[aria-label="Bot so‘rovlar bo‘limlari"]{gap:8px;margin:12px 0 18px}
+.br-toolbar[aria-label="Bot so‘rovlar bo‘limlari"] .btn{white-space:normal}
+.pa-table code{font-size:12px;word-break:break-all}
+@media(max-width:630px){.br-toolbar[aria-label="Bot so‘rovlar bo‘limlari"] .btn{flex:1 1 130px}}
