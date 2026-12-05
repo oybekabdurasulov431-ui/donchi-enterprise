@@ -101,9 +101,51 @@ window.platformSettingsLogoChange=platformSettingsLogoChange;
 window.platformAdmin=PA;
 
 /* MEZON Super Admin: Telegram Bot so‘rovlar — access enforced server side. */
-const BR={data:null,status:"all",q:"",page:1,selected:null,loading:false,error:""};
+const BR={data:null,status:"all",q:"",page:1,selected:null,loading:false,error:"",view:"requests",users:null,usersPage:1,usersQuery:"",usersLoading:false,usersError:""};
 const BR_STATUSES={all:"Barchasi",new:"Yangi",contacted:"Aloqada",demo:"Demo belgilandi",won:"Mijoz bo‘ldi",closed:"Yopildi"};
+const botCrmNav=()=>'<div class="br-mode-tabs" role="group" aria-label="Telegram bot boshqaruvi">'+
+ '<button class="btn '+(BR.view==='requests'?'':'secondary')+'" data-a="br-mode-requests">📋 Demo so‘rovlar</button>'+
+ '<button class="btn '+(BR.view==='users'?'':'secondary')+'" data-a="br-mode-users">👥 Bot foydalanuvchilari</button></div>';
+function botUsersPage(){
+ const d=BR.users||{items:[],stats:{unique_users:0,total_starts:0,phones:0},limit:20};
+ const stats=d.stats||{};
+ const cards='<div class="br-stats">'+[
+  ['Botdan foydalanganlar',stats.unique_users||0],
+  ['/start bosishlar',stats.total_starts||0],
+  ['Raqam ulashganlar',stats.phones||0]
+ ].map(([k,v])=>'<div class="panel panelpad br-stat"><small>'+esc(k)+'</small><strong>'+esc(v)+'</strong></div>').join('')+'</div>';
+ const rows=(d.items||[]).map(x=>{
+   const username=x.username?'@'+x.username:'Ko‘rsatilmagan';
+   const name=[x.first_name,x.last_name].filter(Boolean).join(' ')||'Ism ko‘rsatilmagan';
+   const phone=x.phone?'<a href="tel:'+esc(String(x.phone).replace(/[^+\d]/g,''))+'">'+esc(x.phone)+'</a>':'Ulashilmagan';
+   return '<tr><td><code>'+esc(x.telegram_user_id)+'</code></td><td><strong>'+esc(name)+'</strong><small>'+esc(username)+'</small></td>'+
+   '<td>'+phone+'</td><td>'+esc(x.start_count||0)+'</td><td>'+esc(dt(x.first_started_at||''))+'</td><td>'+esc(dt(x.last_started_at||''))+'</td></tr>';
+ }).join('');
+ return head('Bot so‘rovlar','Telegram botdagi faoliyat va mijoz arizalari — faqat Super Admin uchun')+
+ botCrmNav()+cards+
+ '<p class="br-note">Telegram ID, ism va @username /start bosilganda saqlanadi. Telefon faqat foydalanuvchi o‘zi ulashganda yoziladi. Hisoblagich faqat kuzatish yoqilganidan keyingi voqealarni hisoblaydi.</p>'+
+ '<form id="br-users-search" class="br-search br-search-users"><input class="input" name="q" value="'+esc(BR.usersQuery)+'" placeholder="Telegram ID, ism, @username yoki telefon"><button class="btn" type="submit">Qidirish</button><button class="btn secondary" type="button" data-a="br-users-refresh">Yangilash</button></form>'+
+ (BR.usersError?'<div class="alert">'+esc(BR.usersError)+'</div>':'')+
+ '<div class="panel panelpad"><div class="pa-table-scroll"><table class="pa-table"><thead><tr><th>Telegram ID</th><th>Ism / Username</th><th>Telefon (ixtiyoriy)</th><th>/start soni</th><th>Birinchi /start</th><th>Oxirgi /start</th></tr></thead><tbody>'+
+ (BR.usersLoading?'<tr><td colspan="6">Yuklanmoqda...</td></tr>':rows||'<tr><td colspan="6">Hozircha foydalanuvchi qayd etilmagan.</td></tr>')+
+ '</tbody></table></div><div class="br-pagination"><button class="btn secondary sm" data-a="br-users-prev" '+(BR.usersPage<=1?'disabled':'')+'>← Oldingi</button><span>'+BR.usersPage+'-sahifa</span><button class="btn secondary sm" data-a="br-users-next" '+((d.items||[]).length<(d.limit||20)?'disabled':'')+'>Keyingi →</button></div></div>';
+}
+async function botUsersLoad(){
+ BR.usersLoading=true;BR.usersError='';
+ if(state.view==='bot-requests'||(state.view==='platform'&&SA6.tab==='bot'))render();
+ try{
+  const qs=new URLSearchParams({q:BR.usersQuery,page:String(BR.usersPage)});
+  BR.users=await request('/platform-admin/bot-users?'+qs,{storeId:null});
+ }catch(e){BR.usersError=e.message||'Foydalanuvchilar ro‘yxatini olishda xatolik';BR.users=null}
+ finally{BR.usersLoading=false;if(state.view==='bot-requests'||(state.view==='platform'&&SA6.tab==='bot'))render()}
+}
+async function botUsersSearch(form){
+ BR.usersQuery=String(new FormData(form).get('q')||'').trim().slice(0,100);
+ BR.usersPage=1;
+ await botUsersLoad();
+}
 function botRequestsPage(){
+ if(BR.view==='users')return botUsersPage();
  const d=BR.data||{items:[],stats:{},total:0,page:1,limit:20};
  const total=d.total||0,stats=d.stats||{};
  const cards='<div class="br-stats">'+[
@@ -116,10 +158,11 @@ function botRequestsPage(){
   ['Ism-familiya',BR.selected.full_name],['Do‘kon',BR.selected.shop_name],['Yo‘nalish',BR.selected.shop_type],['Telefon',BR.selected.phone],['Manzil',BR.selected.location||'Ko‘rsatilmagan'],['Kelgan sana',dt(BR.selected.created_at)]
  ].map(([label,value])=>'<div><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join('')+'</div><label for="br-change-status">Ariza holati</label><div class="br-actions"><select id="br-change-status" class="input">'+Object.entries(BR_STATUSES).filter(([v])=>v!=='all').map(([v,label])=>'<option value="'+v+'" '+(v===BR.selected.status?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select><button class="btn" data-a="br-save" data-v="'+esc(BR.selected.id)+'">Holatni saqlash</button><button class="btn secondary" data-a="br-close">Yopish</button></div></section>':'';
  return head('Bot so‘rovlar','Telegram botdan kelgan demo arizalar — faqat Super Admin uchun')+
- cards+filters+(BR.error?'<div class="alert mt">'+esc(BR.error)+'</div>':'')+
+ botCrmNav()+cards+filters+(BR.error?'<div class="alert mt">'+esc(BR.error)+'</div>':'')+
  '<section class="panel panelpad"><div class="pa-table-scroll"><table class="pa-table"><thead><tr><th>Raqam / vaqt</th><th>Mijoz / do‘kon</th><th>Yo‘nalish</th><th>Telefon</th><th>Holat</th><th>Amal</th></tr></thead><tbody>'+ (BR.loading?'<tr><td colspan="6">Yuklanmoqda...</td></tr>':rows||'<tr><td colspan="6">Hozircha so‘rov yo‘q</td></tr>')+'</tbody></table></div>'+pagination+'</section>'+selected;
 }
 async function botRequestsLoad(){
+ if(BR.view==='users')return botUsersLoad();
  BR.loading=true;BR.error='';if(state.view==='bot-requests'||(state.view==='platform'&&SA6.tab==='bot'))render();
  try{
   const qs=new URLSearchParams({status:BR.status,q:BR.q,page:String(BR.page)});
@@ -130,6 +173,10 @@ async function botRequestsLoad(){
 }
 async function botRequestsAction(el){
  const a=el.dataset.a;
+ if(a==='br-mode-users'){BR.view='users';return botUsersLoad()}
+ if(a==='br-mode-requests'){BR.view='requests';return botRequestsLoad()}
+ if(a==='br-users-refresh')return botUsersLoad();
+ if(a==='br-users-prev'||a==='br-users-next'){BR.usersPage=Math.max(1,BR.usersPage+(a==='br-users-next'?1:-1));return botUsersLoad()}
  if(a==='br-refresh')return botRequestsLoad();
  if(a==='br-view'){BR.selected=(BR.data?.items||[]).find(x=>String(x.id)===el.dataset.v)||null;render();return}
  if(a==='br-close'){BR.selected=null;render();return}
@@ -151,5 +198,7 @@ window.botRequestsPage=botRequestsPage;
 window.botRequestsLoad=botRequestsLoad;
 window.botRequestsAction=botRequestsAction;
 window.botRequestsSearch=botRequestsSearch;
+window.botUsersSearch=botUsersSearch;
+window.botUsersLoad=botUsersLoad;
 window.botRequestsFilter=async value=>{BR.status=BR_STATUSES[value]?value:'all';BR.page=1;BR.selected=null;await botRequestsLoad()};
 
