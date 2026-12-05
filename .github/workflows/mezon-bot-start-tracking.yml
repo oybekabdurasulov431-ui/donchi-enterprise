@@ -1,0 +1,30 @@
+name: MEZON Bot /start Tracking CI
+on:
+  push:
+    branches:
+      - feature/mezon-bot-start-tracking-20261205
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        run: |
+          python -m compileall -q server.py platform_admin.py mezon_enterprise10.py mezon_enterprise11.py
+          node --check web/app.js
+          node --check web/platform-admin.js
+          node --check web/superadmin6.js
+          node --check web/sw.js
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt httpx2
+      - name: Bot user permissions and integration
+        run: python -m unittest discover -s tests -p test_mezon_bot_users.py -v
+      - name: Core regressions
+        run: python -m unittest discover -s tests -p test_handlers_regression.py -v
