@@ -352,3 +352,17 @@ def pa_bot_request_status(request_id: int, body: BotRequestStatusIn, user=Depend
     with connection(write=True) as db:
         audit(db, None, user, 'PLATFORM_BOT_REQUEST_STATUS', {'request_id': request_id, 'status': body.status})
     return result
+
+
+@app.get('/api/platform-admin/bot-users')
+def pa_bot_users(q: str = '', page: int = 1, user=Depends(get_user)):
+    """Show /start opt-in contact records to Super Admin only.
+
+    Telegram does not expose phone numbers automatically. A number will be
+    present only if the user explicitly shared their contact with the bot.
+    """
+    _admin(user)
+    if not 1 <= page <= 1000:
+        raise HTTPException(422, 'Sahifa noto‘g‘ri')
+    query = urllib.parse.urlencode({'q': q.strip()[:100], 'page': page})
+    return _bot_request_proxy('/internal/superadmin/users?' + query)
