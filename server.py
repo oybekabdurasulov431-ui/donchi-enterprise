@@ -976,5 +976,6 @@ def health():
 from platform_admin import totp_required, verify_login_totp
 import mezon_enterprise10  # registers staging Enterprise 10 CRM routes
 import mezon_enterprise11  # registers staging Enterprise 11 owner and Super Admin routes
+import mezon_debt_receipts  # per-customer debt balance, payment receipts (store-scoped)
 
 app.mount('/',StaticFiles(directory=BASE/'web',html=True),name='web')
