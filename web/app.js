@@ -460,7 +460,7 @@ function renderModal(){if(!state.modal){$('#modal-root').innerHTML='';return} if
  case 'printer-setup':
    title='XP-58TS printerni ulash';body=`<div class="panelpad"><p><b>1.</b> XP-58TS’ni USB orqali shu Windows kompyuteriga ulang va drayverni o‘rnating.</p><p><b>2.</b> Windows → Sozlamalar → Bluetooth va qurilmalar → Printerlar va skanerlar bo‘limida <b>XP-58TS</b> borligini tekshiring.</p><p><b>3.</b> Uni standart printer sifatida tanlang. Qog‘ozni <b>58 mm</b>, masshtabni <b>100%</b>, chetlarni <b>0</b> qilib sozlang.</p><p><b>4.</b> Quyidagi sinov tugmasini bosing va Chrome chop etish oynasida <b>XP-58TS</b> ni tanlab chekni chop eting.</p><div class="notice-strip">${ico('alert',16)} Brauzer USB printerni avtomatik bog‘lamaydi va muvaffaqiyatli bosilganini aniqlay olmaydi. Chop etish dialogisiz ishlash uchun alohida mahalliy printer xizmati yoki kassaga maxsus Chrome rejimi kerak.</div><div class="modal-foot"><button class="btn secondary" data-a="close-modal">Yopish</button><button class="btn" data-a="printer-setup-test">${ico('receipt',16)} Sinov chekini chiqarish</button></div></div>`;break;
  case 'receipt':{
-   const sale=record;title='Savdo yakunlandi';body=`<div style="text-align:center;padding:15px 0 25px"><div class="brand-mark" style="margin:auto">${ico('check',27)}</div><h2 style="margin:12px 0 6px">${sale.offline?'Offline savdo saqlandi':'Savdo muvaffaqiyatli!'}</h2><p class="subtitle">${sale.offline?'Internet qaytganda serverga yuboriladi':'Ma’lumotlar va ombor qoldig‘i yangilandi'}</p><h1 style="font-size:32px">${som(sale.total)}</h1>${sale.debt>0?badge('Nasiya: '+som(sale.debt),'warning'):badge('To‘langan')}</div><div class="modal-foot"><button class="btn secondary" data-a="close-modal">Yopish</button><button class="btn" data-a="print-receipt">${ico('receipt',17)} Chekni chiqarish</button></div>`;break}
+   const sale=record;title=sale.kind==='debt-payment'?'Qarz to‘lovi qabul qilindi':'Savdo yakunlandi';body=`<div style="text-align:center;padding:15px 0 25px"><div class="brand-mark" style="margin:auto">${ico('check',27)}</div><h2 style="margin:12px 0 6px">${sale.kind==='debt-payment'?'Qarz to‘lovi saqlandi':sale.offline?'Offline savdo saqlandi':'Savdo muvaffaqiyatli!'}</h2><p class="subtitle">${sale.kind==='debt-payment'?'To‘lov qabul qilindi. Qarz qoldig‘i yangilandi.':sale.offline?'Internet qaytganda serverga yuboriladi':'Ma’lumotlar va ombor qoldig‘i yangilandi'}</p><h1 style="font-size:32px">${som(sale.total)}</h1>${sale.kind==='debt-payment'?badge('Qarzdan to‘landi','success'):sale.debt>0?badge('Nasiya: '+som(sale.debt),'warning'):badge('To‘langan')}${sale.statement?`<div style="margin-top:12px;text-align:left;border-top:1px dashed var(--stroke);padding-top:12px"><p>Jami olingan qarz: <b>${som(sale.statement.total_debt)}</b></p><p>Jami to‘langan: <b>${som(sale.statement.total_paid)}</b></p><p>Qarz qaytarish/chegirma: <b>${som(sale.statement.returns_reduction)}</b></p><p>Qolgan qarz: <b>${som(sale.statement.remaining)}</b></p></div>`:''}</div><div class="modal-foot"><button class="btn secondary" data-a="close-modal">Yopish</button><button class="btn" data-a="print-receipt">${ico('receipt',17)} Chekni chiqarish</button></div>`;break}
  default:return;
  }
  $('#modal-root').innerHTML=modalShell(title,body,wide);
@@ -489,7 +489,23 @@ async function onModalSubmit(form){const x=Object.fromEntries(new FormData(form)
     case 'new-payment':{
       x.amount=num(x.amount);if(x.amount<=0)throw new Error('Musbat summa kiriting');
       const bal=state.data.balances.find(b=>b.id===x.customer_id);if(!bal||x.amount>bal.balance+0.01)throw new Error('Mijoz qarzi yetarli emas');
-      x.client_id=id();await mutate('/debts/pay',x,{offlineType:'payment'});toast('Qarz to‘lovi yozildi');break}
+      x.client_id=id();const storeName=state.data.store?.name||'MEZON';
+      const customer=state.data.customers.find(c=>c.id===x.customer_id);
+      const previousBalance=Number(bal.balance)||0;
+      const response=await mutate('/debts/pay',x,{offlineType:'payment'});
+      if(response.offline){
+        toast('To‘lov offline navbatga yozildi. Tasdiqlangan chek sinxronlangandan keyin chiqariladi.');
+        break;
+      }
+      let statement=null;
+      try{statement=await request('/debts/receipt-summary/'+encodeURIComponent(x.customer_id))}
+      catch(err){console.warn('Qarz to‘lovidan keyingi balans olinmadi',err)}
+      state.lastReceipt={kind:'debt-payment',id:response.result?.id||x.client_id,
+        storeName,at:new Date().toISOString(),customerId:x.customer_id,
+        customerName:customer?.name||'',total:x.amount,cash:x.method==='cash'?x.amount:0,
+        card:x.method==='card'?x.amount:0,debt:0,paymentMethod:x.method,
+        previousBalance,statement,offline:false};
+      openModal('receipt',state.lastReceipt);toast('Qarz to‘lovi saqlandi');break}
     case 'new-movement':x.delta=Number(x.delta);await mutate('/inventory/adjust',x);toast('Ombor yangilandi');break;
     case 'new-expense':x.amount=num(x.amount);await mutate('/expenses',x);toast('Xarajat qo‘shildi');break;
     case 'new-user':await mutate('/users',x);toast('Xodim qo‘shildi');break;
@@ -526,7 +542,13 @@ async function makeSale(){if(!ownShift())return toast('Avval kassa smenasini och
     return {product_id,qty,unit_price:num(state.cartPrices[product_id]),name:item.name};
   });
   const payload={client_id:id(),lines:saleItems.map(({product_id,qty,unit_price})=>({product_id,qty,unit_price})),cash_paid:cash,card_paid:card,customer_id:state.posCustomer||null};
-  try{const r=await mutate('/sales',payload,{offlineType:'sale'});const customer=state.data.customers.find(c=>c.id===payload.customer_id);const currentDebt=state.data.balances?.find(b=>b.id===payload.customer_id)?.balance;state.lastReceipt={id:r.result?.id||payload.client_id,total,debt,payload,items:saleItems,offline:r.offline,at:new Date().toISOString(),storeName:state.data.store.name,customerName:customer?.name||'',customerId:payload.customer_id,cash,card,currentDebt:debt>0&&Number.isFinite(Number(currentDebt))?Number(currentDebt):null};state.cart={};state.cartPrices={};feedManualPrices.clear();state.payMode='cash';state.posCustomer='';openModal('receipt',state.lastReceipt)}catch(e){toast(e.message||'Savdo amalga oshmadi',true)}
+  try{const r=await mutate('/sales',payload,{offlineType:'sale'});const customer=state.data.customers.find(c=>c.id===payload.customer_id);const currentDebt=state.data.balances?.find(b=>b.id===payload.customer_id)?.balance;
+    let statement=null;
+    if(payload.customer_id&&!r.offline){
+      try{statement=await request('/debts/receipt-summary/'+encodeURIComponent(payload.customer_id))}
+      catch(err){console.warn('Qarz savdosi uchun balans olinmadi',err)}
+    }
+    state.lastReceipt={id:r.result?.id||payload.client_id,total,debt,payload,items:saleItems,offline:r.offline,at:new Date().toISOString(),storeName:state.data.store.name,customerName:customer?.name||'',customerId:payload.customer_id,cash,card,currentDebt:debt>0&&Number.isFinite(Number(currentDebt))?Number(currentDebt):null,statement};state.cart={};state.cartPrices={};feedManualPrices.clear();state.payMode='cash';state.posCustomer='';openModal('receipt',state.lastReceipt)}catch(e){toast(e.message||'Savdo amalga oshmadi',true)}
 }
 function historyReceipt(s){
  const balance=state.data?.balances?.find(b=>b.id===s.customer_id)?.balance;
@@ -538,6 +560,8 @@ function printReceipt(receipt=state.lastReceipt,{test=false}={}){
  const lines=receipt.items||receipt.payload?.lines||[];
  const items=lines.map(i=>{const p=state.data?.products?.find(x=>x.id===i.product_id),price=Number(i.unit_price??p?.price??0),qty=Number(i.qty||0);return `<div class="item"><div class="item-name">${esc(i.name||p?.name||'Mahsulot')}</div><div class="item-numbers"><span>${esc(fmt(qty))} × ${esc(som(price))}</span><b>${esc(som(qty*price))}</b></div></div>`}).join('');
  const isDebt=Number(receipt.debt)>0.009;
+ const isDebtPayment=receipt.kind==='debt-payment';
+ const st=receipt.statement;
  const html=`<!doctype html><html lang="uz"><head><meta charset="utf-8"><title>Chek — ${esc(receipt.storeName||'MEZON')}</title><style>
  /* The exact roll height is injected after content measurement. */
  *{box-sizing:border-box}html,body{margin:0;padding:0;width:${paper}mm;min-height:0;height:auto;overflow:visible;background:#fff;color:#000}
@@ -551,7 +575,7 @@ function printReceipt(receipt=state.lastReceipt,{test=false}={}){
  .item-numbers b,.detail b{white-space:nowrap;text-align:right}.total{font-weight:900;font-size:14px}
  .footer{text-align:center;margin:2mm 0 0;padding:0;font-weight:700;overflow-wrap:anywhere}
  @media print{html,body{margin:0!important;padding:0!important}.receipt{break-after:avoid;page-break-after:avoid}}
- </style></head><body><main class="receipt"><h1 class="shop">${esc(receipt.storeName||state.data?.store?.name||'MEZON')}</h1><div class="center muted">${esc(dt(receipt.at||new Date().toISOString()))}</div><div class="center muted">Chek: ${esc(receipt.id||'—')}</div>${test?'<div class="status">SINOV CHEKI</div>':`<div class="status">${isDebt?'QARZ / NASIYA':'TO‘LANGAN'}</div>`}${receipt.customerName?`<div>Mijoz: <b>${esc(receipt.customerName)}</b></div>`:''}<hr class="separator">${items}<hr class="separator"><div class="detail total"><span>JAMI</span><b>${esc(som(receipt.total||0))}</b></div><div class="detail"><span>Naqd</span><b>${esc(som(receipt.cash||0))}</b></div><div class="detail"><span>Karta</span><b>${esc(som(receipt.card||0))}</b></div><div class="detail"><span>Nasiya</span><b>${esc(som(receipt.debt||0))}</b></div>${isDebt&&receipt.currentDebt!=null?`<hr class="separator"><div class="detail total"><span>Jami joriy qarz</span><b>${esc(som(receipt.currentDebt))}</b></div>`:''}${receipt.offline?'<div class="muted">OFFLINE — internet qaytgach sinxronlanadi</div>':''}<hr class="separator"><p class="footer">${esc(printer.footer)}</p></main></body></html>`;
+ </style></head><body><main class="receipt"><h1 class="shop">${esc(receipt.storeName||state.data?.store?.name||'MEZON')}</h1><div class="center muted">${esc(dt(receipt.at||new Date().toISOString()))}</div><div class="center muted">Chek: ${esc(receipt.id||'—')}</div>${test?'<div class="status">SINOV CHEKI</div>':`<div class="status">${isDebtPayment?'QARZ TO‘LOVI':isDebt?'QARZ / NASIYA':'TO‘LANGAN'}</div>`}${receipt.customerName?`<div>Mijoz: <b>${esc(receipt.customerName)}</b></div>`:''}<hr class="separator">${items}${items?'<hr class="separator">':''}<div class="detail total"><span>${isDebtPayment?'SHU SAFARGI TO‘LOV':'SAVDO JAMI'}</span><b>${esc(som(receipt.total||0))}</b></div><div class="detail"><span>Naqd</span><b>${esc(som(receipt.cash||0))}</b></div><div class="detail"><span>Karta</span><b>${esc(som(receipt.card||0))}</b></div><div class="detail"><span>Nasiya</span><b>${esc(som(receipt.debt||0))}</b></div>${st?`<hr class="separator"><div class="detail"><span>JAMI OLINGAN QARZ</span><b>${esc(som(st.total_debt))}</b></div><div class="detail"><span>JAMI TO‘LOVLAR</span><b>${esc(som(st.total_paid))}</b></div><div class="detail"><span>QAYTARISH CHEGIRMASI</span><b>${esc(som(st.returns_reduction))}</b></div><div class="detail total"><span>QOLGAN QARZ</span><b>${esc(som(st.remaining))}</b></div><div class="muted">Qoldiq chek chiqarilgan paytda joriy hisob bo‘yicha.</div>`:(isDebt||isDebtPayment)&&receipt.currentDebt!=null?`<hr class="separator"><div class="detail total"><span>Joriy qarz (taxminiy)</span><b>${esc(som(receipt.currentDebt))}</b></div>`:''}${receipt.offline?'<div class="muted">OFFLINE — internet qaytgach sinxronlanadi</div>':''}<hr class="separator"><p class="footer">${esc(printer.footer)}</p></main></body></html>`;
  // A hidden iframe keeps the operator in POS; Chrome/Windows still controls the printer dialog.
  document.querySelector('#donchi-receipt-frame')?.remove();
  const frame=document.createElement('iframe');frame.id='donchi-receipt-frame';frame.setAttribute('aria-hidden','true');frame.style.cssText='position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0;opacity:0';document.body.appendChild(frame);
