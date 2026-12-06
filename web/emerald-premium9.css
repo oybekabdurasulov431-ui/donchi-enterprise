@@ -1,0 +1,111 @@
+/* MEZON Emerald Premium 9.0 — visual-only stylesheet.
+   Loaded after existing CSS. Never changes element availability, permissions,
+   application data, navigation, clicks, forms, layout visibility or routes.
+   Preserve existing responsive grid behavior and dark-mode switching. */
+:root{
+  --bg:#f5f8f7;--surface:#fff;--surface2:#f9fbfa;--surface3:#ebf3f0;
+  --text:#182e2b;--muted:#71857f;--stroke:#dce8e2;
+  --accent:#0f766e;--accent-dark:#0a5d57;--accent-bg:#e5f5ef;
+  --nav:#083d33;--nav2:#062e2a;
+  --shadow:0 8px 28px rgba(11,59,45,.065);
+  --emerald-focus:#10b981;
+  font-family:Inter,Manrope,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+html[data-theme="dark"]{
+  --bg:#0b1817;--surface:#132824;--surface2:#17312d;--surface3:#1b3933;
+  --text:#e8f5ef;--muted:#abc2ba;--stroke:#31534a;
+  --accent:#2ac29d;--accent-dark:#7ce3c2;--accent-bg:#163d32;
+  --nav:#061a17;--nav2:#102e27;
+  --shadow:0 12px 35px rgba(0,0,0,.22);
+}
+html,body{background:var(--bg);color:var(--text)}
+body{font-family:Inter,Manrope,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3,.svalue,.stat strong,.page-head h1,.login-brand,.brand-text{
+  font-family:Manrope,Inter,ui-sans-serif,system-ui,sans-serif;
+  letter-spacing:-.025em;
+}
+.sidebar{
+  background:linear-gradient(177deg,#064e3b 0%,#083c33 45%,#062d29 100%)!important;
+  border-right:1px solid rgba(255,255,255,.08);
+}
+html[data-theme="dark"] .sidebar{
+  background:linear-gradient(177deg,#051b19,#10362e)!important;
+}
+.sidebar-logo{border-bottom:1px solid rgba(255,255,255,.10)}
+.sidebar .nav-section{letter-spacing:.1em;color:#b2d2c9}
+.sidebar .navlink{border-radius:11px;font-weight:620;color:#c7ddd6}
+.sidebar .navlink:hover{color:#fff;background:rgba(255,255,255,.10)}
+.sidebar .navlink.active{
+  color:#fff;background:linear-gradient(115deg,#0f9c80,#0c7e6f);
+  box-shadow:inset 3px 0 #8df4cf,0 5px 14px rgba(0,0,0,.12);
+}
+.topbar{
+  background:var(--surface)!important;
+  border-bottom:1px solid var(--stroke);
+  box-shadow:0 2px 12px rgba(8,54,40,.035);
+  backdrop-filter:none;
+}
+.content{max-width:1680px}
+.page-head h1{font-weight:820;letter-spacing:-.04em}
+.page-head .eyebrow,.eyebrow{color:var(--accent)}
+.panel,.stat,.card,.pa-panel{
+  background:var(--surface);
+  border:1px solid var(--stroke);
+  border-radius:16px;
+  box-shadow:var(--shadow);
+}
+.panel-head h3,.pa-panel h3{font-weight:760;letter-spacing:-.025em}
+.stats-grid{gap:15px}
+.stat{padding:21px}
+.stat .svalue{font-variant-numeric:tabular-nums;font-weight:820}
+.btn:not(.secondary):not(.danger){
+  background:var(--accent)!important;
+  border-color:var(--accent)!important;
+  color:#fff!important;
+  box-shadow:0 4px 12px rgba(15,118,110,.12);
+  border-radius:11px;
+}
+.btn:not(.secondary):not(.danger):hover:not(:disabled){
+  background:var(--accent-dark)!important;border-color:var(--accent-dark)!important;
+}
+.btn.secondary,.icon-btn{
+  border-radius:11px;
+}
+input:not([type="checkbox"]):not([type="radio"]),select,textarea{
+  border-radius:11px;border-color:var(--stroke);
+  background:var(--surface);color:var(--text);
+}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:3px solid var(--emerald-focus);outline-offset:2px;
+}
+.table,.pa-table{font-variant-numeric:tabular-nums}
+.table th,.pa-table th{
+  background:var(--surface2);color:var(--muted);
+  font-weight:760;letter-spacing:.018em;
+}
+.table td,.pa-table td{border-bottom-color:var(--stroke)}
+.table tbody tr:hover,.pa-table tbody tr:hover{background:var(--accent-bg)}
+.table-wrap,.pa-table-scroll{border-radius:12px}
+.product-card{
+  border-color:var(--stroke);background:var(--surface);
+  border-radius:15px;box-shadow:0 4px 16px rgba(12,57,43,.045);
+}
+.product-card:hover{border-color:var(--accent)}
+.pos-grid .panel{border-radius:16px}
+.login-left{background:linear-gradient(145deg,#06392f,#0c5e50 65%,#11745c)!important}
+.boot-logo{border-radius:18px}
+#modal-root .modal,.modal-card{border-radius:17px}
+#toasts .toast{border-radius:12px}
+@media(max-width:1030px){
+ .sidebar.open{box-shadow:16px 0 40px rgba(3,37,28,.22)}
+}
+@media(max-width:680px){
+ .content{padding:15px 12px}
+ .panel,.stat,.card,.pa-panel{border-radius:14px}
+ .stats-grid{gap:10px}
+ .stat{padding:15px}
+ .topbar{box-shadow:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .sidebar .navlink,.btn,.panel,.product-card{transition:none}
+}
