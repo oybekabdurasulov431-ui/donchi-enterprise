@@ -49,7 +49,77 @@ def voice_page():
     from html import escape
     agent=escape(ELEVEN_AGENT_ID,quote=True)
     return f"""<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b172a"><title>MEZON AI — Ovozli yordamchi</title><style>
-    *{{box-sizing:border-box}}body{{margin:0;background:radial-gradient(ellipse at 10% 0%,#17355e,#091427 50%,#07101c);color:#e9f2ff;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}}main{{width:min(600px,100%);border:1px solid #314762;border-radius:24px;padding:36px 28px;background:rgba(15,31,54,.9);box-shadow:0 16px 60px #0005;text-align:center}}.mark{{display:inline-grid;place-items:center;width:76px;height:76px;border-radius:22px;background:linear-gradient(135deg,#1d4ed8,#38bdf8);font-size:38px;margin-bottom:12px}}h1{{font-size:clamp(25px,5vw,36px);letter-spacing:-1px;margin:12px 0}}p{{color:#b3c6df;line-height:1.6}}.caps{{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:22px 0}}.caps span{{border:1px solid #395071;padding:7px 12px;border-radius:100px;color:#c9dcf8;font-size:13px}}.agent{{margin-top:30px;background:#f7faff;border-radius:18px;padding:15px;min-height:86px;display:flex;justify-content:center;align-items:center}}.note{{font-size:12px;margin-top:24px}}.tag{{color:#93c5fd;font-size:12px;font-weight:700;letter-spacing:1.4px}}</style></head><body><main><div class="mark">🎙</div><div class="tag">MEZON ENTERPRISE • AI VOICE</div><h1>Ovozli AI yordamchi</h1><p>O‘zbek tilida tabiiy ovozli suhbat. Mikrofoningizga ruxsat berib, MEZON AI bilan gaplashing.</p><div class="caps"><span>🇺🇿 O‘zbekcha</span><span>🎧 Tabiiy ovoz</span><span>🔐 Tasdiqli amallar</span></div><div class="agent"><elevenlabs-convai agent-id="{agent}"></elevenlabs-convai></div><p class="note">Bu yordamchi kompyuteringizni avtomatik boshqarmaydi. Maxfiy parol va shaxsiy moliyaviy ma’lumotlarni aytmang. Ovozli suhbatlar ElevenLabs xizmati orqali qayta ishlanishi mumkin.</p></main><script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async type="text/javascript"></script></body></html>"""
+    *{{box-sizing:border-box}}body{{margin:0;background:radial-gradient(ellipse at 10% 0%,#17355e,#091427 50%,#07101c);color:#e9f2ff;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}}main{{width:min(600px,100%);border:1px solid #314762;border-radius:24px;padding:36px 28px;background:rgba(15,31,54,.9);box-shadow:0 16px 60px #0005;text-align:center}}.mark{{display:inline-grid;place-items:center;width:76px;height:76px;border-radius:22px;background:linear-gradient(135deg,#1d4ed8,#38bdf8);font-size:38px;margin-bottom:12px}}h1{{font-size:clamp(25px,5vw,36px);letter-spacing:-1px;margin:12px 0}}p{{color:#b3c6df;line-height:1.6}}.caps{{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:22px 0}}.caps span{{border:1px solid #395071;padding:7px 12px;border-radius:100px;color:#c9dcf8;font-size:13px}}.agent{{margin-top:30px;background:#f7faff;border-radius:18px;padding:15px;min-height:86px;display:flex;justify-content:center;align-items:center}}.note{{font-size:12px;margin-top:24px}}.tag{{color:#93c5fd;font-size:12px;font-weight:700;letter-spacing:1.4px}}</style></head><body><main><div class="mark">🎙</div><div class="tag">MEZON ENTERPRISE • AI VOICE</div><h1>Ovozli AI yordamchi</h1><p>O‘zbek tilida tabiiy ovozli suhbat. Mikrofoningizga ruxsat berib, MEZON AI bilan gaplashing.</p><div class="caps"><span>🇺🇿 O‘zbekcha</span><span>🎧 Tabiiy ovoz</span><span>🔐 Tasdiqli amallar</span></div><div class="agent" id="voice-widget"><elevenlabs-convai agent-id="{agent}"></elevenlabs-convai></div><p id="voice-status" role="status" aria-live="polite" style="font-size:13px;min-height:20px;color:#bbf7d0"></p><button id="mic-test" type="button" style="background:#2563eb;color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:600;cursor:pointer">🎤 Mikrofonni tekshirish</button><p class="note">Bu yordamchi kompyuteringizni avtomatik boshqarmaydi. Maxfiy parol va shaxsiy moliyaviy ma’lumotlarni aytmang. Ovozli suhbatlar ElevenLabs xizmati orqali qayta ishlanishi mumkin.</p></main><script>(function(){{
+  const status = document.getElementById('voice-status');
+  const micButton = document.getElementById('mic-test');
+  const show = (message, error=false) => {{
+    status.textContent = message;
+    status.style.color = error ? '#fecaca' : '#bbf7d0';
+  }};
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {{
+    show('Mikrofon uchun HTTPS va zamonaviy brauzer kerak.', true);
+    micButton.disabled = true;
+  }}
+  micButton.addEventListener('click', async () => {{
+    try {{
+      show('Mikrofon tekshirilmoqda...');
+      const stream = await navigator.mediaDevices.getUserMedia({{audio:true}});
+      stream.getTracks().forEach(track => track.stop());
+      show('Mikrofon ishlayapti. Endi AI oynasida ovozli suhbatni boshlang.');
+    }} catch (error) {{
+      const code = error && error.name;
+      const message = code === 'NotAllowedError' ? 'Mikrofonga ruxsat berilmagan. Brauzer manzil satrida ruxsat bering.' :
+        code === 'NotFoundError' ? 'Mikrofon topilmadi. Windows ovoz sozlamalarini tekshiring.' :
+        'Mikrofon ochilmadi. Brauzer va qurilma ruxsatlarini tekshiring.';
+      show(message, true);
+    }}
+  }});
+  const sources = [
+    'https://unpkg.com/@elevenlabs/convai-widget-embed',
+    'https://cdn.jsdelivr.net/npm/@elevenlabs/convai-widget-embed'
+  ];
+  let nextSource = 0;
+  let finished = false;
+  function loadNext() {{
+    if (finished) return;
+    if (nextSource >= sources.length) {{
+      show('AI oynasi yuklanmadi. Internet ulanishi yoki brauzer kengaytmalarini tekshiring.', true);
+      return;
+    }}
+    const script = document.createElement('script');
+    script.src = sources[nextSource++];
+    script.async = true;
+    let settled = false;
+    const timeout = window.setTimeout(() => {{
+      if (settled || finished) return;
+      settled = true;
+      script.remove();
+      loadNext();
+    }}, 7000);
+    script.onload = () => {{
+      window.setTimeout(() => {{
+        if (settled || finished) return;
+        settled = true;
+        window.clearTimeout(timeout);
+        if (window.customElements && customElements.get('elevenlabs-convai')) {{
+          finished = true;
+          show('AI ovoz oynasi tayyor. Suhbatni boshlash tugmasini bosing.');
+        }} else {{
+          loadNext();
+        }}
+      }}, 500);
+    }};
+    script.onerror = () => {{
+      if (settled || finished) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      loadNext();
+    }};
+    document.body.appendChild(script);
+  }}
+  show('AI ovoz oynasi yuklanmoqda...');
+  loadNext();
+}})();</script></body></html>"""
 @app.post("/telegram-hook")
 async def webhook(request:Request):
     if not SECRET or not hmac.compare_digest(request.headers.get("X-Telegram-Bot-Api-Secret-Token",""),SECRET):
