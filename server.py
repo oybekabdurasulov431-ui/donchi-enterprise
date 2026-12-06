@@ -956,6 +956,7 @@ __import__('superadmin6').install(app)
 __import__('mezon_ui8_api').install(app)
 __import__('history_notifications').install(app)
 __import__('catalog_contacts').install(app)
+__import__('mezon_ai_live').install(app)
 
 @app.get('/api/health')
 def health():
