@@ -70,5 +70,30 @@ class EnterpriseSmokeTests(unittest.TestCase):
         self.assertEqual(response.status_code,200)
         self.assertIs(response.json()["outbound_phone_calls"]=="not_connected",True)
 
+    def test_voice_fallback_elements(self):
+        import main
+        original = main.ELEVEN_AGENT_ID
+        try:
+            main.ELEVEN_AGENT_ID = "agent_test_public"
+            response = self.client.get("/voice2")
+            self.assertEqual(response.status_code,200)
+            self.assertIn('id="fallback-start"',response.text)
+            self.assertIn('id="text-command"',response.text)
+            self.assertIn("SpeechSynthesisUtterance",response.text)
+        finally:
+            main.ELEVEN_AGENT_ID = original
+
+    def test_voice_client_tool_handler_defined(self):
+        import main
+        original = main.ELEVEN_AGENT_ID
+        try:
+            main.ELEVEN_AGENT_ID = "agent_test_public"
+            response = self.client.get("/voice2")
+            self.assertEqual(response.status_code,200)
+            self.assertIn("laptop_action:async",response.text)
+            self.assertIn("local_companion_required",response.text)
+        finally:
+            main.ELEVEN_AGENT_ID = original
+
 if __name__=="__main__":
     unittest.main()
