@@ -5,6 +5,8 @@ on:
       - feature/mezon-ai-enterprise-2-staging-20261206
     paths:
       - 'mezon_ai_agent/**'
+      - 'mezon_ai_read_bridge.py'
+      - 'server.py'
       - '.github/workflows/mezon-ai2-staging-tests.yml'
   workflow_dispatch:
 jobs:
@@ -28,4 +30,4 @@ jobs:
           ELEVENLABS_AGENT_ID: ''
           MEZON_AI_DATABASE_URL: ''
           MEZON_AI_ADMIN_TOKEN: ''
-        run: python -m unittest -v test_ai2.py
+        run: python -m unittest -v test_ai2.py test_business_connector.py
