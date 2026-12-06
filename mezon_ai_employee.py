@@ -79,3 +79,6 @@ def search_products(payload: ProductQuery, authorization: str | None = Header(de
         "currency": "UZS",
         "note": "Data is live from MEZON; no reservation or price guarantee.",
     }
+
+# Register the separate, read-only web control center.
+import mezon_ai_dashboard  # noqa: E402,F401
