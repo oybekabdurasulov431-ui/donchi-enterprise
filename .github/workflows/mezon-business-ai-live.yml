@@ -1,0 +1,27 @@
+name: MEZON Business AI Live protected tests
+on:
+  push:
+    branches:
+      - feature/mezon-live-business-ai-secure-20261206
+    paths:
+      - 'mezon_ai_live.py'
+      - 'web/ai-live.html'
+      - 'server.py'
+      - 'tests/test_mezon_ai_live.py'
+      - '.github/workflows/mezon-business-ai-live.yml'
+  workflow_dispatch:
+jobs:
+  business-ai-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Compile modules
+        run: python -m compileall -q mezon_ai_live.py server.py tests/test_mezon_ai_live.py
+      - name: Test read-only API permissions and tenant isolation
+        run: python -m unittest -v tests/test_mezon_ai_live.py
