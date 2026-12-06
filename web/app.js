@@ -213,7 +213,6 @@ const menus=[
  ['platform-settings','Sozlamalar','gear',['superadmin'],'PLATFORMA'],
  ['dashboard','Boshqaruv paneli','grid',['owner','manager'],'ASOSIY BOSHQARUV'],
  ['sector','Sohaga mos buyurtmalar','cube',['owner','manager','seller','warehouse'],'ASOSIY BOSHQARUV'],
- ['feed-panel','Yem do‘koni markazi','cube',['owner','manager','seller','warehouse'],'ASOSIY BOSHQARUV'],
  ['pos','Sotuvchi / POS','cart',['seller','manager','owner'],'ASOSIY BOSHQARUV'],
  ['shifts','Kassa smenasi','clock',['seller','manager','owner'],'ASOSIY BOSHQARUV'],
  ['returns','Qaytarishlar','receipt',['manager','owner'],'ASOSIY BOSHQARUV'],
