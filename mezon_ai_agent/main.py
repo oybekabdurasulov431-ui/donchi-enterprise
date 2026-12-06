@@ -7,6 +7,8 @@ from fastapi.responses import HTMLResponse
 import httpx
 
 app=FastAPI(title="MEZON AI Agent (separate bot)")
+from desktop_hub import router as desktop_router
+app.include_router(desktop_router)
 TOKEN=os.getenv("AI_AGENT_BOT_TOKEN","").strip()
 SECRET=os.getenv("AI_AGENT_WEBHOOK_SECRET","").strip()
 BASE=os.getenv("AI_AGENT_PUBLIC_URL","").rstrip("/")
