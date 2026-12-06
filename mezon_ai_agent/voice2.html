@@ -5,7 +5,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;ma
 .buttons{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.btn{padding:13px 17px;border-radius:12px;background:#2563eb;border:1px solid #5282ee;color:#fff;font-weight:750;cursor:pointer;font-size:14px}.btn.green{background:#16a34a;border-color:#34d399}.btn.secondary{background:#223a58;border-color:#45617e}.btn:disabled{opacity:.5;cursor:not-allowed}.status{font-size:15px;text-align:center;color:#bbe7ff;font-weight:700;min-height:25px}#error{display:none;background:#5a222e;color:#ffd0dc;padding:14px;border-radius:12px;white-space:pre-wrap;font-size:13px;margin-top:15px}#transcript{height:230px;overflow:auto;background:#0d1b30;padding:14px;border-radius:12px;color:#d1e3fb;font-size:14px}.speech{border-bottom:1px solid #2e4058;padding:9px 2px}.hint{font-size:12px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:13px 0}label{color:#b4c9e3;font-size:13px}.meter{width:100%;height:7px;border-radius:9px;background:#283e5b;overflow:hidden;margin-top:7px}.meter div{background:#38bdf8;width:0;height:100%;transition:width .1s}select{background:#162b46;border:1px solid #3f5778;padding:10px;color:#fff;border-radius:10px;max-width:100%;width:100%}
 @media(max-width:720px){.layout{grid-template-columns:1fr}.panel{padding:20px}.orb{width:130px;height:130px}header{margin-bottom:16px}.grid2{grid-template-columns:1fr}}
 </style></head><body><div class="shell"><header><div><b>◈ MEZON AI</b><div><small>Enterprise 2.0 · Voice Studio Pro</small></div></div><a href="/enterprise">Boshqaruv markazi</a></header>
-<div class="layout"><section class="panel"><div class="eyebrow">UZBEK LIVE VOICE</div><h1>Ovoz bilan boshqaring.</h1><p>MEZON AI bilan o‘zbekcha gaplashing. Ovoz ishlamasa, shu sahifaning o‘zi mikrofon, karnay va ulanish xatosini ko‘rsatadi.</p><div class="orb" id="orb">🎙</div><div id="status" class="status" role="status" aria-live="polite">Suhbatga tayyor</div><div class="buttons" style="margin-top:20px"><button class="btn green" id="start">Suhbatni boshlash</button><button class="btn secondary" id="stop" disabled>Tugatish</button></div><div id="error" role="alert"></div><div class="buttons" style="margin-top:20px"><button class="btn secondary" id="mic">Mikrofon testi</button><button class="btn secondary" id="speaker">Karnay testi</button></div><p class="hint">Noutbuk amallari faqat mahalliy Companion dasturi orqali va sizning tasdiqingiz bilan bajariladi. Bu veb sahifa Windows buyruqlarini o‘zi bajarmaydi.</p></section>
+<div class="layout"><section class="panel"><div class="eyebrow">UZBEK LIVE VOICE</div><h1>Ovoz bilan boshqaring.</h1><p>MEZON AI bilan o‘zbekcha gaplashing. Ovoz ishlamasa, shu sahifaning o‘zi mikrofon, karnay va ulanish xatosini ko‘rsatadi.</p><div class="orb" id="orb">🎙</div><div id="status" class="status" role="status" aria-live="polite">Suhbatga tayyor</div><div class="buttons" style="margin-top:20px"><button class="btn green" id="start">Suhbatni boshlash</button><button class="btn secondary" id="stop" disabled>Tugatish</button></div><div id="error" role="alert"></div><div class="buttons" style="margin-top:12px"><button class="btn secondary" id="fallback-start">Brauzer ovoz rejimini boshlash</button><button class="btn secondary" id="fallback-stop" disabled>To‘xtatish</button></div><p class="hint" id="fallback-status" role="status">Zaxira rejim: ovozni tanish Chrome imkoniyatiga bog‘liq; bu to‘liq AI emas, ammo asosiy buyruqlarga ovoz bilan javob beradi.</p><div class="buttons" style="margin-top:8px"><input id="text-command" aria-label="Matnli buyruq" placeholder="Masalan: salom, yordam, vaqt..." style="background:#162b46;border:1px solid #45617e;border-radius:10px;color:white;padding:12px;flex:1;min-width:180px"><button class="btn secondary" id="text-send">Yuborish</button></div><div class="buttons" style="margin-top:20px"><button class="btn secondary" id="mic">Mikrofon testi</button><button class="btn secondary" id="speaker">Karnay testi</button></div><p class="hint">Noutbuk amallari faqat mahalliy Companion dasturi orqali va sizning tasdiqingiz bilan bajariladi. Bu veb sahifa Windows buyruqlarini o‘zi bajarmaydi.</p></section>
 <section class="panel"><h2>Ovoz diagnostikasi</h2><div class="grid2"><div><label>Mikrofon</label><div class="meter"><div id="input-meter"></div></div></div><div><label>AI chiqish ovozi</label><div class="meter"><div id="output-meter"></div></div></div></div><p id="connection" class="hint">Holat: ulanmagan</p><label for="output">Chiqish qurilmasi</label><select id="output"><option value="">Standart karnay</option></select><p class="hint">Karnay testida signal eshitilmasa, Windows Volume Mixer va brauzer ovozini tekshiring.</p><h2>Suhbat matni</h2><div id="transcript" aria-live="polite">Suhbat boshlanganda matn shu yerda paydo bo‘ladi.</div><p class="hint" id="toolhint">Windows buyruqlari uchun <a href="http://127.0.0.1:8765" target="_blank" rel="noopener noreferrer">mahalliy Companion</a> kerak.</p></section></div>
 </div><script type="module">
 const agentId = 'AGENT_ID_PLACEHOLDER';
@@ -32,4 +32,55 @@ stop.addEventListener('click',async()=>{if(!session)return;const old=session;ses
 el('mic').addEventListener('click',async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});const ctx=new (window.AudioContext||window.webkitAudioContext)();const source=ctx.createMediaStreamSource(stream),analyser=ctx.createAnalyser();source.connect(analyser);const array=new Uint8Array(analyser.fftSize);let peak=0;const t=Date.now();while(Date.now()-t<1400){analyser.getByteTimeDomainData(array);peak=Math.max(peak,...array.map(x=>Math.abs(x-128)));await new Promise(resolve=>setTimeout(resolve,120));}stream.getTracks().forEach(x=>x.stop());await ctx.close();notice(peak>1?'Mikrofon signalini oldim':'Mikrofon ochildi, lekin signal sezilmadi');}catch(e){fail('Mikrofon testi: '+(e?.message||e));}});
 el('speaker').addEventListener('click',async()=>{try{const ctx=new (window.AudioContext||window.webkitAudioContext)(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.frequency.value=440;gain.gain.setValueAtTime(0.001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(0.14,ctx.currentTime+.04);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.33);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.35);osc.onended=()=>ctx.close();notice('Sinov signali chalindi. Eshitdingizmi?');}catch(e){fail('Karnay testi: '+(e?.message||e));}});
 el('output').addEventListener('change',async e=>{if(!session||!e.target.value)return;try{await session.changeOutputDevice({outputDeviceId:e.target.value,sampleRate:16000,format:'pcm'});notice('Karnay tanlandi');}catch(x){fail('Karnayni o‘zgartirib bo‘lmadi: '+x.message);}});
+</script><script>
+(function(){
+const el = id => document.getElementById(id);
+const start=el('fallback-start'),stop=el('fallback-stop'),status=el('fallback-status');
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recognizer=null, listening=false;
+function line(prefix,value){
+ const node=document.createElement('div');node.className='speech';node.textContent=prefix+value;
+ el('transcript').prepend(node);
+}
+function speak(message){
+ if(!('speechSynthesis' in window)){status.textContent='Brauzer matnni o‘qiy olmayapti: '+message;return;}
+ speechSynthesis.cancel();
+ const utter=new SpeechSynthesisUtterance(message);
+ utter.lang='uz-UZ';utter.rate=.92;utter.pitch=1;utter.volume=1;
+ const voices=speechSynthesis.getVoices();
+ const uz=voices.find(v=>v.lang.toLowerCase().startsWith('uz'));
+ if(uz)utter.voice=uz;
+ else{const other=voices.find(v=>v.lang.toLowerCase().startsWith('tr'))||voices.find(v=>v.lang.toLowerCase().startsWith('ru'));if(other)utter.voice=other;}
+ utter.onerror=e=>{status.textContent='Ovoz chiqarishda xato: '+e.error+'. Kompyuter karnayini tekshiring.';};
+ speechSynthesis.speak(utter);
+}
+function respond(input){
+ const query=String(input||'').trim().toLocaleLowerCase('uz');
+ if(!query)return;
+ line('Siz: ',input);
+ let answer='';
+ if(/salom|assalomu|qalaysan|qalesan/.test(query))answer='Assalomu alaykum! Men MEZON ovozli yordamchisining zaxira rejimiman.';
+ else if(/soat|vaqt|sana|bugun/.test(query))answer='Hozir '+new Date().toLocaleString('uz-UZ',{timeZone:'Asia/Tashkent',hour:'2-digit',minute:'2-digit',day:'numeric',month:'long'})+'.';
+ else if(/mezon|savdo|ombor|qarz/.test(query))answer='MEZON biznes tizimiga jonli ma’lumotlar ulanishi hozir yo‘q. Boshqaruv sahifasini ochish uchun yuqoridagi Boshqaruv markazi havolasini tanlang.';
+ else if(/kalkulyator|bloknot|noutbuk|kompyuter|fayl/.test(query))answer='Windows dasturini ochish uchun kompyuterda MEZON Desktop Companion ishga tushgan bo‘lishi va siz tasdiqlashingiz kerak.';
+ else if(/telefon|qo.ng.iroq|qongiroq/.test(query))answer='Telefon qo‘ng‘iroqlari hali ulanmagan. Avval telefon provayderi va raqam kerak.';
+ else if(/yordam|nima qila/.test(query))answer='Men salomlashish, Toshkent vaqti, MEZON, noutbuk va telefon integratsiyasi holati haqida gapira olaman. Bu zaxira rejim, to‘liq sun’iy intellekt emas.';
+ else answer='Sizni eshitdim. Bu zaxira rejim savolingizga keng javob bera olmaydi. To‘liq AI uchun ElevenLabs ulanishini tiklash kerak.';
+ line('MEZON zaxira yordamchi: ',answer);status.textContent='Javob tayyor';speak(answer);
+}
+start.onclick=()=>{
+ if(!SR){status.textContent='Bu brauzerda ovozni tanish mavjud emas. Pastdagi matn maydonidan foydalaning.';return;}
+ if(listening)return;
+ recognizer=new SR();recognizer.lang='uz-UZ';recognizer.continuous=false;recognizer.interimResults=false;
+ recognizer.onstart=()=>{listening=true;stop.disabled=false;start.disabled=true;status.textContent='Tinglayapman...';};
+ recognizer.onresult=e=>{const value=e.results?.[0]?.[0]?.transcript;respond(value);};
+ recognizer.onerror=e=>{status.textContent='Ovozni tanish xatosi: '+e.error+'. Matnli rejim ham mavjud.';};
+ recognizer.onend=()=>{listening=false;start.disabled=false;stop.disabled=true;};
+ try{recognizer.start();}catch(e){status.textContent='Ovozni tanish boshlanmadi: '+e.message;}
+};
+stop.onclick=()=>{if(recognizer)recognizer.stop();if('speechSynthesis' in window)speechSynthesis.cancel();};
+el('text-send').onclick=()=>{respond(el('text-command').value);el('text-command').value='';};
+el('text-command').addEventListener('keydown',e=>{if(e.key==='Enter')el('text-send').click();});
+window.addEventListener('load',()=>{if(!SR)status.textContent='Ovozli tanish brauzeringizda mavjud emas. Matnli buyruq ishlaydi.';});
+})();
 </script></body></html>
