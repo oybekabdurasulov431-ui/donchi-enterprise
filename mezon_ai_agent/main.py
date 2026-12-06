@@ -49,7 +49,21 @@ def voice_page():
     from html import escape
     agent=escape(ELEVEN_AGENT_ID,quote=True)
     return f"""<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b172a"><title>MEZON AI — Ovozli yordamchi</title><style>
-    *{{box-sizing:border-box}}body{{margin:0;background:radial-gradient(ellipse at 10% 0%,#17355e,#091427 50%,#07101c);color:#e9f2ff;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}}main{{width:min(600px,100%);border:1px solid #314762;border-radius:24px;padding:36px 28px;background:rgba(15,31,54,.9);box-shadow:0 16px 60px #0005;text-align:center}}.mark{{display:inline-grid;place-items:center;width:76px;height:76px;border-radius:22px;background:linear-gradient(135deg,#1d4ed8,#38bdf8);font-size:38px;margin-bottom:12px}}h1{{font-size:clamp(25px,5vw,36px);letter-spacing:-1px;margin:12px 0}}p{{color:#b3c6df;line-height:1.6}}.caps{{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:22px 0}}.caps span{{border:1px solid #395071;padding:7px 12px;border-radius:100px;color:#c9dcf8;font-size:13px}}.agent{{margin-top:30px;background:#f7faff;border-radius:18px;padding:15px;min-height:86px;display:flex;justify-content:center;align-items:center}}.note{{font-size:12px;margin-top:24px}}.tag{{color:#93c5fd;font-size:12px;font-weight:700;letter-spacing:1.4px}}</style></head><body><main><div class="mark">🎙</div><div class="tag">MEZON ENTERPRISE • AI VOICE</div><h1>Ovozli AI yordamchi</h1><p>O‘zbek tilida tabiiy ovozli suhbat. Mikrofoningizga ruxsat berib, MEZON AI bilan gaplashing.</p><div class="caps"><span>🇺🇿 O‘zbekcha</span><span>🎧 Tabiiy ovoz</span><span>🔐 Tasdiqli amallar</span></div><div class="agent" id="voice-widget"><elevenlabs-convai agent-id="{agent}"></elevenlabs-convai></div><p id="voice-status" role="status" aria-live="polite" style="font-size:13px;min-height:20px;color:#bbf7d0"></p><button id="mic-test" type="button" style="background:#2563eb;color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:600;cursor:pointer">🎤 Mikrofonni tekshirish</button><p class="note">Bu yordamchi kompyuteringizni avtomatik boshqarmaydi. Maxfiy parol va shaxsiy moliyaviy ma’lumotlarni aytmang. Ovozli suhbatlar ElevenLabs xizmati orqali qayta ishlanishi mumkin.</p></main><script>(function(){{
+    *{{box-sizing:border-box}}body{{margin:0;background:radial-gradient(ellipse at 10% 0%,#17355e,#091427 50%,#07101c);color:#e9f2ff;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}}main{{width:min(600px,100%);border:1px solid #314762;border-radius:24px;padding:36px 28px;background:rgba(15,31,54,.9);box-shadow:0 16px 60px #0005;text-align:center}}.mark{{display:inline-grid;place-items:center;width:76px;height:76px;border-radius:22px;background:linear-gradient(135deg,#1d4ed8,#38bdf8);font-size:38px;margin-bottom:12px}}h1{{font-size:clamp(25px,5vw,36px);letter-spacing:-1px;margin:12px 0}}p{{color:#b3c6df;line-height:1.6}}.caps{{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:22px 0}}.caps span{{border:1px solid #395071;padding:7px 12px;border-radius:100px;color:#c9dcf8;font-size:13px}}.agent{{margin-top:30px;background:#f7faff;border-radius:18px;padding:15px;min-height:86px;display:flex;justify-content:center;align-items:center}}.note{{font-size:12px;margin-top:24px}}.tag{{color:#93c5fd;font-size:12px;font-weight:700;letter-spacing:1.4px}}</style></head><body><main><div class="mark">🎙</div><div class="tag">MEZON ENTERPRISE • AI VOICE</div><h1>Ovozli AI yordamchi</h1><p>O‘zbek tilida tabiiy ovozli suhbat. Mikrofoningizga ruxsat berib, MEZON AI bilan gaplashing.</p><div class="caps"><span>🇺🇿 O‘zbekcha</span><span>🎧 Tabiiy ovoz</span><span>🔐 Tasdiqli amallar</span></div><section id="direct-voice" style="padding:22px 14px;border-radius:18px;background:#101f35;border:1px solid #375675;margin-top:24px">
+<div style="font-size:12px;font-weight:700;letter-spacing:1px;color:#7dd3fc">MEZON VOICE LIVE</div>
+<div id="live-orb" aria-hidden="true" style="width:94px;height:94px;margin:18px auto;background:radial-gradient(circle at 30% 30%,#60a5fa,#1d4ed8 55%,#172554);border:2px solid #60a5fa;border-radius:50%;box-shadow:0 0 34px #2563eb88"></div>
+<p id="live-status" role="status" aria-live="polite" style="color:#d9e8ff;font-weight:650;margin:8px 0 18px">Suhbatni boshlashga tayyor</p>
+<div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">
+<button id="live-start" type="button" style="background:#22c55e;color:#052e16;border:0;border-radius:12px;padding:14px 22px;font-size:15px;font-weight:800;cursor:pointer">🎙 Suhbatni boshlash</button>
+<button id="live-stop" type="button" disabled style="background:#334155;color:#fff;border:0;border-radius:12px;padding:14px 22px;font-size:15px;font-weight:700;cursor:pointer;opacity:.6">Suhbatni tugatish</button>
+</div>
+<div id="live-error" role="alert" style="display:none;margin:16px 0 0;padding:12px;border-radius:12px;background:#5f1d2a;color:#fecdd3;font-size:13px;white-space:pre-wrap;text-align:left"></div>
+<div style="margin-top:18px;padding:12px;border-radius:12px;background:#132941;text-align:left">
+<div style="color:#93c5fd;font-size:12px;font-weight:700">Suhbat matni</div>
+<div id="live-transcript" style="min-height:38px;color:#e2e8f0;font-size:14px;line-height:1.6;margin-top:6px;max-height:185px;overflow:auto">Suhbat boshlanganidan keyin shu yerda ko‘rinadi.</div>
+</div>
+<p style="font-size:12px;color:#a4bad1">Mikrofonga ruxsat bering. Agent gapirganda kompyuterning chiqish ovozini yoqing.</p>
+</section><details style="margin-top:14px"><summary style="cursor:pointer;color:#93c5fd;font-size:13px">Muqobil ElevenLabs oynasi</summary><div class="agent" id="voice-widget"><elevenlabs-convai agent-id="{agent}" server-location="us"></elevenlabs-convai></div></details><p id="voice-status" role="status" aria-live="polite" style="font-size:13px;min-height:20px;color:#bbf7d0"></p><button id="mic-test" type="button" style="background:#2563eb;color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:600;cursor:pointer">🎤 Mikrofonni tekshirish</button><p class="note">Bu yordamchi kompyuteringizni avtomatik boshqarmaydi. Maxfiy parol va shaxsiy moliyaviy ma’lumotlarni aytmang. Ovozli suhbatlar ElevenLabs xizmati orqali qayta ishlanishi mumkin.</p></main><script>(function(){{
   const status = document.getElementById('voice-status');
   const micButton = document.getElementById('mic-test');
   const show = (message, error=false) => {{
@@ -119,7 +133,116 @@ def voice_page():
   }}
   show('AI ovoz oynasi yuklanmoqda...');
   loadNext();
-}})();</script></body></html>"""
+}})();</script><script type="module">
+const agentId = document.querySelector('elevenlabs-convai').getAttribute('agent-id');
+const start = document.getElementById('live-start');
+const stop = document.getElementById('live-stop');
+const status = document.getElementById('live-status');
+const errorBox = document.getElementById('live-error');
+const transcript = document.getElementById('live-transcript');
+const orb = document.getElementById('live-orb');
+let conversation = null;
+let busy = false;
+let active = false;
+function setStatus(value, talking=false) {{
+  status.textContent = value;
+  orb.style.boxShadow = talking ? '0 0 65px #38bdf8,0 0 20px #38bdf8' : '0 0 34px #2563eb88';
+}}
+function setError(message) {{
+  errorBox.style.display = 'block';
+  errorBox.textContent = message;
+}}
+function reset() {{
+  active = false;
+  busy = false;
+  start.disabled = false;
+  start.style.opacity = '1';
+  stop.disabled = true;
+  stop.style.opacity = '.6';
+  conversation = null;
+}}
+async function loadClient() {{
+  try {{ return await import('https://esm.sh/@elevenlabs/client?bundle'); }}
+  catch (e) {{ return await import('https://cdn.jsdelivr.net/npm/@elevenlabs/client/+esm'); }}
+}}
+start.addEventListener('click', async () => {{
+  if (busy || active) return;
+  busy = true;
+  errorBox.style.display = 'none';
+  start.disabled = true;
+  start.style.opacity = '.6';
+  setStatus('Mikrofon ruxsati tekshirilmoqda...');
+  try {{
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {{
+      throw new Error('Mikrofon faqat HTTPS va qo‘llab-quvvatlanadigan brauzerda ishlaydi.');
+    }}
+    const stream = await navigator.mediaDevices.getUserMedia({{ audio: true }});
+    stream.getTracks().forEach(track => track.stop());
+    setStatus('Ovozli xizmatga ulanmoqda...');
+    const sdk = await loadClient();
+    if (!sdk.Conversation?.startSession) throw new Error('Ovoz kutubxonasi yuklanmadi.');
+    const callbacks = {{
+      agentId,
+      onConnect: () => {{
+        active = true;
+        busy = false;
+        start.disabled = true;
+        stop.disabled = false;
+        stop.style.opacity = '1';
+        setStatus('Ulandi — gapirishingiz mumkin');
+      }},
+      onDisconnect: () => {{
+        setStatus('Suhbat yakunlandi');
+        reset();
+      }},
+      onError: err => {{
+        const detail = typeof err === 'string' ? err : err?.message || JSON.stringify(err);
+        setError('Ovozli aloqa xatosi: '+detail);
+        setStatus('Ovozli aloqa uzildi');
+      }},
+      onModeChange: mode => {{
+        if (mode?.mode === 'speaking') setStatus('MEZON AI gapiryapti...', true);
+        else if (active) setStatus('MEZON AI sizni tinglayapti...');
+      }},
+      onMessage: message => {{
+        const value = message?.message || message?.text || '';
+        if (typeof value !== 'string' || !value.trim()) return;
+        const item = document.createElement('div');
+        item.textContent = (message?.source === 'user' ? 'Siz: ' : 'MEZON AI: ') + value;
+        transcript.appendChild(item);
+        transcript.scrollTop = transcript.scrollHeight;
+      }}
+    }};
+    try {{
+      conversation = await sdk.Conversation.startSession({{...callbacks,connectionType:'webrtc'}});
+    }} catch (first) {{
+      if (active) throw first;
+      setStatus('Zaxira ovoz ulanishi tekshirilmoqda...');
+      conversation = await sdk.Conversation.startSession({{...callbacks,connectionType:'websocket'}});
+    }}
+    active = true;
+    busy = false;
+    stop.disabled = false;
+    stop.style.opacity = '1';
+    setStatus('Ulandi — gapirishingiz mumkin');
+  }} catch (err) {{
+    const details = err?.name === 'NotAllowedError' ? 'Mikrofon ruxsati berilmagan. Brauzer manzil satridan mikrofonni Allow qiling.' :
+      err?.name === 'NotFoundError' ? 'Mikrofon topilmadi. Windows mikrofon sozlamalarini tekshiring.' :
+      'Ulanish amalga oshmadi: ' + (err?.message || String(err));
+    setError(details);
+    setStatus('Ulanish amalga oshmadi');
+    reset();
+  }}
+}});
+stop.addEventListener('click', async () => {{
+  if (!conversation) return;
+  const current = conversation;
+  reset();
+  setStatus('Suhbat yakunlandi');
+  try {{ await current.endSession(); }}
+  catch (err) {{ setError('Suhbatni tugatishda xato: '+(err?.message||String(err))); }}
+}});
+</script></body></html>"""
 @app.post("/telegram-hook")
 async def webhook(request:Request):
     if not SECRET or not hmac.compare_digest(request.headers.get("X-Telegram-Bot-Api-Secret-Token",""),SECRET):
