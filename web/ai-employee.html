@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MEZON AI Employee · Inventory</title>
+<style>
+:root{font-family:Inter,system-ui,Segoe UI,sans-serif;--bg:#f4f8f6;--fg:#123b33;--muted:#718780;--line:#dceae5;--accent:#0f766e;--p:#fff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg)}.wrap{max-width:1050px;margin:auto;padding:25px 18px 60px}header{display:flex;align-items:center;justify-content:space-between;padding-bottom:25px;gap:12px;flex-wrap:wrap}header strong{font-size:23px}.tiny{color:var(--muted);font-size:12px}.hero{padding:34px;border-radius:22px;background:linear-gradient(120deg,#064e3b,#0f766e);color:#fff}.hero h1{font-size:clamp(26px,5vw,44px);line-height:1.15;margin:0 0 12px}.hero p{color:#cef2df;margin:0;max-width:690px}.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}.card{border:1px solid var(--line);background:var(--p);border-radius:18px;padding:23px;min-width:0}.card h2{font-size:19px;margin:0 0 10px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}button{font:700 14px inherit;cursor:pointer;border-radius:11px;padding:12px 15px;border:1px solid var(--accent);background:var(--accent);color:white;font-weight:700}button:disabled{opacity:.55;cursor:not-allowed}button.secondary{background:white;color:var(--accent)}input{width:100%;padding:14px;font:inherit;border-radius:12px;border:1px solid #b9d5ca;background:white;color:var(--fg)}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #5ce0bb;outline-offset:2px}.status{padding:12px 14px;background:#e2f4eb;border:1px solid #b4dccb;border-radius:12px;margin:15px 0}.status.err{background:#fff0ed;color:#a93221;border-color:#f4b8ae}.orb{width:110px;height:110px;border-radius:50%;margin:15px auto;background:radial-gradient(circle at 25% 24%,#6be1ba,#0a6c58 65%,#053f34);border:3px solid #a2f3da;box-shadow:0 0 35px #13a27f5e}.output{border:1px solid var(--line);background:#f7fbf9;border-radius:12px;padding:14px;white-space:pre-wrap;min-height:95px;margin-top:10px;line-height:1.6}.results{padding:0;list-style:none}.results li{padding:12px 0;border-bottom:1px solid var(--line)}.results strong{display:block}.results span{font-size:13px;color:var(--muted)}.footer{margin-top:28px;color:var(--muted);font-size:12px}.nav{color:var(--accent);text-decoration:none;font-weight:700}@media(max-width:700px){.layout{grid-template-columns:1fr}.hero{padding:25px}.card{padding:18px}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}</style></head>
+<body><div class="wrap"><header><strong>◈ MEZON <span style="color:#0f766e">AI Employee</span></strong><a class="nav" href="/app/">MEZON boshqaruv paneli</a></header>
+<section class="hero"><div class="tiny" style="color:#c6f7de">MEZON ENTERPRISE · OMBOR AI XODIM</div><h1>Mahsulot narxi va qoldig‘ini aniqlang</h1><p>Faqat akkauntingizga tegishli do‘konning MEZON bazasidan haqiqiy ma’lumot olinadi. Ovozli suhbat ulanishi alohida tekshiriladi.</p></section>
+<div id="status" class="status" role="status" aria-live="polite">MEZON sessiyasini tekshiryapman...</div>
+<div class="layout"><section class="card"><h2>Ombor va narx qidiruvi</h2><p class="tiny">Mahsulot nomini yoki shtrix-kodini kiriting. Savdo narxi mahsulotda saqlanmagan bo‘lsa, taxmin qilinmaydi.</p>
+<form id="search-form" autocomplete="off"><input id="query" name="q" minlength="2" maxlength="80" required placeholder="Masalan: 50 kg yem" aria-label="Mahsulot izlash"><div class="row" style="margin-top:12px"><button type="submit" id="search">MEZON'dan tekshirish</button><button type="button" id="say" class="secondary">🔊 Ovozda aytish</button></div></form>
+<div id="results" class="output" aria-live="polite">Ma’lumotni ko‘rish uchun qidiruvni boshlang.</div>
+<p class="tiny">Faqat ko‘rish huquqi: mahsulot narxi yoki qoldig‘i bu oynadan o‘zgartirilmaydi.</p>
+</section>
+<section class="card"><h2>Ovozli AI yordamchi</h2><div class="orb" aria-hidden="true"></div><p class="tiny" style="text-align:center">Mikrofon ishlashi va ElevenLabs agentining faol bo‘lishi kerak. Sessiya ishlamasa, matnli MEZON qidiruvi mustaqil ishlaydi.</p><div class="row"><button id="start" type="button">🎙 Jonli suhbatni boshlash</button><button class="secondary" id="stop" disabled type="button">Suhbatni tugatish</button></div>
+<div id="voice-status" class="output" role="status" aria-live="polite">Ovozli aloqa hali boshlanmadi.</div><div id="transcript" class="tiny" aria-live="polite"></div>
+</section></div><div class="footer">Xavfsizlik: o‘z do‘konidan boshqa ma’lumotlar ko‘rsatilmaydi. Mijozlarning qarzlari, telefon raqamlari, tannarx va maxfiy ma’lumotlar ovozli vositaga berilmaydi. Telefon qo‘ng‘iroqlari va kompyuter boshqaruvi bu versiyada yoqilmagan.</div></div>
+<script type="module">
+const AGENT_ID='agent_6901m94pr2rbfkmacszfec2abaq9';
+const el=id=>document.getElementById(id), nf=n=>new Intl.NumberFormat('uz-UZ',{maximumFractionDigits:2}).format(Number(n));
+let lastResult=null, conversation=null;
+function status(message,err=false){el('status').textContent=message;el('status').className='status'+(err?' err':'')}
+function words(result){if(!result.items.length)return 'Bunday mahsulot topilmadi. MEZON katalogidagi nomini tekshiring.';return result.items.map(x=>{const p=Number(x.price)>0?nf(x.price)+' so‘m':'sotish narxi belgilanmagan';return x.name+'. Qoldiq: '+nf(x.stock)+' '+x.unit+'. Saqlangan narx: '+p+'.';}).join('\n')}
+async function inventory(query){
+  const q=String(query||'').trim();if(q.length<2||q.length>80)return {ok:false,message:'Kamida 2 belgili mahsulot nomini kiriting.'};
+  try{const r=await fetch('/api/ai-employee/inventory?q='+encodeURIComponent(q),{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
+    if(r.status===401)return {ok:false,message:'MEZON akkauntingizga kiring: /app/'};
+    if(r.status===403)return {ok:false,message:'Faqat do‘kon egasi yoki menejeriga ruxsat berilgan.'};
+    if(!r.ok)return {ok:false,message:'MEZON API xatosi: '+r.status};
+    const data=await r.json();return {ok:true,...data};}
+  catch(e){return {ok:false,message:'Tarmoq orqali MEZON bilan aloqa yo‘q.'};}
+}
+async function perform(q){el('search').disabled=true;el('results').textContent='MEZON katalogi tekshirilmoqda...';try{const ans=await inventory(q);if(!ans.ok){status(ans.message,true);el('results').textContent=ans.message;lastResult=null;return;}status('MEZON bilan bog‘landi · faqat o‘qish');lastResult=ans;el('results').textContent=words(ans);}
+finally{el('search').disabled=false;}}
+el('search-form').addEventListener('submit',e=>{e.preventDefault();perform(el('query').value)});
+el('say').addEventListener('click',()=>{if(!lastResult){el('results').textContent='Avval mahsulotni izlang.';return;}if(!('speechSynthesis' in window)){el('results').textContent+='\nBrauzer ovozli o‘qishni qo‘llamaydi.';return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(words(lastResult));u.lang='uz-UZ';u.rate=.93;const v=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith('uz'));if(v)u.voice=v;speechSynthesis.speak(u);});
+async function importSDK(){try{return await import('https://esm.sh/@elevenlabs/client?bundle');}catch(e){return await import('https://cdn.jsdelivr.net/npm/@elevenlabs/client/+esm');}}
+el('start').addEventListener('click',async()=>{el('start').disabled=true;el('voice-status').textContent='Mikrofon va ovozli server tekshirilmoqda...';
+try{const r=await inventory('te');if(!r.ok)throw Error('Avval MEZON sessiyasini tekshiring: '+r.message);
+const sdk=await importSDK();conversation=await sdk.Conversation.startSession({
+agentId:AGENT_ID,connectionType:'websocket',
+clientTools:{
+  inventory_lookup:async({query})=>{const result=await inventory(query);if(!result.ok)return JSON.stringify({ok:false,message:result.message});return JSON.stringify({ok:true,items:result.items,price_note:result.price_note});},
+  laptop_action:async()=>JSON.stringify({ok:false,message:'Desktop Companion bu sahifada ulanmagan'})
+},
+onConnect:()=>el('voice-status').textContent='Ulandi — mahsulot haqida o‘zbekcha so‘rang.',
+onDisconnect:()=>{el('voice-status').textContent='Suhbat yakunlandi.';el('start').disabled=false;el('stop').disabled=true;conversation=null;},
+onError:e=>el('voice-status').textContent='ElevenLabs ulanish xatosi: '+(e?.message||JSON.stringify(e)),
+onMessage:m=>{if(m?.message){const p=document.createElement('p');p.textContent=(m.source==='user'?'Siz: ':'MEZON AI: ')+m.message;el('transcript').prepend(p)}}
+});el('stop').disabled=false;
+}catch(e){el('voice-status').textContent='Ovozli aloqa ishlamadi: '+(e?.message||String(e))+'. Matnli MEZON qidiruvi ishlashda davom etadi.';el('start').disabled=false;}});
+el('stop').addEventListener('click',async()=>{const c=conversation;conversation=null;el('stop').disabled=true;el('start').disabled=false;if(c)await c.endSession().catch(()=>{});});
+inventory('te').then(x=>status(x.ok?'MEZON sessiyasi faol — qidiruvga tayyor':x.message,!x.ok));
+</script></body></html>
