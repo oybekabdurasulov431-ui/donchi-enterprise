@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="uz">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1426"><title>MEZON · Business AI Live</title>
+<style>
+:root{color-scheme:dark;--bg:#091326;--card:#111f37;--line:#28405f;--muted:#a7bbd3;--accent:#60a5fa;--green:#86efac}*{box-sizing:border-box}
+body{margin:0;color:#f1f5fd;font:15px/1.6 Inter,system-ui,Segoe UI,sans-serif;background:radial-gradient(ellipse at 18% -6%,#1b3d6b,var(--bg) 55%);min-height:100vh}
+.shell{max-width:1160px;margin:auto;padding:25px 18px 55px}header{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:36px}header strong{font-size:23px;font-weight:900}header small{font-size:12px;display:block;color:var(--muted)}a{color:#bfdfff;text-decoration:none}
+.eyebrow{font-size:11px;letter-spacing:1.6px;color:#93c5fd;font-weight:800}h1{margin:9px 0 10px;font-size:clamp(29px,5vw,52px);line-height:1.12;letter-spacing:-1.5px}h2{font-size:21px;margin:0 0 12px}.lead{color:var(--muted);max-width:720px}
+.btn{background:#2563eb;color:#fff;border:1px solid #4c8cfc;border-radius:11px;padding:12px 17px;font:700 14px Inter,system-ui;cursor:pointer;display:inline-block}.btn.secondary{background:#1b3150;border-color:#385471}.btn:disabled{opacity:.5;cursor:not-allowed}.btn:hover:not(:disabled){filter:brightness(1.12)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.main{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;margin-top:26px}.panel{background:var(--card);border:1px solid var(--line);border-radius:19px;padding:24px;min-width:0}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:22px}
+.metric{background:#172a44;border:1px solid #2b486b;border-radius:14px;padding:19px}.metric span{display:block;color:#a8c0de;font-size:12px}.metric b{display:block;font-size:clamp(21px,3vw,31px);letter-spacing:-.7px;margin:5px 0}
+#shortages{max-height:340px;overflow:auto}ul{padding-left:18px}li{padding:6px 0;border-bottom:1px solid #273b58}.hint{font-size:12px;color:var(--muted)}.status{padding:9px 13px;background:#1b3350;border:1px solid #385474;border-radius:10px;font-size:13px;margin:15px 0}
+.status.ok{border-color:#1f684e;color:var(--green)}.status.bad{border-color:#82444b;color:#fecaca}
+.orb{height:130px;width:130px;margin:20px auto;border-radius:100%;display:grid;place-items:center;font-size:50px;border:2px solid #4f8dff;background:radial-gradient(circle at 25% 22%,#70befc,#2053b6 60%,#182b59);box-shadow:0 0 44px #275cba66}
+#reply{padding:13px;background:#0b1b31;border-radius:13px;min-height:100px;color:#dbebff;white-space:pre-wrap}.input{background:#0e1d33;border:1px solid #3b5272;border-radius:10px;color:#fff;padding:12px;width:100%;font:inherit}
+.footer{border-top:1px solid #2e4460;padding-top:19px;margin-top:42px;color:#a4b8d1;font-size:12px}
+@media(max-width:770px){.main{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.panel{padding:18px}header{align-items:flex-start}.orb{height:104px;width:104px}}
+</style></head>
+<body><div class="shell">
+<header><div><strong>◈ MEZON <span style="color:#60a5fa">Business AI</span></strong><small>LIVE CONTROL CENTER · READ ONLY</small></div><a href="/app/">Asosiy MEZON paneliga qaytish</a></header>
+<div class="eyebrow">BIZNES MA’LUMOTLARI · JONLI O‘QISH</div><h1>O‘z do‘koningiz. Aniq raqamlar.</h1>
+<p class="lead">MEZON akkauntingizdagi ruxsatlar bilan bugungi savdo va ombor ko‘rsatkichlarini ko‘ring. Maxfiy kalit, alohida AI paroli yoki mahsulotlarni o‘zgartirish talabi yo‘q.</p>
+<div class="row"><button id="reload" class="btn">↻ Ma’lumotlarni yangilash</button><span id="stamp" class="hint"></span></div>
+<div id="status" class="status" role="status" aria-live="polite">MEZON sessiyasi tekshirilmoqda...</div>
+<div class="main">
+<section class="panel"><h2 id="store">Biznes ko‘rsatkichlari</h2>
+<div class="metrics"><div class="metric"><span>Bugungi savdolar</span><b id="sales-count">—</b></div><div class="metric"><span>Bugungi sof savdo</span><b id="sales-total">—</b></div><div class="metric"><span>Faol mahsulotlar</span><b id="products">—</b></div><div class="metric"><span>Kam qolgan mahsulotlar</span><b id="low-count">—</b></div></div>
+<h2>Ombor ogohlantirishlari</h2><div id="shortages">Ma’lumotlar yuklanmoqda...</div><p class="hint">Ro‘yxat faqat faol mahsulotlarning dasturda belgilangan minimal qoldig‘iga asoslanadi.</p></section>
+<section class="panel"><h2>MEZON Smart Assistant</h2><div class="orb" aria-hidden="true">🎙</div><p class="hint" style="text-align:center">Brauzer ovoz imkoniyatini qo‘llasa javobni eshitasiz. Bu xavfsiz, mahalliy savol-javob paneli; tashqi generativ AI ulanmagan.</p>
+<div class="row"><button class="btn secondary" id="ask-sales">Savdoni ayt</button><button class="btn secondary" id="ask-stock">Kam qolganlarni ayt</button><button class="btn secondary" id="listen">🎤 Buyruq berish</button></div>
+<div style="margin:16px 0" class="row"><input id="command" class="input" maxlength="100" placeholder="Masalan: bugungi savdo qancha?" aria-label="Savol"><button class="btn" id="send">So‘rash</button></div>
+<div id="reply" role="status" aria-live="polite">Avval ma’lumot yuklang, keyin savol bering.</div><div id="mic-status" class="hint" style="margin-top:12px"></div>
+</section></div><div class="footer">Xavfsizlik: bu sahifa do‘konlararo ma’lumotlarni ko‘rsatmaydi, yozish API’larini chaqirmaydi va mijozlar telefonlari, parollar yoki qarz tafsilotlarini uzatmaydi.</div>
+</div><script>
+const el=id=>document.getElementById(id);
+const fmt=n=>new Intl.NumberFormat('uz-UZ',{maximumFractionDigits:2}).format(Number(n)||0);
+let summary=null, stock=null;
+function show(msg,kind=''){el('status').textContent=msg;el('status').className='status '+kind;}
+async function api(path){const r=await fetch(path,{credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}});if(r.status===401)throw Error('MEZON akkauntingizga kiring. /app/ sahifasini ochib login qiling.');if(r.status===403)throw Error('Bu bo‘limga faqat o‘z do‘konining egasi yoki menejeri kira oladi.');if(!r.ok)throw Error('MEZON server xatosi: '+r.status);return r.json();}
+async function load(){el('reload').disabled=true;show('Ma’lumotlar xavfsiz ulanish orqali yuklanmoqda...');try{
+ const [s,st]=await Promise.all([api('/api/ai/live/summary'),api('/api/ai/live/low-stock')]);
+ if(!s.ok||!st.ok)throw Error('Server javobi noto‘g‘ri');summary=s;stock=st;
+ el('store').textContent=s.store.name+' — '+s.day;
+ el('sales-count').textContent=fmt(s.today_sales_count);
+ el('sales-total').textContent=fmt(s.today_net_sales)+' so‘m';
+ el('products').textContent=fmt(s.active_products);
+ el('low-count').textContent=fmt(s.low_stock_count);
+ el('shortages').textContent='';
+ if(!st.items.length){el('shortages').textContent='Kam qolgan mahsulotlar topilmadi.';}
+ else{const list=document.createElement('ul');for(const item of st.items){const row=document.createElement('li');row.textContent=item.name+': '+fmt(item.stock)+' '+item.unit+' (minimum '+fmt(item.min_stock)+')';list.append(row);}el('shortages').append(list);}
+ el('stamp').textContent='Yangilandi: '+new Date().toLocaleTimeString('uz-UZ');
+ show('● MEZON bilan xavfsiz bog‘landi · faqat o‘qish','ok');
+}catch(e){summary=null;stock=null;show(e.message,'bad');el('reply').textContent='Ulanishdagi xatoni tekshiring.';}finally{el('reload').disabled=false;}}
+function speak(text){if(!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='uz-UZ';u.rate=.92;const voice=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith('uz'));if(voice)u.voice=voice; speechSynthesis.speak(u);}
+function answer(q){if(!summary||!stock){el('reply').textContent='MEZON bilan ulanish yo‘q. Avval sahifani yangilang.';return;}q=(q||'').toLocaleLowerCase('uz');let result;
+ if(/kam|ombor|qoldiq|mahsulot/.test(q)){result=stock.items.length?'Kam qolgan mahsulotlar: '+stock.items.slice(0,8).map(r=>r.name+', '+fmt(r.stock)+' '+r.unit).join('; ')+'.':'Kam qolgan mahsulotlar yo‘q.';}
+ else if(/savdo|pul|daromad|bugun|qancha/.test(q)){result='Bugun '+fmt(summary.today_sales_count)+' ta savdo amalga oshirilgan. Sof savdo: '+fmt(summary.today_net_sales)+' so‘m.';}
+ else{result='Men bugungi savdo va ombordagi kam qolgan mahsulotlar haqida ma’lumot bera olaman. Boshqa AI imkoniyatlari hali ulanmagan.';}
+ el('reply').textContent=result;speak(result);}
+el('ask-sales').onclick=()=>answer('savdo');el('ask-stock').onclick=()=>answer('ombor');
+el('send').onclick=()=>answer(el('command').value);el('command').onkeydown=e=>{if(e.key==='Enter')el('send').click();};el('reload').onclick=load;
+el('listen').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){el('mic-status').textContent='Brauzer nutqni tanimaydi. Matnli savoldan foydalaning.';return;}const r=new SR();r.lang='uz-UZ';r.onstart=()=>el('mic-status').textContent='Sizni tinglayapman...';r.onresult=e=>{let txt=e.results[0][0].transcript;el('command').value=txt;answer(txt);};r.onerror=e=>el('mic-status').textContent='Mikrofon xatosi: '+e.error;r.onend=()=>{if(el('mic-status').textContent==='Sizni tinglayapman...')el('mic-status').textContent='Tinglash tugadi.';};r.start();};
+load();
+</script></body></html>
