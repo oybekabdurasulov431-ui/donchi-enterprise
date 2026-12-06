@@ -9,6 +9,17 @@ import httpx
 app=FastAPI(title="MEZON AI Agent (separate bot)")
 from desktop_hub import router as desktop_router
 app.include_router(desktop_router)
+from enterprise_core import router as enterprise_router
+app.include_router(enterprise_router)
+from pathlib import Path
+@app.get("/voice2", response_class=HTMLResponse)
+def voice_studio_pro():
+    if not ELEVEN_AGENT_ID:
+        raise HTTPException(503,"ElevenLabs agent is not configured")
+    from html import escape
+    template = Path(__file__).with_name("voice2.html").read_text(encoding="utf-8")
+    return template.replace("AGENT_ID_PLACEHOLDER",escape(ELEVEN_AGENT_ID,quote=True))
+
 TOKEN=os.getenv("AI_AGENT_BOT_TOKEN","").strip()
 SECRET=os.getenv("AI_AGENT_WEBHOOK_SECRET","").strip()
 BASE=os.getenv("AI_AGENT_PUBLIC_URL","").rstrip("/")
