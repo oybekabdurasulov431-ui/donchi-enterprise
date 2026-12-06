@@ -11,6 +11,8 @@ from desktop_hub import router as desktop_router
 app.include_router(desktop_router)
 from enterprise_core import router as enterprise_router
 app.include_router(enterprise_router)
+from business_connector import router as business_router
+app.include_router(business_router)
 from pathlib import Path
 @app.get("/voice2", response_class=HTMLResponse)
 def voice_studio_pro():
