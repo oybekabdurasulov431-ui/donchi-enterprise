@@ -975,5 +975,6 @@ def health():
 # The web UI is intentionally served from the same origin as the API.
 from platform_admin import totp_required, verify_login_totp
 import mezon_debt_receipts  # debt statements and payment receipt endpoints
+__import__('mezon_customer360').install(app)  # tenant-safe Customer & Debt 360 reporting
 
 app.mount('/',StaticFiles(directory=BASE/'web',html=True),name='web')
