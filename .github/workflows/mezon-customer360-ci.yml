@@ -1,0 +1,21 @@
+name: MEZON Customer360 isolated tests
+on:
+  push:
+    branches:
+      - feature/mezon-customer-debts-360-20261207
+  workflow_dispatch:
+jobs:
+  customer360:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install test dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Syntax verify
+        run: python -m compileall -q server.py mezon_customer360.py tests/test_mezon_customer360.py
+      - name: Customer and debt 360 tenant-safe integration tests
+        run: python -m unittest discover -s tests -p 'test_mezon_customer360.py' -v
