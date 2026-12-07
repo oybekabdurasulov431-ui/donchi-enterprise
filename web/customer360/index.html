@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="uz" data-theme="light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#052a24"><title>MEZON · Mijozlar va qarzlar 360°</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#133128;background:#f2f7f5}
+*{box-sizing:border-box}body{margin:0}button,input{font:inherit}
+aside{width:245px;background:#092923;color:#e2fff0;position:fixed;inset:0 auto 0 0;padding:30px 20px;display:flex;flex-direction:column;gap:10px}
+.brand{font-size:25px;font-weight:900;letter-spacing:1px;margin-bottom:32px;color:white}.brand em{color:#40de9b;font-style:normal}
+aside a{color:#d9efe6;text-decoration:none;padding:14px;border-radius:12px}aside a.selected{background:#176d50}aside p{margin-top:auto;font-size:12px;color:#a5d8c2}
+main{max-width:1420px;margin-left:245px;padding:30px 34px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.kicker{color:#147b58;font-size:12px;letter-spacing:2px;font-weight:800}
+h1{margin:7px 0 5px;font-size:clamp(26px,3vw,36px)}h2{font-size:19px;margin:0}
+.sub{color:#658175;margin:5px 0 0;line-height:1.5}.button{background:#0f875f;color:white;border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer;text-decoration:none}
+.button.secondary{background:#e1f2e8;color:#116c4d}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin:26px 0}
+.card,.panel{background:#fff;border:1px solid #e1ede7;border-radius:18px;box-shadow:0 10px 30px rgba(17,71,52,.045)}
+.card{padding:21px}.card small{color:#69877a}.card strong{font-size:clamp(18px,2.2vw,28px);display:block;margin-top:12px}
+.panel{padding:23px;margin-bottom:17px}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:20px 0}
+input{padding:13px 15px;border:1px solid #cfdfd6;border-radius:12px;min-width:260px;max-width:100%;background:#f8fbf9;color:#173d30}
+.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:675px}th,td{text-align:left;padding:14px 12px;border-bottom:1px solid #e9efec;font-size:14px}th{font-size:12px;color:#6c867a;letter-spacing:.6px}tr:last-child td{border:0}
+.customer{background:none;border:0;padding:0;cursor:pointer;color:#176f51;font-weight:800;text-align:left}.red{color:#c34c4c}.green{color:#0d9667}
+.chip{padding:6px 9px;border-radius:9px;background:#e5f5eb;color:#137d56;font-size:12px}.chip.debt{background:#fff0e9;color:#b15431}
+.notice{padding:13px;border-radius:10px;background:#e9f6ef;color:#40735c;font-size:13px;line-height:1.5}
+#detail{display:none}#detail.visible{display:block}
+.meta{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}.meta div{border-radius:12px;background:#f4faf6;padding:13px;overflow-wrap:anywhere}.meta label{display:block;font-size:12px;color:#719084;margin-bottom:8px}
+.events{display:grid;gap:10px}.event{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:12px;border-bottom:1px solid #edf2ee}.event small{color:#82998e}
+.error{color:#c33c3c;font-size:14px}#loading{color:#658175;margin:14px 0}.pagination{display:flex;justify-content:flex-end;align-items:center;gap:12px;padding-top:18px}
+button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:1020px){aside{width:auto;position:static;min-height:0;padding:14px;flex-direction:row;align-items:center;flex-wrap:wrap}.brand{margin:0 18px 0 0}aside p{display:none}main{margin-left:0;padding:22px}.cards{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){aside a{padding:9px}main{padding:16px}.cards{gap:9px}.card{padding:14px}.cards{grid-template-columns:repeat(2,1fr)}.meta{grid-template-columns:1fr}.panel{padding:14px}.toolbar input{width:100%}.toolbar{align-items:stretch}}
+@media print{aside,.top .button,.toolbar,.pagination,#detailClose{display:none!important}main{margin:0}#detail{display:block!important}}
+</style></head>
+<body><aside><div class="brand"><em>◆</em> MEZON</div><a href="/app/">Bosh sahifa</a><a class="selected" href="/customer360/">Mijozlar 360°</a><a href="/app/">POS va qarzlar</a><p>MEZON Enterprise · Faqat ruxsat etilgan do‘kon ma’lumotlari</p></aside>
+<main>
+<div class="top"><div><div class="kicker">MEZON ENTERPRISE / CRM</div><h1>Mijozlar va qarzlar 360°</h1><p class="sub">Qarz, to‘lov, qaytarish va mijoz tarixi — bitta oynada.</p></div><a class="button secondary" href="/app/">← MEZON'ga qaytish</a></div>
+<div class="cards"><div class="card"><small>Ko‘rsatilgan mijozlar</small><strong id="kCount">—</strong></div><div class="card"><small>Ochiq qarzi bor</small><strong id="kDebtors">—</strong></div><div class="card"><small>Qarz qoldig‘i</small><strong class="red" id="kDebt">—</strong></div><div class="card"><small>Qabul qilingan to‘lovlar</small><strong class="green" id="kPaid">—</strong></div></div>
+<div class="panel"><div class="toolbar"><h2>Mijozlar ro‘yxati</h2><input id="search" type="search" placeholder="Ism yoki telefon orqali qidirish…" aria-label="Mijozlarni qidirish"></div>
+<p class="notice">Moliyaviy summalar do‘kon darajasida hisoblanadi. Mavjud tizimda qarz to‘lovlari filialga biriktirilmagani uchun filiallar bo‘yicha alohida qarz qoldig‘i ko‘rsatilmaydi.</p>
+<div id="loading" role="status">Mijozlar yuklanmoqda...</div><div class="table-wrap"><table><thead><tr><th>MIJOZ</th><th>TELEFON</th><th>JAMI NASIYA</th><th>TO‘LOVLAR</th><th>QOLDIQ</th><th>HOLAT</th></tr></thead><tbody id="customers"></tbody></table></div>
+<div class="pagination"><button id="prev" class="button secondary">← Oldingi</button><span id="pageInfo"></span><button id="next" class="button secondary">Keyingi →</button></div></div>
+<div class="panel" id="detail"><div class="top"><h2 id="detailName">Mijoz profili</h2><button id="detailClose" class="button secondary">Yopish</button></div><div class="meta" id="meta"></div>
+<h2>Qarz va to‘lovlar tarixi</h2><p class="sub">Sotuv, qaytarish va to‘lov sanalari serverdagi haqiqiy yozuvlardan olinadi.</p><div class="events" id="events"></div><div class="pagination"><button id="more" class="button secondary">Yana 100 ta yozuv</button><button id="print" class="button">Chop etish</button></div></div>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=x=>new Intl.NumberFormat('uz-UZ',{maximumFractionDigits:2}).format(Number(x)||0)+" so‘m";
+const date=x=>x?new Date(x).toLocaleString('uz-UZ'):"—";
+let offset=0,limit=40,selected=null,eventOffset=0,searchTimer=null,requestSeq=0,detailSeq=0;
+async function api(path){const r=await fetch(path,{credentials:"same-origin",headers:{"Accept":"application/json"}});if(r.status===401){throw Error("Sessiya tugagan. MEZON'ga kiring.")}if(r.status===403){throw Error("Bu bo‘lim uchun ruxsat yo‘q.")}if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.detail||"Server xatosi: "+r.status)}return await r.json()}
+async function load(){
+ const seq=++requestSeq;const q=$("search").value.trim();$("loading").textContent="Yuklanmoqda…";$("customers").innerHTML="";
+ try{const d=await api("/api/customer360?q="+encodeURIComponent(q)+"&limit="+limit+"&offset="+offset);
+ if(seq!==requestSeq)return;
+ const list=d.items||[];$("kCount").textContent=list.length+(offset?" (sahifada)":"");$("kDebtors").textContent=list.filter(x=>Number(x.remaining)>0.009).length;$("kDebt").textContent=money(list.reduce((s,x)=>s+Math.max(0,Number(x.remaining)||0),0));$("kPaid").textContent=money(list.reduce((s,x)=>s+(Number(x.total_paid)||0),0));
+ $("customers").innerHTML=list.map(c=>'<tr><td><button class="customer" data-id="'+esc(c.id)+'">'+esc(c.name)+'</button></td><td>'+esc(c.phone||'—')+'</td><td>'+money(c.total_debt)+'</td><td>'+money(c.total_paid)+'</td><td><strong>'+money(c.remaining)+'</strong></td><td><span class="chip '+(Number(c.remaining)>0.009?'debt':'')+'">'+(Number(c.remaining)>0.009?'Qarzdor':'Qarz yo‘q')+'</span></td></tr>').join("")||'<tr><td colspan="6">Mijoz topilmadi.</td></tr>';
+ $("prev").disabled=offset===0;$("next").disabled=list.length<limit;$("pageInfo").textContent=list.length?(offset+1)+"–"+(offset+list.length):"Natija yo‘q";
+ $("loading").textContent="Ko‘rsatilgan sahifa natijalari. Umumiy hisoblar emas.";
+ }catch(e){if(seq===requestSeq){$("loading").innerHTML='<span class="error">'+esc(e.message)+'</span>';$("next").disabled=true;}}
+}
+function renderEvents(items,append=false){
+const labels={sale:"Nasiya sotuv",payment:"Qarz to‘lovi",return:"Qaytarish"};
+const html=items.map(x=>'<div class="event"><div><strong>'+esc(labels[x.kind]||x.kind)+'</strong><br><small>'+esc(date(x.created_at))+' · '+esc(x.method||'')+'</small></div><strong class="'+(Number(x.amount)<0?'green':'red')+'">'+(Number(x.amount)>0?'+':'')+money(x.amount)+'</strong></div>').join("");
+$("events").innerHTML=append?$("events").innerHTML+html:(html||'<p class="sub">Hozircha yozuv yo‘q.</p>');$("more").disabled=items.length<100;
+}
+async function detail(id,append=false){
+const seq=++detailSeq;if(!append){selected=id;eventOffset=0;$("events").textContent="Yuklanmoqda…";$("detail").classList.add("visible");}
+try{const d=await api("/api/customer360/"+encodeURIComponent(id)+"?limit=100&offset="+eventOffset);if(seq!==detailSeq||selected!==id)return;
+$("detailName").textContent=d.customer.name+" · Mijoz 360°";
+$("meta").innerHTML=[["Telefon",d.customer.phone||"—"],["Manzil",d.customer.address||"—"],["Jami qarz",money(d.totals.issued)],["To‘lovlar",money(d.totals.paid)],["Qaytarishlar",money(d.totals.return_credit)],["Qoldiq",money(d.totals.remaining)]].map(([k,v])=>'<div><label>'+esc(k)+'</label><strong>'+esc(v)+'</strong></div>').join("");
+renderEvents(d.events||[],append);$("detail").scrollIntoView({behavior:"smooth",block:"start"});
+}catch(e){$("events").innerHTML='<p class="error">'+esc(e.message)+'</p>'}
+}
+$("customers").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b)detail(b.dataset.id)});
+$("search").addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{offset=0;load()},300)});
+$("prev").onclick=()=>{offset=Math.max(0,offset-limit);load()};
+$("next").onclick=()=>{offset+=limit;load()};
+$("detailClose").onclick=()=>{$("detail").classList.remove("visible");selected=null;detailSeq++};
+$("more").onclick=()=>{if(selected){eventOffset+=100;detail(selected,true)}};
+$("print").onclick=()=>window.print();
+load();
+</script>
+</body></html>
