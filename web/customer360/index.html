@@ -52,12 +52,12 @@ const date=x=>x?new Date(x).toLocaleString('uz-UZ'):"—";
 let offset=0,limit=40,selected=null,eventOffset=0,searchTimer=null,requestSeq=0,detailSeq=0;
 async function api(path){const r=await fetch(path,{credentials:"same-origin",headers:{"Accept":"application/json"}});if(r.status===401){throw Error("Sessiya tugagan. MEZON'ga kiring.")}if(r.status===403){throw Error("Bu bo‘lim uchun ruxsat yo‘q.")}if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.detail||"Server xatosi: "+r.status)}return await r.json()}
 async function load(){
- const seq=++requestSeq;q=$("search").value.trim();$("loading").textContent="Yuklanmoqda…";$("customers").innerHTML="";
+ const seq=++requestSeq;const q=$("search").value.trim();$("loading").textContent="Yuklanmoqda…";$("customers").innerHTML="";
  try{const d=await api("/api/customer360?q="+encodeURIComponent(q)+"&limit="+limit+"&offset="+offset);
  if(seq!==requestSeq)return;
  const list=d.items||[];$("kCount").textContent=list.length+(offset?" (sahifada)":"");$("kDebtors").textContent=list.filter(x=>Number(x.remaining)>0.009).length;$("kDebt").textContent=money(list.reduce((s,x)=>s+Math.max(0,Number(x.remaining)||0),0));$("kPaid").textContent=money(list.reduce((s,x)=>s+(Number(x.total_paid)||0),0));
  $("customers").innerHTML=list.map(c=>'<tr><td><button class="customer" data-id="'+esc(c.id)+'">'+esc(c.name)+'</button></td><td>'+esc(c.phone||'—')+'</td><td>'+money(c.total_debt)+'</td><td>'+money(c.total_paid)+'</td><td><strong>'+money(c.remaining)+'</strong></td><td><span class="chip '+(Number(c.remaining)>0.009?'debt':'')+'">'+(Number(c.remaining)>0.009?'Qarzdor':'Qarz yo‘q')+'</span></td></tr>').join("")||'<tr><td colspan="6">Mijoz topilmadi.</td></tr>';
- $("prev").disabled=offset===0;$("next").disabled=list.length<limit;$("pageInfo").textContent=(offset+1)+"–"+(offset+list.length);
+ $("prev").disabled=offset===0;$("next").disabled=list.length<limit;$("pageInfo").textContent=list.length?(offset+1)+"–"+(offset+list.length):"Natija yo‘q";
  $("loading").textContent="Ko‘rsatilgan sahifa natijalari. Umumiy hisoblar emas.";
  }catch(e){if(seq===requestSeq){$("loading").innerHTML='<span class="error">'+esc(e.message)+'</span>';$("next").disabled=true;}}
 }
