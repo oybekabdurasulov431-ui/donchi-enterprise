@@ -38,11 +38,11 @@ def install(app):
                        (SELECT COUNT(*) FROM sales s WHERE s.store_id=c.store_id AND s.customer_id=c.id
                         AND NOT EXISTS(SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=s.id)) AS sale_count
                 FROM customers c WHERE c.store_id=?
-                AND (LOWER(c.name) LIKE ? OR LOWER(c.phone) LIKE ?)
+                AND (LOWER(c.name) LIKE ? ESCAPE '!' OR LOWER(c.phone) LIKE ? ESCAPE '!')
                 ORDER BY c.name, c.id
                 LIMIT ? OFFSET ?
-            """, (sid, "%" + q.lower().replace("%", "\\%").replace("_", "\\_") + "%",
-                  "%" + q.lower().replace("%", "\\%").replace("_", "\\_") + "%",
+            """, (sid, "%" + q.lower().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%",
+                  "%" + q.lower().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%",
                   limit, offset))
             for item in items:
                 item["remaining"] = round(float(item["total_debt"] or 0)
