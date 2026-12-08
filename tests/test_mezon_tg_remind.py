@@ -14,6 +14,7 @@ TMP = tempfile.TemporaryDirectory(prefix="mezon-tg-tests-")
 os.environ["DONCHI_DB_ENGINE"] = "sqlite"
 os.environ["DONCHI_DATA_DIR"] = TMP.name
 os.environ["MEZON_PUBLIC_URL"] = "https://mezon.example.uz"
+os.environ["MEZON_TG_SCHEDULER"] = "0"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import server  # noqa: E402
@@ -181,6 +182,9 @@ class TgRemindTests(unittest.TestCase):
         self.assertTrue(st["connected"])
         self.assertEqual(st["store_link"], "https://t.me/donchi_test_bot?start=s")
         self.assertEqual({r["answer_label"] for r in st["reminders"] if r["answer"]}, {"Ertaga"})
+        # automatic mode: B was reminded just now, so nothing is sent again
+        call("PUT", "/api/v19/tg/settings", o, tgr.TgSettingsIn(auto_enabled=True, auto_min_days=15, auto_every_days=3))
+        self.assertEqual(tgr.AUTO_RUN()["sent"], 0)
         # /stop unlinks
         self.hook(sid, msg(502, text="/stop"), secret)
         with server.connection() as db:

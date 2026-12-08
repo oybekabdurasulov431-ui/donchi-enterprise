@@ -366,6 +366,20 @@ def install(app):
     global AUTO_RUN
     AUTO_RUN = auto_run
 
+    # Built-in scheduler: no separate cron service needed. Runs every 30 minutes;
+    # calling hours, per-customer gaps and "promise not due yet" rules keep it from spamming.
+    def scheduler():
+        import time as _t
+        _t.sleep(120)
+        while True:
+            try:
+                auto_run()
+            except Exception as exc:  # never kill the loop
+                print('tg auto-run failed:', str(exc)[:200], flush=True)
+            _t.sleep(1800)
+    if mv.env('MEZON_TG_SCHEDULER') != '0':
+        threading.Thread(target=scheduler, daemon=True, name='mezon-tg-remind').start()
+
     @app.post('/api/tg/auto-run')
     def tg_auto(request: Request):
         token = mv.env('MEZON_CRON_TOKEN')
