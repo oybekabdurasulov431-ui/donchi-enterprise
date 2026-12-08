@@ -959,9 +959,6 @@ __import__('mezon_ui8_api').install(app)
 __import__('history_notifications').install(app)
 __import__('catalog_contacts').install(app)
 __import__('mezon_pro').install(app)  # Pro: reports, debt aging, reorder, cash in/out
-__import__('mezon_voice').install(app)  # AI debt-reminder calls (ElevenLabs) + Telegram
-__import__('mezon_tg_remind').install(app)  # free Telegram debt reminders with answer buttons
-__import__('mezon_sms_remind').install(app)  # SMS debt reminders (Eskiz.uz) + customer answer page
 
 @app.get('/api/health')
 def health():
