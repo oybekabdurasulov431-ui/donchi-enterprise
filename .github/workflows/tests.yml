@@ -14,3 +14,11 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: python -m compileall -q app
       - run: python -m pytest -q tests/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check app/static/app.js
+          node --check app/static/enterprise14.js
+          node --check app/static/partner14.js
+          node --check app/static/driver14.js

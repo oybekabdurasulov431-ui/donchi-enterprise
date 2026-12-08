@@ -356,3 +356,96 @@ class Piecework(Base):
     rate:Mapped[int]=mapped_column(Integer)
     work_date:Mapped[str]=mapped_column(String(10))
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+# 1.4 additive operational data; no changes to historic 1.3 tables.
+class ProductionStage(Base):
+    __tablename__='production_stages14'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    batch_id:Mapped[str]=mapped_column(String(36),ForeignKey('batches.id'),index=True)
+    stage:Mapped[str]=mapped_column(String(24))
+    note:Mapped[str]=mapped_column(String(220),default='')
+    actor_id:Mapped[str]=mapped_column(String(36),ForeignKey('users.id'))
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+class RecipeVersion(Base):
+    __tablename__='recipe_versions14'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    product_id:Mapped[str]=mapped_column(String(36),ForeignKey('products.id'),index=True)
+    version:Mapped[int]=mapped_column(Integer)
+    snapshot:Mapped[str]=mapped_column(Text)
+    actor_id:Mapped[str]=mapped_column(String(36),ForeignKey('users.id'))
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+    __table_args__=(UniqueConstraint('tenant_id','product_id','version',name='uq_recipe_version14'),)
+
+class InventoryCount(Base):
+    __tablename__='inventory_counts14'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    ingredient_id:Mapped[str]=mapped_column(String(36),ForeignKey('ingredients.id'))
+    expected:Mapped[float]=mapped_column(Float)
+    counted:Mapped[float]=mapped_column(Float)
+    status:Mapped[str]=mapped_column(String(20),default='pending')
+    reason:Mapped[str]=mapped_column(String(220),default='')
+    actor_id:Mapped[str]=mapped_column(String(36),ForeignKey('users.id'))
+    approved_by:Mapped[str|None]=mapped_column(String(36),ForeignKey('users.id'))
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+class PackagingCost(Base):
+    __tablename__='packaging_costs14'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    product_id:Mapped[str]=mapped_column(String(36),ForeignKey('products.id'),index=True)
+    label:Mapped[str]=mapped_column(String(100))
+    cost_per_unit:Mapped[int]=mapped_column(Integer)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+class HygieneLog(Base):
+    __tablename__='hygiene_logs14'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    area:Mapped[str]=mapped_column(String(120))
+    check_type:Mapped[str]=mapped_column(String(40))
+    result:Mapped[str]=mapped_column(String(20))
+    note:Mapped[str]=mapped_column(String(240),default='')
+    actor_id:Mapped[str]=mapped_column(String(36),ForeignKey('users.id'))
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+class LotHold(Base):
+    __tablename__='lot_holds14'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    batch_id:Mapped[str]=mapped_column(String(36),ForeignKey('batches.id'),index=True)
+    reason:Mapped[str]=mapped_column(String(220))
+    active:Mapped[bool]=mapped_column(Boolean,default=True)
+    actor_id:Mapped[str]=mapped_column(String(36),ForeignKey('users.id'))
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+class PortalGrant(Base):
+    __tablename__='shop_portal_grants14'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    customer_id:Mapped[str]=mapped_column(String(36),ForeignKey('customers.id'),index=True)
+    token_hash:Mapped[str]=mapped_column(String(64),unique=True)
+    active:Mapped[bool]=mapped_column(Boolean,default=True)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+class DriverEvent(Base):
+    __tablename__='driver_events14'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    dispatch_id:Mapped[str]=mapped_column(String(36),ForeignKey('shop_dispatches.id'),index=True)
+    courier_id:Mapped[str]=mapped_column(String(36),ForeignKey('users.id'))
+    kind:Mapped[str]=mapped_column(String(20))
+    note:Mapped[str]=mapped_column(String(220),default='')
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+class BackupVerification(Base):
+    __tablename__='backup_checks14'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    timestamp:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+    backup_label:Mapped[str]=mapped_column(String(200))
+    restored_to_test:Mapped[bool]=mapped_column(Boolean,default=False)
+    result:Mapped[str]=mapped_column(String(30))
+    detail:Mapped[str]=mapped_column(String(200),default='')

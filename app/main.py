@@ -38,7 +38,7 @@ async def lifespan(_app):
                 save(db)
     yield
 
-app = FastAPI(title='QANDOLAT PRO Enterprise 1.0', version='1.3.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
+app = FastAPI(title='QANDOLAT PRO Enterprise 1.0', version='1.4.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
 STATIC = Path(__file__).parent / 'static'
 COOKIE = 'qandolat_session'
 ROLES = {'owner','manager','baker','warehouse','cashier','courier','accountant'}
@@ -239,7 +239,7 @@ def me(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.get('/api/health')
 def health(db:Session=Depends(get_db)):
     db.execute(select(func.count(m.User.id))).scalar()
-    return {'ok':True,'service':'QANDOLAT PRO','version':'1.2.0'}
+    return {'ok':True,'service':'QANDOLAT PRO','version':'1.4.0'}
 
 
 @app.post('/api/admin/tenants')
@@ -900,6 +900,15 @@ def telegram_summary(user=Depends(tenant_user),db:Session=Depends(get_db)):
     return {'ok':True,'message':'Umumiy hisobot yuborildi'}
 
 
+@app.get('/enterprise14')
+def enterprise14():return FileResponse(STATIC/'enterprise14.html')
+
+@app.get('/partner14')
+def partner14():return FileResponse(STATIC/'partner14.html')
+
+@app.get('/driver14')
+def driver14():return FileResponse(STATIC/'driver14.html')
+
 @app.get('/')
 def index():return FileResponse(STATIC/'index.html')
 
@@ -908,5 +917,7 @@ from .features13 import install as install_13
 install_13(app)
 from .features13 import install_extras
 install_extras(app)
+from .features14 import install as install_14
+install_14(app)
 
 app.mount('/static',StaticFiles(directory=STATIC),name='static')
