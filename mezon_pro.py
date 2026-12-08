@@ -3,11 +3,7 @@
 1. Hisobot markazi   — tanlangan davr bo'yicha foyda-zarar (P&L), kunlik dinamika,
                         kassirlar, to'lov usullari, soatlar, ABC tahlil, xarajatlar
                         va oldingi davr bilan solishtirish.
-2. Qarz nazorati     — qarzlarning yoshi (0-30 / 31-60 / 61-90 / 90+ kun, FIFO),
-                        mijoz va'da qilgan to'lov sanasi va muddati o'tganlar.
-3. Aqlli buyurtma    — sotuv tezligi bo'yicha necha kunga yetishi, buyurtma
-                        miqdori, harakatsiz (o'lik) tovarlar.
-4. Kassa kirim-chiqim — smena ichida inkassatsiya / naqd chiqim va kirim;
+2. Kassa kirim-chiqim — smena ichida inkassatsiya / naqd chiqim va kirim;
                         smena yopilganda kutilgan kassa avtomatik hisoblanadi.
 
 Barcha hisoblar serverda, faqat ruxsat berilgan do'kon ichida bajariladi.
@@ -26,7 +22,6 @@ from fastapi import Depends, Request
 from pydantic import BaseModel, Field
 
 MAX_REPORT_DAYS = 366
-PROMISE_MAX_DAYS = 730
 
 NOT_VOIDED_SALE = 'NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=s.id)'
 NOT_VOIDED_RETURN = 'NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=r.sale_id)'
@@ -46,16 +41,7 @@ CREATE TABLE IF NOT EXISTS mezon_cash_movements(
 );
 CREATE INDEX IF NOT EXISTS mezon_cash_movements_shift ON mezon_cash_movements(shift_id);
 CREATE INDEX IF NOT EXISTS mezon_cash_movements_store_date ON mezon_cash_movements(store_id,created_at);
-CREATE TABLE IF NOT EXISTS mezon_debt_promises(
-  store_id TEXT NOT NULL REFERENCES stores(id),
-  customer_id TEXT NOT NULL REFERENCES customers(id),
-  promise_date TEXT NOT NULL,
-  amount REAL NOT NULL DEFAULT 0,
-  note TEXT NOT NULL DEFAULT '',
-  updated_by TEXT REFERENCES users(id),
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY(store_id,customer_id)
-)
+
 """
 
 
@@ -64,12 +50,6 @@ class CashMovementIn(BaseModel):
     kind: str
     amount: float
     reason: str = Field(min_length=3, max_length=200)
-
-
-class PromiseIn(BaseModel):
-    promise_date: date
-    amount: float = 0
-    note: str = Field(default='', max_length=300)
 
 
 # ---------------------------------------------------------------- helpers
@@ -273,149 +253,6 @@ def build_report(db, allrows, sid, start: date, end: date, tz):
     }
 
 
-# ---------------------------------------------------------------- 2. debt aging
-
-BUCKETS = (('0_30', 0, 30), ('31_60', 31, 60), ('61_90', 61, 90), ('90_plus', 91, 10 ** 9))
-
-
-def build_debt_aging(db, allrows, sid, today: date, tz):
-    customers = allrows(db, 'SELECT id,name,phone,credit_limit FROM customers WHERE store_id=?', (sid,))
-    debts = allrows(db, f"""SELECT s.id,s.customer_id,s.debt,s.created_at FROM sales s
-        WHERE s.store_id=? AND s.debt>0 AND s.customer_id IS NOT NULL AND {NOT_VOIDED_SALE}
-        ORDER BY s.created_at,s.id""", (sid,))
-    pays = allrows(db, 'SELECT customer_id,amount,created_at FROM debt_payments WHERE store_id=?', (sid,))
-    reds = allrows(db, f"""SELECT r.customer_id,r.credit_reduction AS amount FROM sale_returns r
-        WHERE r.store_id=? AND r.credit_reduction>0 AND r.customer_id IS NOT NULL AND {NOT_VOIDED_RETURN}""", (sid,))
-    promises = {p['customer_id']: p for p in allrows(db, """SELECT customer_id,promise_date,amount,note,updated_at
-        FROM mezon_debt_promises WHERE store_id=?""", (sid,))}
-
-    credit = defaultdict(float)
-    last_pay = {}
-    for p in pays:
-        credit[p['customer_id']] += p['amount']
-        if p['created_at'] > last_pay.get(p['customer_id'], ''):
-            last_pay[p['customer_id']] = p['created_at']
-    for r in reds:
-        credit[r['customer_id']] += r['amount']
-    by_customer = defaultdict(list)
-    for d in debts:
-        by_customer[d['customer_id']].append(d)
-
-    rows = []
-    summary = {b[0]: 0.0 for b in BUCKETS}
-    for c in customers:
-        left = credit[c['id']]
-        buckets = {b[0]: 0.0 for b in BUCKETS}
-        oldest = None
-        open_receipts = 0
-        balance = 0.0
-        for d in by_customer.get(c['id'], []):  # FIFO: oldest debt is repaid first
-            used = min(left, d['debt'])
-            left -= used
-            rest = d['debt'] - used
-            if rest <= 0.005:
-                continue
-            age = (today - _local(d['created_at'], tz).date()).days
-            oldest = age if oldest is None else max(oldest, age)
-            open_receipts += 1
-            balance += rest
-            for key, lo, hi in BUCKETS:
-                if lo <= age <= hi:
-                    buckets[key] += rest
-                    break
-        if balance <= 0.005:
-            continue
-        pr = promises.get(c['id'])
-        promise = None
-        if pr:
-            pd = date.fromisoformat(pr['promise_date'])
-            promise = {'date': pr['promise_date'], 'amount': _r(pr['amount']), 'note': pr['note'],
-                       'overdue': pd < today, 'days_left': (pd - today).days}
-        limit = float(c.get('credit_limit') or 0)
-        risk = ('yuqori' if (oldest or 0) > 90 or (promise and promise['overdue'])
-                else 'o‘rta' if (oldest or 0) > 30 or (limit > 0 and balance > limit) else 'past')
-        for k in buckets:
-            summary[k] += buckets[k]
-        rows.append({'customer_id': c['id'], 'name': c['name'], 'phone': c['phone'] or '',
-                     'balance': _r(balance), 'oldest_days': oldest or 0, 'open_receipts': open_receipts,
-                     'buckets': {k: _r(v) for k, v in buckets.items()},
-                     'credit_limit': _r(limit), 'over_limit': limit > 0 and balance > limit + 0.01,
-                     'last_payment_at': last_pay.get(c['id']), 'promise': promise, 'risk': risk})
-    rows.sort(key=lambda x: (-x['oldest_days'], -x['balance']))
-    total = sum(r['balance'] for r in rows)
-    return {
-        'as_of': today.isoformat(), 'total': _r(total), 'customers': len(rows),
-        'buckets': {k: _r(v) for k, v in summary.items()},
-        'overdue_promises': sum(1 for r in rows if r['promise'] and r['promise']['overdue']),
-        'due_today': sum(1 for r in rows if r['promise'] and r['promise']['days_left'] == 0),
-        'high_risk': sum(1 for r in rows if r['risk'] == 'yuqori'),
-        'rows': rows,
-        'method': 'To‘lovlar va qaytarishlar eng eski nasiyadan boshlab yopiladi (FIFO).',
-    }
-
-
-# ---------------------------------------------------------------- 3. reorder
-
-def build_reorder(db, allrows, sid, days: int, cover: int, now_utc: datetime):
-    since = (now_utc - timedelta(days=days)).isoformat(timespec='seconds')
-    products = allrows(db, """SELECT id,name,sku,category,unit,cost,price,stock,min_stock FROM products
-        WHERE store_id=? AND active=1 ORDER BY name""", (sid,))
-    sold = defaultdict(float)
-    last_sale = {}
-    for r in allrows(db, f"""SELECT si.product_id,si.qty,s.created_at FROM sale_items si JOIN sales s ON s.id=si.sale_id
-            WHERE s.store_id=? AND s.created_at>=? AND {NOT_VOIDED_SALE}""", (sid, since)):
-        sold[r['product_id']] += r['qty']
-        if r['created_at'] > last_sale.get(r['product_id'], ''):
-            last_sale[r['product_id']] = r['created_at']
-    for r in allrows(db, f"""SELECT si.product_id,ri.qty FROM return_items ri JOIN sale_returns r ON r.id=ri.return_id
-            JOIN sale_items si ON si.id=ri.sale_item_id
-            WHERE r.store_id=? AND r.created_at>=? AND {NOT_VOIDED_RETURN}""", (sid, since)):
-        sold[r['product_id']] -= r['qty']
-
-    rows = []
-    for p in products:
-        net = max(0.0, sold[p['id']])
-        per_day = net / days
-        stock = float(p['stock'] or 0)
-        days_left = round(stock / per_day, 1) if per_day > 0 else None
-        target = per_day * cover + float(p['min_stock'] or 0)
-        need = max(0.0, target - stock)
-        suggest = math.ceil(need - 1e-9) if need > 0 else 0
-        if stock <= 0 and net > 0:
-            status = 'tugagan'
-        elif net <= 0 and stock > 0:
-            status = 'harakatsiz'
-        elif stock <= float(p['min_stock'] or 0) or (days_left is not None and days_left < 7):
-            status = 'shoshilinch'
-        elif days_left is not None and days_left < cover:
-            status = 'rejalashtiring'
-        elif stock <= 0:
-            status = 'tugagan'
-        else:
-            status = 'yetarli'
-        if status == 'yetarli' and suggest > 0:  # below cover + minimum stock target
-            status = 'rejalashtiring'
-        rows.append({'product_id': p['id'], 'name': p['name'], 'sku': p['sku'], 'category': p['category'] or '',
-                     'unit': p['unit'], 'stock': _r(stock), 'min_stock': _r(p['min_stock']),
-                     'sold': _r(net), 'per_day': round(per_day, 3), 'days_left': days_left,
-                     'suggest_qty': suggest, 'unit_cost': _r(p['cost']), 'suggest_cost': _r(suggest * float(p['cost'] or 0)),
-                     'stock_value': _r(stock * float(p['cost'] or 0)), 'last_sale_at': last_sale.get(p['id']),
-                     'status': status})
-    order = {'tugagan': 0, 'shoshilinch': 1, 'rejalashtiring': 2, 'yetarli': 3, 'harakatsiz': 4}
-    rows.sort(key=lambda x: (order[x['status']], x['days_left'] if x['days_left'] is not None else 1e9, x['name']))
-    to_buy = [r for r in rows if r['suggest_qty'] > 0]
-    dead = [r for r in rows if r['status'] == 'harakatsiz']
-    return {
-        'days': days, 'cover_days': cover, 'rows': rows,
-        'summary': {'to_buy': len(to_buy), 'to_buy_cost': _r(sum(r['suggest_cost'] for r in to_buy)),
-                    'out_of_stock': sum(1 for r in rows if r['status'] == 'tugagan'),
-                    'urgent': sum(1 for r in rows if r['status'] == 'shoshilinch'),
-                    'dead_count': len(dead), 'dead_value': _r(sum(r['stock_value'] for r in dead)),
-                    'stock_value': _r(sum(r['stock_value'] for r in rows))},
-        'method': f'Oxirgi {days} kunlik sof sotuv (qaytarishlarsiz) asosida {cover} kunlik zaxira + minimal qoldiq.',
-    }
-
-
 # ---------------------------------------------------------------- 4. cash movements
 
 def cash_movement_totals(db, shift_id):
@@ -447,55 +284,6 @@ def install(app):
             out = build_report(db, allrows, shop['id'], s, e, LOCAL_TZ)
             out['store_name'] = shop['name']
             return out
-
-    @app.get('/api/v17/debts/aging')
-    def pro_debt_aging(request: Request, user=Depends(get_user)):
-        with connection() as db:
-            shop = store_from(request, user, db, ['owner', 'manager', 'seller'])
-            require_feature(db, shop, 'debts')
-            return build_debt_aging(db, allrows, shop['id'], today(), LOCAL_TZ)
-
-    @app.put('/api/v17/debts/{customer_id}/promise')
-    def pro_set_promise(customer_id: str, payload: PromiseIn, request: Request, user=Depends(get_user)):
-        t = today()
-        if payload.promise_date < t:
-            http(422, 'Va’da sanasi bugundan oldin bo‘lishi mumkin emas')
-        if (payload.promise_date - t).days > PROMISE_MAX_DAYS:
-            http(422, 'Va’da sanasi juda uzoq')
-        amount = money(payload.amount)
-        with connection(write=True) as db:
-            shop = store_from(request, user, db, ['owner', 'manager', 'seller'])
-            require_feature(db, shop, 'debts')
-            if not onerow(db, 'SELECT id FROM customers WHERE id=? AND store_id=?', (customer_id, shop['id'])):
-                http(404, 'Mijoz topilmadi')
-            db.execute("""INSERT INTO mezon_debt_promises(store_id,customer_id,promise_date,amount,note,updated_by,updated_at)
-                VALUES(?,?,?,?,?,?,?) ON CONFLICT(store_id,customer_id) DO UPDATE SET
-                promise_date=excluded.promise_date,amount=excluded.amount,note=excluded.note,
-                updated_by=excluded.updated_by,updated_at=excluded.updated_at""",
-                (shop['id'], customer_id, payload.promise_date.isoformat(), amount,
-                 payload.note.strip()[:300], user['id'], now()))
-            audit(db, shop['id'], user, 'DEBT_PROMISE_SET',
-                  {'customer': customer_id, 'date': payload.promise_date.isoformat(), 'amount': amount})
-        return {'ok': True}
-
-    @app.delete('/api/v17/debts/{customer_id}/promise')
-    def pro_clear_promise(customer_id: str, request: Request, user=Depends(get_user)):
-        with connection(write=True) as db:
-            shop = store_from(request, user, db, ['owner', 'manager', 'seller'])
-            require_feature(db, shop, 'debts')
-            db.execute('DELETE FROM mezon_debt_promises WHERE store_id=? AND customer_id=?', (shop['id'], customer_id))
-            audit(db, shop['id'], user, 'DEBT_PROMISE_CLEARED', {'customer': customer_id})
-        return {'ok': True}
-
-    @app.get('/api/v17/inventory/reorder')
-    def pro_reorder(request: Request, days: int = 30, cover: int = 14, user=Depends(get_user)):
-        if not 7 <= days <= 180:
-            http(422, 'Tahlil davri 7–180 kun bo‘lishi kerak')
-        if not 1 <= cover <= 120:
-            http(422, 'Zaxira muddati 1–120 kun bo‘lishi kerak')
-        with connection() as db:
-            shop = store_from(request, user, db, ['owner', 'manager', 'warehouse'])
-            return build_reorder(db, allrows, shop['id'], days, cover, datetime.now(timezone.utc))
 
     @app.get('/api/v17/shifts/cash')
     def pro_shift_cash(request: Request, user=Depends(get_user)):
