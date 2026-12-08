@@ -1,0 +1,186 @@
+"""Store-isolated workforce profiles, schedules, attendance exceptions and payroll previews.
+
+Payroll previews are informational, not automatic wage payments or deductions.
+"""
+from calendar import monthrange
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+from fastapi import Depends, Request
+from pydantic import BaseModel, Field
+
+TZ = ZoneInfo("Asia/Tashkent")
+DAYS = {"1","2","3","4","5","6","7"}
+
+class EmployeeProfile(BaseModel):
+    duties: str = Field(default="", max_length=2000)
+    salary_monthly: int = Field(default=0, ge=0, le=1000000000)
+    start_time: str = "09:00"
+    end_time: str = "18:00"
+    days: list[int] = Field(default_factory=lambda:[1,2,3,4,5])
+    late_rate_per_hour: int = Field(default=10000, ge=0, le=1000000)
+
+class AttendanceException(BaseModel):
+    day: str
+    kind: str
+    note: str = Field(default="", max_length=500)
+
+def minutes(hhmm):
+    try:
+        a,b=map(int,hhmm.split(":"))
+        if 0<=a<24 and 0<=b<60 and len(hhmm)==5:return a*60+b
+    except (ValueError,AttributeError):
+        pass
+    raise ValueError("HH:MM")
+
+def install(app):
+    from server import connection,allrows,onerow,uid,now,audit,get_user,store_from,http
+    with connection(write=True) as db:
+        db.executescript("""
+        CREATE TABLE IF NOT EXISTS workforce_profiles(
+           store_id TEXT NOT NULL, user_id TEXT NOT NULL,
+           duties TEXT NOT NULL DEFAULT '', salary_monthly INTEGER NOT NULL DEFAULT 0,
+           start_time TEXT NOT NULL DEFAULT '09:00',
+           end_time TEXT NOT NULL DEFAULT '18:00',
+           days TEXT NOT NULL DEFAULT '1,2,3,4,5',
+           late_rate_per_hour INTEGER NOT NULL DEFAULT 10000,
+           PRIMARY KEY(store_id,user_id));
+        CREATE TABLE IF NOT EXISTS workforce_exceptions(
+           store_id TEXT NOT NULL,user_id TEXT NOT NULL,work_date TEXT NOT NULL,
+           kind TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,
+           PRIMARY KEY(store_id,user_id,work_date));
+        """)
+
+    def employee(db,store_id,user_id):
+        result=onerow(db,"SELECT id,full_name,role,active FROM users WHERE id=? AND store_id=?",
+                      (user_id,store_id))
+        if not result:http(404,"Xodim topilmadi")
+        return result
+
+    def profile(db,store_id,user_id):
+        return onerow(db,"SELECT * FROM workforce_profiles WHERE store_id=? AND user_id=?",
+                      (store_id,user_id))
+
+    @app.get("/api/v21/workforce")
+    def workforce(request:Request,user=Depends(get_user)):
+        with connection() as db:
+            shop=store_from(request,user,db,["owner","manager"])
+            rows=allrows(db,"""SELECT u.id,u.full_name,u.role,u.active,p.duties,p.salary_monthly,
+             p.start_time,p.end_time,p.days,p.late_rate_per_hour FROM users u
+             LEFT JOIN workforce_profiles p ON p.store_id=u.store_id AND p.user_id=u.id
+             WHERE u.store_id=? ORDER BY u.full_name""",(shop["id"],))
+            for row in rows:
+                row["days"]=[int(x) for x in (row["days"] or "1,2,3,4,5").split(",")]
+                row["salary_monthly"]=row["salary_monthly"] or 0
+                row["start_time"]=row["start_time"] or "09:00"
+                row["end_time"]=row["end_time"] or "18:00"
+                row["late_rate_per_hour"]=row["late_rate_per_hour"] if row["late_rate_per_hour"] is not None else 10000
+            return {"items":rows}
+
+    @app.put("/api/v21/workforce/{user_id}/profile")
+    def update_profile(user_id:str,data:EmployeeProfile,request:Request,user=Depends(get_user)):
+        with connection(write=True) as db:
+            shop=store_from(request,user,db,["owner"])
+            employee(db,shop["id"],user_id)
+            try:
+                start,end=minutes(data.start_time),minutes(data.end_time)
+            except ValueError:http(422,"Vaqt HH:MM formatida bo‘lsin")
+            if end<=start:http(422,"Hozircha faqat bir kun ichidagi ish smenasi qo‘llanadi")
+            if not data.days or len(set(data.days))!=len(data.days) or any(str(d) not in DAYS for d in data.days):
+                http(422,"Ish kunlarini dushanbadan yakshanbagacha tanlang")
+            db.execute("""INSERT INTO workforce_profiles
+             (store_id,user_id,duties,salary_monthly,start_time,end_time,days,late_rate_per_hour)
+             VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(store_id,user_id) DO UPDATE SET
+             duties=excluded.duties,salary_monthly=excluded.salary_monthly,
+             start_time=excluded.start_time,end_time=excluded.end_time,
+             days=excluded.days,late_rate_per_hour=excluded.late_rate_per_hour""",
+             (shop["id"],user_id,data.duties,data.salary_monthly,data.start_time,
+              data.end_time,",".join(map(str,sorted(data.days))),data.late_rate_per_hour))
+            audit(db,shop["id"],user,"WORKFORCE_PROFILE",{"user_id":user_id})
+            return {"ok":True}
+
+    @app.put("/api/v21/workforce/{user_id}/day")
+    def set_day(user_id:str,data:AttendanceException,request:Request,user=Depends(get_user)):
+        if data.kind not in ("unpaid_excused","paid_leave","unexcused","clear"):
+            http(422,"Davomat sababi noto‘g‘ri")
+        try:
+            selected=date.fromisoformat(data.day)
+            if selected.isoformat()!=data.day:raise ValueError()
+        except ValueError:http(422,"Sana YYYY-MM-DD bo‘lishi kerak")
+        with connection(write=True) as db:
+            shop=store_from(request,user,db,["owner","manager"])
+            employee(db,shop["id"],user_id)
+            if data.kind=="clear":
+                db.execute("DELETE FROM workforce_exceptions WHERE store_id=? AND user_id=? AND work_date=?",
+                           (shop["id"],user_id,data.day))
+            else:
+                db.execute("""INSERT INTO workforce_exceptions
+                 (store_id,user_id,work_date,kind,note,created_at) VALUES(?,?,?,?,?,?)
+                 ON CONFLICT(store_id,user_id,work_date) DO UPDATE SET
+                 kind=excluded.kind,note=excluded.note,created_at=excluded.created_at""",
+                 (shop["id"],user_id,data.day,data.kind,data.note,now()))
+            audit(db,shop["id"],user,"WORKFORCE_DAY",{"employee":user_id,"date":data.day,"kind":data.kind})
+            return {"ok":True}
+
+    @app.get("/api/v21/workforce/{user_id}/payroll")
+    def payroll(user_id:str,request:Request,month:str|None=None,user=Depends(get_user)):
+        period=month or datetime.now(TZ).strftime("%Y-%m")
+        try:
+            year,mon=map(int,period.split("-"))
+            if not 2000<=year<=2100 or not 1<=mon<=12 or period!=f"{year:04d}-{mon:02d}":raise ValueError()
+        except ValueError:http(422,"Oy YYYY-MM formatida bo‘lsin")
+        with connection() as db:
+            shop=store_from(request,user,db,["owner","manager"])
+            emp=employee(db,shop["id"],user_id)
+            p=profile(db,shop["id"],user_id)
+            if not p:http(404,"Avval xodim ish jadvalini saqlang")
+            days={int(x) for x in p["days"].split(",")}
+            start=minutes(p["start_time"])
+            month_start=date(year,mon,1)
+            last=monthrange(year,mon)[1]
+            records=allrows(db,"""SELECT work_date,started_at,ended_at FROM mezon4_attendance
+                WHERE store_id=? AND user_id=? AND work_date>=? AND work_date<=?""",
+                (shop["id"],user_id,month_start.isoformat(),date(year,mon,last).isoformat()))
+            attendance={r["work_date"]:r for r in records}
+            exceptions=allrows(db,"""SELECT work_date,kind,note FROM workforce_exceptions
+               WHERE store_id=? AND user_id=? AND work_date>=? AND work_date<=?""",
+               (shop["id"],user_id,month_start.isoformat(),date(year,mon,last).isoformat()))
+            reasons={r["work_date"]:r for r in exceptions}
+            scheduled=[date(year,mon,d) for d in range(1,last+1)
+                       if date(year,mon,d).isoweekday() in days]
+            scheduled_count=len(scheduled)
+            salary=int(p["salary_monthly"])
+            daily=salary/scheduled_count if scheduled_count else 0
+            today=datetime.now(TZ).date()
+            summary=[]
+            unpaid=0
+            late_suggested=0
+            worked=0
+            for day in scheduled:
+                key=day.isoformat()
+                entry=attendance.get(key)
+                exc=reasons.get(key)
+                kind=exc["kind"] if exc else ("present" if entry else ("pending" if day>today else "unrecorded"))
+                if kind=="unpaid_excused":unpaid+=1
+                delay=0
+                if entry and entry["started_at"] and kind not in ("unpaid_excused","paid_leave"):
+                    try:
+                        arrived=datetime.fromisoformat(entry["started_at"].replace("Z","+00:00"))
+                        if arrived.tzinfo is None:arrived=arrived.replace(tzinfo=TZ)
+                        local=arrived.astimezone(TZ)
+                        if local.date()==day:delay=max(0,local.hour*60+local.minute-start)
+                    except (ValueError,TypeError):pass
+                if entry:worked+=1
+                # Full 60-minute periods; no wage deduction without a lawful approval process.
+                suggested=(delay//60)*int(p["late_rate_per_hour"])
+                late_suggested+=suggested
+                summary.append({"day":key,"status":kind,"check_in":entry["started_at"] if entry else None,
+                  "check_out":entry["ended_at"] if entry else None,"late_minutes":delay,
+                  "suggested_penalty":suggested,"note":exc["note"] if exc else ""})
+            return {"employee":emp["full_name"],"month":period,"salary_monthly":salary,
+              "working_days":scheduled_count,"recorded_days":worked,
+              "unpaid_excused_days":unpaid,"unpaid_excused_amount":round(unpaid*daily),
+              "gross_preview":round(salary-unpaid*daily),
+              "late_suggested_total":late_suggested,
+              "net_preview":round(salary-unpaid*daily),
+              "note":"Kechikish summasi faqat alohida ko‘rsatiladi; ish haqidan avtomatik ushlanmaydi. Qonuniy pullik ta’til va mehnat normalari alohida hisobga olinishi shart.",
+              "days":summary}
