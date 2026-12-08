@@ -339,3 +339,20 @@ html[data-mz-view=dashboard] .stats-grid{gap:16px!important}
 @media(max-width:1180px) and (min-width:561px){html[data-mz-view=dashboard] .stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(max-width:560px){html[data-mz-view=dashboard] .page-head{padding:22px 20px!important;border-radius:18px!important}
   html[data-mz-view=dashboard] .page-head h1{font-size:24px!important}}
+/* Bosh sahifadagi birinchi (yashil) kartochka — har qanday qatlamdan ustun turadi. */
+html[data-mz-view=dashboard] .content > .stats-grid > .stat:first-child,
+.content:has(> .stats-grid):has(.legend) > .stats-grid > .stat:first-child{
+  background:linear-gradient(145deg,#0b866f,#086452)!important;border-color:#0b866f!important;color:#fff!important;
+  box-shadow:0 14px 30px rgba(8,100,82,.22)!important}
+html[data-mz-view=dashboard] .content > .stats-grid > .stat:first-child .svalue,
+.content:has(> .stats-grid):has(.legend) > .stats-grid > .stat:first-child .svalue,
+html[data-mz-view=dashboard] .content > .stats-grid > .stat:first-child .svalue .unit,
+.content:has(> .stats-grid):has(.legend) > .stats-grid > .stat:first-child .svalue .unit{color:#fff!important;opacity:1!important}
+html[data-mz-view=dashboard] .content > .stats-grid > .stat:first-child .slabel,
+.content:has(> .stats-grid):has(.legend) > .stats-grid > .stat:first-child .slabel,
+html[data-mz-view=dashboard] .content > .stats-grid > .stat:first-child small,
+.content:has(> .stats-grid):has(.legend) > .stats-grid > .stat:first-child small{color:#c4f5e4!important}
+html[data-mz-view=dashboard] .content > .stats-grid > .stat:first-child .stat-icon,
+.content:has(> .stats-grid):has(.legend) > .stats-grid > .stat:first-child .stat-icon{background:#ffffff2c!important;color:#fff!important}
+html[data-mz-view=dashboard] .content > .stats-grid > .stat:first-child:after,
+.content:has(> .stats-grid):has(.legend) > .stats-grid > .stat:first-child:after{background:#ffffff14!important}
