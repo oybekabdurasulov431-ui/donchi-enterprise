@@ -92,3 +92,17 @@ document.addEventListener('keydown',e=>{
   if(e.key==='F2'){e.preventDefault();const s=document.getElementById('pos-search');if(s){s.focus();s.select()}}
   if(e.key==='F9'){const b=document.querySelector('[data-a=make-sale]');if(b&&!b.disabled){e.preventDefault();b.click()}}
 });
+
+/* Page-enter animation: only when the view changes, not on every re-render (e.g. typing in search). */
+(function(){
+  let last=null;
+  const run=()=>{
+    if(typeof state==='undefined')return;
+    const v=state.view;if(v===last)return;last=v;
+    const c=document.querySelector('.content');if(!c)return;
+    c.classList.remove('ui10-enter');void c.offsetWidth;c.classList.add('ui10-enter');
+    clearTimeout(run.t);run.t=setTimeout(()=>c.classList.remove('ui10-enter'),900);
+  };
+  const start=()=>{const app=document.getElementById('app');if(!app)return;new MutationObserver(run).observe(app,{childList:true,subtree:true});run()};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();

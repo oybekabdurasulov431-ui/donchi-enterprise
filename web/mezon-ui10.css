@@ -265,3 +265,71 @@ html[data-theme=dark] .toast{background:#1b2f2b!important}
   .panel,.stat{box-shadow:none!important;break-inside:avoid}
   .tablewrap{max-height:none!important;overflow:visible!important}
 }
+
+/* ---------- 14. Motion, hover and adaptive layout ----------
+   Sahifa almashganda bloklar yumshoq paydo bo'ladi (qidiruvda yozganda emas).
+   Hover effektlari faqat sichqonchali qurilmalarda; «kamroq harakat» sozlamasi hurmat qilinadi. */
+@keyframes ui10in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes ui10pop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.content.ui10-enter > *{animation:ui10in .42s cubic-bezier(.2,.7,.2,1) both}
+.content.ui10-enter > *:nth-child(2){animation-delay:.035s}
+.content.ui10-enter > *:nth-child(3){animation-delay:.07s}
+.content.ui10-enter > *:nth-child(4){animation-delay:.105s}
+.content.ui10-enter > *:nth-child(5){animation-delay:.14s}
+.content.ui10-enter > *:nth-child(n+6){animation-delay:.17s}
+.content.ui10-enter .stats-grid > .stat{animation:ui10pop .4s cubic-bezier(.2,.7,.2,1) both}
+.content.ui10-enter .stats-grid > .stat:nth-child(2){animation-delay:.05s}
+.content.ui10-enter .stats-grid > .stat:nth-child(3){animation-delay:.1s}
+.content.ui10-enter .stats-grid > .stat:nth-child(4){animation-delay:.15s}
+.content.ui10-enter .stats-grid > .stat:nth-child(5){animation-delay:.2s}
+
+.panel{transition:box-shadow .22s ease,border-color .22s ease}
+.stat{transition:transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s ease,border-color .22s ease}
+.stat .stat-icon{transition:transform .25s cubic-bezier(.2,.7,.2,1)}
+.listrow{transition:background .15s ease}
+.btn{transition:background .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,filter .16s ease!important}
+.btn:active:not(:disabled){filter:brightness(.93)}
+.btn:focus-visible,.input:focus-visible,.filter:focus-visible,button.link:focus-visible{outline:none!important;box-shadow:0 0 0 3px var(--accent-ring)!important}
+.input,.filter,textarea.input{transition:border-color .15s ease,box-shadow .15s ease}
+.input:focus,.filter:focus,textarea.input:focus{border-color:var(--accent)!important;box-shadow:0 0 0 3px var(--accent-ring)!important}
+button.link{transition:color .15s ease,opacity .15s ease}
+.success-strip,.notice-strip,.alert{animation:ui10in .35s ease both}
+.badge{transition:filter .15s ease}
+
+@media(hover:hover) and (pointer:fine){
+  .panel:hover{box-shadow:0 2px 4px rgba(16,40,34,.04),0 10px 28px rgba(16,40,34,.08)!important}
+  .stat:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(16,40,34,.10)!important;border-color:var(--accent-ring)!important}
+  .stat:hover .stat-icon{transform:scale(1.08) rotate(-4deg)}
+  .listrow:hover{background:var(--surface2)}
+  .btn.secondary:hover:not(:disabled),.btn.soft:hover:not(:disabled){box-shadow:var(--shadow-xs)}
+  .btn:not(.secondary):not(.danger):not(.soft):not(.plain):hover:not(:disabled){box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 28%,transparent)}
+  button.link:hover{opacity:.8;text-decoration:underline}
+  .table tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+}
+html[data-theme=dark] .panel:hover,html[data-theme=dark] .stat:hover{box-shadow:0 12px 30px rgba(0,0,0,.35)!important}
+
+/* Adaptive: planshet va telefon */
+@media(max-width:1180px){
+  .grid-half,.grid-2{grid-template-columns:minmax(0,1fr)!important}
+}
+@media(max-width:900px){
+  .panel-head{flex-wrap:wrap;gap:10px}
+  .table-tools{flex-wrap:wrap;gap:8px}
+  .table-tools .search{flex:1 1 100%}
+  .actions{flex-wrap:wrap}
+}
+@media(max-width:560px){
+  .form-grid{grid-template-columns:minmax(0,1fr)!important}
+  .panel-body{padding:14px!important}
+  .panel-head{padding:14px!important}
+  .table th,.table td{padding:10px 10px!important;font-size:12.5px}
+  .table td .btn.sm{min-height:34px!important;padding:0 10px!important}
+  .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .page-head .actions .btn{min-height:40px!important}
+  .sumline{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){
+  .content.ui10-enter > *,.content.ui10-enter .stats-grid > .stat,.success-strip,.notice-strip,.alert{animation:none!important}
+  .stat:hover{transform:none}
+  *{scroll-behavior:auto!important}
+}
