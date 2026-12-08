@@ -54,6 +54,8 @@ def install(app):
         if p.driver_id:
             driver=own(db,m.User,p.driver_id,user.tenant_id)
             if driver.role not in ('courier','manager','owner'):fail(422,'Haydovchi rolini tanlang')
+        from .features15 import sale_allowed
+        sale_allowed(db,user.tenant_id,prod.id)
         if prod.stock+0.00001<p.qty:fail(409,'Tayyor mahsulot yetarli emas')
         prod.stock-=p.qty
         obj=m.ShopDispatch(id=uid(),tenant_id=user.tenant_id,customer_id=p.customer_id,product_id=p.product_id,driver_id=p.driver_id,qty=p.qty,unit_price=p.unit_price,due_on=p.due_on.isoformat() if p.due_on else None)

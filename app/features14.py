@@ -188,3 +188,14 @@ def install(app):
         allowed(user,'superadmin')
         checks=db.scalars(select(m.BackupVerification).order_by(m.BackupVerification.timestamp.desc()).limit(20)).all()
         return {'checks':[asdict(x) for x in checks],'automatic_scheduler_configured':False,'restore_verified':any(x.result=='ok' and x.restored_to_test for x in checks),'notice':'Postgres backup/restore alohida server vazifasi; bu API avtomatik backup ishga tushirmaydi.'}
+
+
+def validate_shop_token(db, token):
+    """Shared partner authentication for 1.5; grants remain hashed, revocable."""
+    from .main import fail
+    if not 32<=len(token)<=180:fail(401,'Token noto‘g‘ri')
+    grant=db.scalar(select(m.PortalGrant).where(m.PortalGrant.token_hash==hashlib.sha256(token.encode()).hexdigest(),m.PortalGrant.active.is_(True)))
+    if not grant:fail(401,'Hamkor ruxsati yo‘q')
+    tenant=db.get(m.Tenant,grant.tenant_id)
+    if not tenant or not tenant.active:fail(403,'Sex faol emas')
+    return grant

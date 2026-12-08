@@ -38,7 +38,7 @@ async def lifespan(_app):
                 save(db)
     yield
 
-app = FastAPI(title='QANDOLAT PRO Enterprise 1.0', version='1.4.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
+app = FastAPI(title='QANDOLAT PRO Enterprise 1.0', version='1.5.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
 STATIC = Path(__file__).parent / 'static'
 COOKIE = 'qandolat_session'
 ROLES = {'owner','manager','baker','warehouse','cashier','courier','accountant'}
@@ -239,7 +239,7 @@ def me(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.get('/api/health')
 def health(db:Session=Depends(get_db)):
     db.execute(select(func.count(m.User.id))).scalar()
-    return {'ok':True,'service':'QANDOLAT PRO','version':'1.4.0'}
+    return {'ok':True,'service':'QANDOLAT PRO','version':'1.5.0'}
 
 
 @app.post('/api/admin/tenants')
@@ -492,6 +492,8 @@ def complete_delivery(delivery_id:str,user=Depends(tenant_user),db:Session=Depen
     order=own(db,m.Order,delivery.order_id,user.tenant_id,lock=True)
     if order.status not in ('new','ready'):fail(409,'Buyurtma holati noto‘g‘ri')
     product=own(db,m.Product,order.product_id,user.tenant_id,lock=True)
+    from .features15 import sale_allowed
+    sale_allowed(db,user.tenant_id,product.id)
     if product.stock+0.00001<order.qty:fail(409,'Tayyor mahsulot omborda yetarli emas')
     # Prevent dispatch if an inspected batch of the same product is rejected
     # by NOT claiming lot-level quarantine: MVP requires manual hold policy.
@@ -909,6 +911,9 @@ def partner14():return FileResponse(STATIC/'partner14.html')
 @app.get('/driver14')
 def driver14():return FileResponse(STATIC/'driver14.html')
 
+@app.get('/enterprise15')
+def enterprise15():return FileResponse(STATIC/'enterprise15.html')
+
 @app.get('/')
 def index():return FileResponse(STATIC/'index.html')
 
@@ -919,5 +924,7 @@ from .features13 import install_extras
 install_extras(app)
 from .features14 import install as install_14
 install_14(app)
+from .features15 import install as install_15
+install_15(app)
 
 app.mount('/static',StaticFiles(directory=STATIC),name='static')

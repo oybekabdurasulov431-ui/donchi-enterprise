@@ -449,3 +449,77 @@ class BackupVerification(Base):
     restored_to_test:Mapped[bool]=mapped_column(Boolean,default=False)
     result:Mapped[str]=mapped_column(String(30))
     detail:Mapped[str]=mapped_column(String(200),default='')
+
+# 1.5 additive schema, no alteration of financial history.
+class CakeStudioOrder(Base):
+    __tablename__='cake_studio_orders15'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    order_id:Mapped[str]=mapped_column(String(36),ForeignKey('orders.id'),unique=True)
+    cake_weight_kg:Mapped[float]=mapped_column(Float)
+    design_note:Mapped[str]=mapped_column(String(500),default='')
+    inscription:Mapped[str]=mapped_column(String(120),default='')
+    design_reference:Mapped[str]=mapped_column(String(300),default='')
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+class ManufacturingTask(Base):
+    __tablename__='manufacturing_tasks15'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    batch_id:Mapped[str]=mapped_column(String(36),ForeignKey('batches.id'))
+    assignee_id:Mapped[str|None]=mapped_column(String(36),ForeignKey('users.id'))
+    note:Mapped[str]=mapped_column(String(240),default='')
+    due_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True))
+    status:Mapped[str]=mapped_column(String(24),default='open')
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+class PartnerOrderRequest(Base):
+    __tablename__='partner_requests15'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    customer_id:Mapped[str]=mapped_column(String(36),ForeignKey('customers.id'))
+    product_id:Mapped[str]=mapped_column(String(36),ForeignKey('products.id'))
+    qty:Mapped[int]=mapped_column(Integer)
+    requested_for:Mapped[datetime|None]=mapped_column(DateTime(timezone=True))
+    note:Mapped[str]=mapped_column(String(240),default='')
+    status:Mapped[str]=mapped_column(String(20),default='pending')
+    order_id:Mapped[str|None]=mapped_column(String(36),ForeignKey('orders.id'))
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+class DriverRoute(Base):
+    __tablename__='driver_routes15'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    driver_id:Mapped[str]=mapped_column(String(36),ForeignKey('users.id'))
+    dispatch_id:Mapped[str]=mapped_column(String(36),ForeignKey('shop_dispatches.id'))
+    sequence:Mapped[int]=mapped_column(Integer)
+    note:Mapped[str]=mapped_column(String(240),default='')
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+    __table_args__=(UniqueConstraint('tenant_id','dispatch_id',name='uq_route_dispatch15'),)
+
+class QualityGate(Base):
+    __tablename__='quality_gates15'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    batch_id:Mapped[str]=mapped_column(String(36),ForeignKey('batches.id'))
+    result:Mapped[str]=mapped_column(String(24))
+    reason:Mapped[str]=mapped_column(String(240),default='')
+    actor_id:Mapped[str]=mapped_column(String(36),ForeignKey('users.id'))
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+
+class BillingPlan(Base):
+    __tablename__='billing_plans15'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    code:Mapped[str]=mapped_column(String(40),unique=True)
+    monthly_price:Mapped[int]=mapped_column(Integer)
+    max_users:Mapped[int]=mapped_column(Integer)
+    active:Mapped[bool]=mapped_column(Boolean,default=True)
+
+class TenantSubscription(Base):
+    __tablename__='tenant_subscriptions15'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),ForeignKey('tenants.id'),unique=True)
+    plan_id:Mapped[str]=mapped_column(String(36),ForeignKey('billing_plans15.id'))
+    expires_on:Mapped[str]=mapped_column(String(10))
+    status:Mapped[str]=mapped_column(String(20),default='trial')
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
