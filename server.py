@@ -950,6 +950,7 @@ __import__('feed_profile').install(app)
 __import__('mezon4_controls').install(app)
 __import__('mezon4_workforce').install(app)
 __import__('sector_profiles').install(app)
+__import__('mezon_bakery_simple').install(app)  # only confectionery shops; original POS preserved
 __import__('kilyonka_pro').install(app)
 __import__('mezon5_kilyonka').install(app)
 __import__('superadmin6').install(app)
