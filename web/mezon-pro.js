@@ -211,7 +211,8 @@ async function proAction(el,a,id){
       el_api_key:val('pv-key')||null,el_agent_id:val('pv-agent')||null,el_phone_number_id:val('pv-phone')||null,el_telephony:val('pv-tel')||null,el_webhook_secret:val('pv-whsec')||null,tg_bot_token:val('pv-bot')||null,clear:PRO.voiceClear||[]};
     await request('/v18/voice/settings',{method:'PUT',body});PRO.voiceClear=[];
     PRO.voice=await request('/v18/voice/settings');render();toast('AI qo‘ng‘iroq sozlamalari saqlandi');return true}
-  if(a==='pro-setup-agent'){const voice=(document.getElementById('pv-voice')?.value||'').trim();
+  if(a==='pro-setup-agent'){const voice=(document.getElementById('pv-voice')?.value||'').trim(),typedKey=(document.getElementById('pv-key')?.value||'').trim();
+    if(typedKey){const s=PRO.voice?.settings||{};await request('/v18/voice/settings',{method:'PUT',body:{enabled:!!s.enabled,telegram_chat_id:s.telegram_chat_id||'',hour_start:s.hour_start||9,hour_end:s.hour_end||20,weekly_limit:s.weekly_limit||2,auto_enabled:!!s.auto_enabled,auto_min_days:s.auto_min_days||30,el_api_key:typedKey}})}
     const r=await request('/v18/voice/setup-agent',{method:'POST',body:{voice_id:voice}});PRO.voice=await request('/v18/voice/settings');render();
     toast(r.created?'Agent yaratildi: '+r.agent_id:'Agent yangilandi: '+r.agent_id);return true}
   if(a==='pro-load-numbers'){const r=await request('/v18/voice/phone-numbers');PRO.voiceNumbers=r.numbers||[];render();
