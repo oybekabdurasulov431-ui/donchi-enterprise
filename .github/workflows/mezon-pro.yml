@@ -14,6 +14,8 @@ on:
       - 'tests/test_mezon_voice.py'
       - 'mezon_tg_remind.py'
       - 'tests/test_mezon_tg_remind.py'
+      - 'mezon_sms_remind.py'
+      - 'tests/test_mezon_sms_remind.py'
 jobs:
   pro-regression:
     runs-on: ubuntu-latest
@@ -28,7 +30,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt httpx
       - name: Compile Python
-        run: python -m compileall -q server.py mezon_pro.py mezon_voice.py tools/elevenlabs_setup_agent.py tests/test_mezon_pro.py tests/test_mezon_voice.py mezon_tg_remind.py tests/test_mezon_tg_remind.py
+        run: python -m compileall -q server.py mezon_pro.py mezon_voice.py tools/elevenlabs_setup_agent.py tests/test_mezon_pro.py tests/test_mezon_voice.py mezon_tg_remind.py tests/test_mezon_tg_remind.py mezon_sms_remind.py tests/test_mezon_sms_remind.py
       - name: Validate frontend JavaScript
         run: |
           node --check web/app.js
@@ -39,3 +41,5 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_mezon_voice.py' -v
       - name: Telegram debt reminders (Telegram faked)
         run: python -m unittest discover -s tests -p 'test_mezon_tg_remind.py' -v
+      - name: SMS debt reminders and answer page (Eskiz faked)
+        run: python -m unittest discover -s tests -p 'test_mezon_sms_remind.py' -v
