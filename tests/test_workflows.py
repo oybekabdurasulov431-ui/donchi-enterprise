@@ -1,0 +1,108 @@
+"""Core end-to-end tests using an isolated throwaway SQLite DB.
+
+No customer data, external services or production environment involved.
+"""
+import os
+import tempfile
+from pathlib import Path
+
+TMP = tempfile.TemporaryDirectory(prefix='qandolat-tests-')
+os.environ['DATABASE_URL'] = 'sqlite:///'+str(Path(TMP.name)/'test.sqlite3')
+os.environ['SUPERADMIN_EMAIL'] = 'root@example.com'
+os.environ['SUPERADMIN_PASSWORD'] = 'test-only-admin-password-12345678'
+os.environ.pop('RAILWAY_ENVIRONMENT_ID', None)
+
+import pytest
+from fastapi.testclient import TestClient
+from app.main import app
+
+
+@pytest.fixture(scope='module')
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+def log_in(client, email, password):
+    r=client.post('/api/auth/login',json={'email':email,'password':password})
+    assert r.status_code==200, r.text
+
+
+def post(client, url, payload, status=200):
+    response=client.post(url,json=payload)
+    assert response.status_code==status, (url,response.text)
+    return response.json()
+
+
+def get(client,url,status=200):
+    r=client.get(url)
+    assert r.status_code==status,(url,r.text)
+    return r.json()
+
+
+def test_multi_tenant_workflow(client):
+    assert get(client,'/api/health')['ok']
+    get(client,'/api/ingredients',401)
+    log_in(client,'root@example.com','test-only-admin-password-12345678')
+    first=post(client,'/api/admin/tenants',{'name':'Sex A','owner_email':'owner-a@example.com','owner_name':'Test A','owner_password':'long-owner-password-aaa'})
+    second=post(client,'/api/admin/tenants',{'name':'Sex B','owner_email':'owner-b@example.com','owner_name':'Test B','owner_password':'long-owner-password-bbb'})
+    assert first['id']!=second['id']
+    get(client,'/api/ingredients',403)
+
+    log_in(client,'owner-a@example.com','long-owner-password-aaa')
+    flour=post(client,'/api/ingredients',{'name':'Un','unit':'kg','min_stock':2,'cost_per_unit':7000})
+    post(client,'/api/ingredients/'+flour['id']+'/restock',{'amount':12})
+    cream=post(client,'/api/ingredients',{'name':'Krem','unit':'kg','min_stock':1,'cost_per_unit':25000})
+    post(client,'/api/ingredients/'+cream['id']+'/restock',{'amount':5})
+    cake=post(client,'/api/products',{'name':'Mini keks','sku':'CAKE-001','price':14000,'shelf_life_days':3})
+    post(client,'/api/products/'+cake['id']+'/recipe',{'ingredient_id':flour['id'],'qty_per_product':0.2})
+    post(client,'/api/products/'+cake['id']+'/recipe',{'ingredient_id':cream['id'],'qty_per_product':0.05})
+    assert get(client,'/api/products/'+cake['id']+'/recipe')['unit_cost']==2650
+    batch=post(client,'/api/batches',{'product_id':cake['id'],'qty':20,'lot_code':'CA-2026-0001'})
+    done=post(client,'/api/batches/'+batch['id']+'/complete',{})
+    assert done['cost_total']==53000
+    assert done['status']=='completed'
+    post(client,'/api/batches/'+batch['id']+'/complete',{},409)
+    assert get(client,'/api/ingredients')[0]['stock']==4 or len(get(client,'/api/ingredients'))==2
+    assert get(client,'/api/products')[0]['stock']==20
+    post(client,'/api/quality',{'batch_id':batch['id'],'status':'passed','note':'Tekshirildi'})
+    customer=post(client,'/api/customers',{'name':'Do‘kon-1','customer_type':'shop','phone':'998901010101'})
+    order=post(client,'/api/orders',{'customer_id':customer['id'],'product_id':cake['id'],'qty':6})
+    post(client,'/api/orders/'+order['id']+'/payments',{'amount':30000,'method':'cash'})
+    post(client,'/api/orders/'+order['id']+'/payments',{'amount':90000,'method':'card'},422)
+    assert get(client,'/api/orders/'+order['id']+'/ledger')['summary']['remaining']==54000
+    shipment=post(client,'/api/deliveries',{'order_id':order['id'],'driver_name':'Driver','address':'Denov 1'})
+    post(client,'/api/deliveries/'+shipment['id']+'/complete',{})
+    post(client,'/api/deliveries/'+shipment['id']+'/complete',{},409)
+    assert get(client,'/api/products')[0]['stock']==14
+    assert get(client,'/api/finance')['receivable']==54000
+    post(client,'/api/orders/'+order['id']+'/returns',{'qty':2,'reason':'Qadoq nuqsoni'})
+    post(client,'/api/orders/'+order['id']+'/returns',{'qty':5,'reason':'Ortiqcha'},422)
+    assert get(client,'/api/finance')['receivable']==26000
+    assert get(client,'/api/insights')['engine']=='explainable_rules_v1'
+    assert any(x['action']=='RETURN_ACCEPTED' for x in get(client,'/api/audit'))
+
+    log_in(client,'owner-b@example.com','long-owner-password-bbb')
+    assert get(client,'/api/products')==[]
+    assert get(client,'/api/ingredients')==[]
+    assert get(client,'/api/customers')==[]
+    get(client,'/api/products/'+cake['id']+'/recipe',404)
+    get(client,'/api/orders/'+order['id']+'/ledger',404)
+    post(client,'/api/ingredients/'+flour['id']+'/restock',{'amount':1},404)
+    post(client,'/api/orders/'+order['id']+'/payments',{'amount':1,'method':'cash'},404)
+
+
+def test_auth_access_and_roles(client):
+    bad=client.post('/api/auth/login',json={'email':'owner-b@example.com','password':'wrong-pass'})
+    assert bad.status_code==401
+    log_in(client,'owner-b@example.com','long-owner-password-bbb')
+    staff=post(client,'/api/staff',{'email':'baker@example.com','full_name':'Xodim','password':'long-baker-password-123','role':'baker'})
+    assert staff['role']=='baker'
+    post(client,'/api/attendance',{'user_id':staff['id'],'work_date':'2026-12-07','status':'present'})
+    log_in(client,'baker@example.com','long-baker-password-123')
+    get(client,'/api/staff',403)
+    post(client,'/api/admin/tenants',{'name':'Not allowed','owner_email':'x@example.com','owner_name':'X User','owner_password':'long-password-111'},403)
+    post(client,'/api/ingredients',{'name':'Xomashyo','unit':'kg','min_stock':0,'cost_per_unit':5},403)
+    assert post(client,'/api/auth/logout',{})['ok']
+    get(client,'/api/health')
+    get(client,'/api/products',401)

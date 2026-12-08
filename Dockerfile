@@ -1,18 +1,9 @@
 FROM python:3.13-slim
-
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PORT=10000
-
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 COOKIE_SECURE=true
 WORKDIR /app
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt tzdata
-
-COPY . ./
-RUN mkdir -p /app/data \
-    && useradd --system --home /app donchi \
-    && chown -R donchi:donchi /app
-USER donchi
-
-EXPOSE 10000
-CMD ["sh", "-c", "python hosted_bootstrap.py && exec python -m uvicorn server:app --host 0.0.0.0 --port ${PORT:-10000}"]
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt && useradd --system --home /app qandolat
+COPY --chown=qandolat:qandolat app ./app
+USER qandolat
+EXPOSE 8080
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}"]

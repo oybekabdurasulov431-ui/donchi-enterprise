@@ -1,0 +1,1 @@
+"""QANDOLAT PRO application package."""

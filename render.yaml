@@ -1,9 +1,0 @@
-# DONCHI Enterprise — Render Docker demo (temporary SQLite storage only).
-# The name differs from old failed Python/Rust service to prevent configuration clashes.
-services:
-  - type: web
-    name: donchi-docker-demo
-    runtime: docker
-    plan: free
-    dockerfilePath: ./Dockerfile
-    healthCheckPath: /api/health

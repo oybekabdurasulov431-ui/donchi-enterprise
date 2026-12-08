@@ -1,0 +1,25 @@
+/* QANDOLAT PRO 1.1 — Premium responsive visual system, original vector icon paths. */
+:root{--forest:#102c27;--green:#087f63;--mint:#e3f7ed;--base:#f4f7f5;--ink:#15332b;--muted:#748b80;--border:#e1e9e4;--shadow:0 10px 32px rgba(14,64,49,.055)}
+body{font-family:'DM Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:-.008em}
+.brand b,.welcome h2,header h1,.stat strong,.panel-head h2,.login-card h2{font-family:'Plus Jakarta Sans','DM Sans',ui-sans-serif,system-ui,sans-serif}
+button{font:inherit;cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #6dd7ac;outline-offset:2px}
+.lucide{flex-shrink:0;vertical-align:middle}
+nav button{min-height:45px;font-size:13px;letter-spacing:.02px}
+nav button i{display:flex;align-items:center;justify-content:center;width:23px}
+aside{background:linear-gradient(180deg,#0e3028,#102d29 65%,#0a2420);box-shadow:7px 0 28px rgba(9,34,25,.05)}
+nav button.active{background:linear-gradient(95deg,#127c5f,#1b926e);box-shadow:0 8px 26px rgba(18,107,75,.28)}
+header{box-shadow:0 4px 30px rgba(24,53,43,.025);position:sticky;top:0;z-index:8;height:90px}
+.welcome{background:radial-gradient(circle at 90% -10%,#2da783,transparent 28%),linear-gradient(110deg,#0e4c3c,#11775d 63%,#259675)}
+.stat,.panel{border-radius:19px}.stat{padding:23px;border-color:#e2ece5;transition:transform .18s,box-shadow .18s}.stat:hover{transform:translateY(-2px);box-shadow:0 16px 37px rgba(15,76,57,.085)}
+.stat .stat-icon{width:41px;height:41px;border-radius:13px;display:grid;place-items:center}
+.stat strong{font-weight:800;letter-spacing:-.8px}.panel-head h2{font-size:16px}
+table tbody tr:hover{background:#f8fcf9}td{line-height:1.5}td strong{font-weight:700}
+.primary{background:linear-gradient(120deg,#068760,#149974);box-shadow:0 5px 16px rgba(4,129,89,.13)}
+.primary:hover{background:linear-gradient(120deg,#07674d,#0c8060)}
+.secondary{background:#e7f4eb;color:#176c51}.smallbtn{white-space:nowrap}
+.pill{white-space:nowrap}.subtext{display:block;font-size:10px;color:#89988f;margin-top:4px}
+.sidebar-backdrop{display:none}
+@media(max-width:1050px){.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:24px}}
+@media(max-width:810px){.sidebar-backdrop.visible{display:block;position:fixed;inset:0;background:rgba(6,24,18,.48);z-index:15}aside{z-index:16}header{z-index:10}#menuBtn{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;background:#eef5ef;color:#16684d;border-radius:11px}nav button{font-size:14px;min-height:49px}}
+@media(max-width:570px){header{height:78px;padding:12px 15px}header h1{font-size:18px}.breadcrumb{font-size:9px}main{padding:14px 12px}.stat-grid{gap:10px}.stat{padding:14px}.stat strong{font-size:19px;letter-spacing:-.4px}.stat .stat-icon{width:32px;height:32px}.panel-head{padding:17px 15px}.toolbar>div{width:100%;display:flex;flex-wrap:wrap}.toolbar button{min-height:42px}.table-scroll{margin:0 -1px}th,td{padding:12px 14px}.modal{max-height:90dvh}.modal-head{padding:18px 17px 8px}.modal #fields{padding:0 17px}.login-screen{padding:12px}.login-card{width:100%;min-height:430px}.header-actions{gap:5px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
