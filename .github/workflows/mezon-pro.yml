@@ -1,23 +1,10 @@
-name: MEZON Pro checks
+name: MEZON cleanup regression
 on:
   push:
     branches:
-      - feature/mezon-pro
-  pull_request:
-    paths:
-      - 'mezon_pro.py'
-      - 'server.py'
-      - 'web/mezon-pro.js'
-      - 'web/app.js'
-      - 'tests/test_mezon_pro.py'
-      - 'mezon_voice.py'
-      - 'tests/test_mezon_voice.py'
-      - 'mezon_tg_remind.py'
-      - 'tests/test_mezon_tg_remind.py'
-      - 'mezon_sms_remind.py'
-      - 'tests/test_mezon_sms_remind.py'
+      - feature/mezon-remove-ai-reminders-aging-reorder-20261208
 jobs:
-  pro-regression:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,19 +14,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install dependencies
-        run: python -m pip install -r requirements.txt httpx
-      - name: Compile Python
-        run: python -m compileall -q server.py mezon_pro.py mezon_voice.py tools/elevenlabs_setup_agent.py tests/test_mezon_pro.py tests/test_mezon_voice.py mezon_tg_remind.py tests/test_mezon_tg_remind.py mezon_sms_remind.py tests/test_mezon_sms_remind.py
-      - name: Validate frontend JavaScript
-        run: |
+      - run: pip install -r requirements-dev.txt
+      - run: |
+          python -m compileall -q server.py mezon_pro.py tests/test_mezon_pro.py tests/test_removed_mezon_modules.py
           node --check web/app.js
           node --check web/mezon-pro.js
-      - name: Reports, debt aging, reorder and cash in/out
-        run: python -m unittest discover -s tests -p 'test_mezon_pro.py' -v
-      - name: AI debt-reminder calls (ElevenLabs and Telegram faked)
-        run: python -m unittest discover -s tests -p 'test_mezon_voice.py' -v
-      - name: Telegram debt reminders (Telegram faked)
-        run: python -m unittest discover -s tests -p 'test_mezon_tg_remind.py' -v
-      - name: SMS debt reminders and answer page (Eskiz faked)
-        run: python -m unittest discover -s tests -p 'test_mezon_sms_remind.py' -v
+          node --check web/mezon-ui10.js
+      - run: python -m unittest discover -s tests -p 'test_mezon_pro.py' -v
+      - run: python -m unittest discover -s tests -p 'test_removed_mezon_modules.py' -v
