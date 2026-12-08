@@ -61,8 +61,15 @@ class VoiceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         mezon_voice.module_clock = lambda: datetime.now(server.LOCAL_TZ).replace(hour=11, minute=0)
-        def fake_http(url, payload, headers):
+        def fake_http(url, payload, headers, method="POST"):
             HTTP_CALLS.append((url, payload, headers))
+            if url.endswith("/v1/convai/agents/create"):
+                return {"agent_id": "agent_auto_123"}
+            if url.endswith("/v1/convai/phone-numbers"):
+                return [{"phone_number_id": "phnum_tw1", "phone_number": "+15551234567", "label": "Twilio", "provider": "twilio"},
+                        {"phone_number_id": "phnum_sip1", "phone_number": "+998712000000", "label": "Uztelecom", "provider": "sip_trunk"}]
+            if "/v1/convai/agents/" in url:
+                return {"agent_id": url.rsplit("/", 1)[-1]}
             return {"success": True, "conversation_id": "conv_" + uuid.uuid4().hex[:10], "callSid": "CA1"}
         mezon_voice.module_http = fake_http
         mezon_voice.module_tg = lambda m, f, file=None, token='': TG_CALLS.append((m, f, file, token)) or {"ok": True}
@@ -272,10 +279,31 @@ class VoiceTests(unittest.TestCase):
         finally:
             os.environ.update(saved)
 
+    def test_4b_auto_agent_and_numbers(self):
+        o = self.o2
+        saved = os.environ.pop("ELEVENLABS_AGENT_ID", None)
+        self.addCleanup(lambda: saved and os.environ.__setitem__("ELEVENLABS_AGENT_ID", saved))
+        call("PUT", "/api/v18/voice/settings", o, mezon_voice.VoiceSettingsIn(enabled=True, el_api_key="sk_auto_key_000111",
+             clear=["el_agent_id"]))
+        res = call("POST", "/api/v18/voice/setup-agent", o, mezon_voice.SetupAgentIn())
+        self.assertEqual((res["agent_id"], res["created"]), ("agent_auto_123", True))
+        url, payload, headers = HTTP_CALLS[-1]
+        self.assertEqual(payload["conversation_config"]["agent"]["language"], "uz")
+        self.assertEqual(payload["conversation_config"]["tts"]["model_id"], "eleven_v3_conversational")
+        self.assertIn("promise_date", payload["platform_settings"]["data_collection"])
+        self.assertEqual(headers["xi-api-key"], "sk_auto_key_000111")
+        self.assertEqual(call("GET", "/api/v18/voice/settings", o)["config"]["hints"]["agent_id"], "agent_auto_123")
+        again = call("POST", "/api/v18/voice/setup-agent", o, mezon_voice.SetupAgentIn(voice_id="abcdefghij12345"))
+        self.assertFalse(again["created"])  # second time updates the same agent
+        nums = call("GET", "/api/v18/voice/phone-numbers", o)["numbers"]
+        self.assertEqual([(n["phone_number_id"], n["telephony"]) for n in nums], [("phnum_tw1", "twilio"), ("phnum_sip1", "sip")])
+        self.assertEqual(self.code(call, "POST", "/api/v18/voice/setup-agent", self.seller, mezon_voice.SetupAgentIn()), 403)
+
     def test_5_encryption(self):
         blob = mezon_voice.encrypt("secret-value")
         self.assertEqual(mezon_voice.decrypt(blob), "secret-value")
-        tampered = blob[:-2] + ("A" if blob[-2] != "A" else "B") + blob[-1]
+        i = len(blob) // 2
+        tampered = blob[:i] + ("A" if blob[i] != "A" else "B") + blob[i + 1:]
         self.assertEqual(mezon_voice.decrypt(tampered), "")
         self.assertNotEqual(mezon_voice.encrypt("x"), mezon_voice.encrypt("x"))
 

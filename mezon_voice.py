@@ -117,6 +117,10 @@ class VoiceSettingsIn(BaseModel):
     clear: list[str] = Field(default_factory=list)
 
 
+class SetupAgentIn(BaseModel):
+    voice_id: str = Field(default='', max_length=60)
+
+
 class TestCallIn(BaseModel):
     phone: str = Field(min_length=7, max_length=30)
 
@@ -283,8 +287,8 @@ def fmt_duration(secs) -> str:
 
 # ---- outbound HTTP (patched in tests) ----
 
-def http_json(url: str, payload: dict, headers: dict, timeout: int = 20) -> dict:
-    req = urllib.request.Request(url, data=json.dumps(payload).encode(), method='POST',
+def http_json(url: str, payload: Optional[dict], headers: dict, timeout: int = 20, method: str = 'POST') -> dict:
+    req = urllib.request.Request(url, data=None if payload is None else json.dumps(payload).encode(), method=method,
                                  headers={'Content-Type': 'application/json', **headers})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -546,6 +550,60 @@ def install(app):
             http(400, 'Qo‘ng‘iroq boshlanmadi: ' + info)
         return {'ok': True, 'id': call['id'], 'conversation_id': info}
 
+    @app.post('/api/v18/voice/setup-agent')
+    def voice_setup_agent(payload: SetupAgentIn, request: Request, user=Depends(get_user)):
+        """Create (or update) the Uzbek debt-reminder agent in the owner's ElevenLabs account."""
+        voice = payload.voice_id.strip()
+        if voice and not re.fullmatch(r'[A-Za-z0-9]{10,40}', voice):
+            http(422, 'Voice ID noto‘g‘ri')
+        with connection() as db:
+            shop = store_from(request, user, db, ['owner'])
+            st = settings_for(db, shop['id'])
+        c = creds(st)
+        if not c['api_key']:
+            http(409, 'Avval ElevenLabs API kalitini kiriting va Saqlang')
+        cfg = agent_config(voice)
+        headers = {'xi-api-key': c['api_key']}
+        try:
+            if c['agent_id']:
+                module_http(f'{ELEVEN_API}/v1/convai/agents/{c["agent_id"]}', cfg, headers, method='PATCH')
+                agent_id, created = c['agent_id'], False
+            else:
+                res = module_http(f'{ELEVEN_API}/v1/convai/agents/create', cfg, headers)
+                agent_id, created = res.get('agent_id'), True
+        except RuntimeError as exc:
+            msg = str(exc)
+            if '401' in msg or 'invalid_api_key' in msg:
+                http(400, 'ElevenLabs API kaliti noto‘g‘ri yoki unga Agents (ConvAI) ruxsati berilmagan')
+            http(400, 'ElevenLabs agentni yaratmadi: ' + msg[:300])
+        if not agent_id:
+            http(400, 'ElevenLabs agent ID qaytarmadi')
+        with connection(write=True) as db:
+            db.execute('UPDATE mezon_voice_settings SET el_agent_id=?,updated_at=? WHERE store_id=?', (agent_id, now(), shop['id']))
+            audit(db, shop['id'], user, 'VOICE_AGENT_CREATED' if created else 'VOICE_AGENT_UPDATED', {'agent_id': agent_id})
+        return {'ok': True, 'agent_id': agent_id, 'created': created}
+
+    @app.get('/api/v18/voice/phone-numbers')
+    def voice_phone_numbers(request: Request, user=Depends(get_user)):
+        """Phone numbers imported into the owner's ElevenLabs account."""
+        with connection() as db:
+            shop = store_from(request, user, db, ['owner'])
+            st = settings_for(db, shop['id'])
+        c = creds(st)
+        if not c['api_key']:
+            http(409, 'Avval ElevenLabs API kalitini kiriting va Saqlang')
+        try:
+            res = module_http(f'{ELEVEN_API}/v1/convai/phone-numbers', None, {'xi-api-key': c['api_key']}, method='GET')
+        except RuntimeError as exc:
+            http(400, 'ElevenLabs raqamlar ro‘yxatini bermadi: ' + str(exc)[:300])
+        items = res if isinstance(res, list) else (res.get('phone_numbers') or res.get('items') or [])
+        out = []
+        for it in items:
+            prov = str(it.get('provider') or '').lower()
+            out.append({'phone_number_id': it.get('phone_number_id') or it.get('id'), 'phone_number': it.get('phone_number') or '',
+                        'label': it.get('label') or '', 'telephony': 'sip' if 'sip' in prov else 'twilio', 'provider': prov})
+        return {'numbers': [o for o in out if o['phone_number_id']], 'selected': c['phone_number_id']}
+
     @app.post('/api/v18/voice/test-call')
     def voice_test_call(payload: TestCallIn, request: Request, user=Depends(get_user)):
         """Owner calls their own phone with a sample 100 000 so'm debt to hear the agent."""
@@ -797,8 +855,22 @@ def module_clock():
     return datetime.now(LOCAL_TZ)
 
 
-def module_http(url, payload, headers):
-    return http_json(url, payload, headers)
+def module_http(url, payload, headers, method='POST'):
+    return http_json(url, payload, headers, method=method)
+
+
+DEFAULT_VOICE_ID = 'cjVigY5qzO86Huf0OWal'  # ElevenLabs default agent voice (multilingual)
+
+
+def agent_config(voice_id: str) -> dict:
+    """Same agent definition as tools/elevenlabs_setup_agent.py (Uzbek prompt + data collection)."""
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parent / 'tools' / 'elevenlabs_setup_agent.py'
+    spec = importlib.util.spec_from_file_location('mezon_agent_setup', path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.config(voice_id or DEFAULT_VOICE_ID)
 
 
 def module_tg(method, fields, file_field=None, token=''):
