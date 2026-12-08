@@ -320,12 +320,28 @@ def telegram_send(method: str, fields: dict, file_field: Optional[tuple] = None,
         with urllib.request.urlopen(req, timeout=60) as resp:
             ans = json.loads(resp.read(20000) or b'{}')
     except urllib.error.HTTPError as exc:
-        raise RuntimeError(f'Telegram HTTP {exc.code}: {exc.read(500).decode("utf-8", "replace")}') from exc
+        raise RuntimeError(f'Telegram HTTP {exc.code}: {exc.read(800).decode("utf-8", "replace")}') from exc
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         raise RuntimeError(f'Telegram: {exc}') from exc
     if not ans.get('ok'):
         raise RuntimeError('Telegram rad etdi: ' + str(ans.get('description', ''))[:200])
     return ans
+
+
+def explain_telegram_error(msg: str) -> str:
+    m = (msg or '').lower()
+    if 'unauthorized' in m or 'http 401' in m or 'http 404' in m and 'bot' in m:
+        return 'Telegram bot tokeni noto‘g‘ri. @BotFather bergan tokenni qayta nusxalab kiriting.'
+    if 'upgraded to a supergroup' in m or 'migrate_to_chat_id' in m:
+        new_id = re.search(r'-100\d+', msg or '')
+        return 'Guruh supergroup’ga aylangan — yangi guruh ID: ' + (new_id.group(0) if new_id else '-100… bilan boshlanadigan ID') + '. Shuni kiriting.'
+    if 'chat not found' in m:
+        return 'Guruh topilmadi: guruh ID noto‘g‘ri yoki bot guruhga qo‘shilmagan. Botni guruhga qo‘shing va ID ni (-100… bilan) tekshiring.'
+    if 'not a member' in m or 'kicked' in m or 'forbidden' in m:
+        return 'Bot guruhda emas yoki yozishga ruxsati yo‘q. Botni guruhga qo‘shib, admin qiling.'
+    if 'not enough rights' in m:
+        return 'Botda guruhga xabar yozish huquqi yo‘q. Botni admin qiling.'
+    return 'Telegram xabarni qabul qilmadi: ' + (msg or '')[:200]
 
 
 def build_caption(call: dict, customer_name: str, store_name: str) -> str:
@@ -515,7 +531,7 @@ def install(app):
             module_tg('sendMessage', {'chat_id': st['telegram_chat_id'],
                                       'text': f'✅ MEZON AI qo‘ng‘iroq agenti ulandi\n🏪 {shop["name"]}'}, None, creds(st)['tg_token'])
         except RuntimeError as exc:
-            http(502, str(exc))
+            http(400, explain_telegram_error(str(exc)))
         return {'ok': True}
 
     @app.post('/api/v18/voice/calls')
@@ -527,7 +543,7 @@ def install(app):
             audit(db, shop['id'], user, 'VOICE_CALL_REQUESTED', {'call': call['id'], 'customer': payload.customer_id})
         ok, info = place_call(call, dyn)
         if not ok:
-            http(502, 'Qo‘ng‘iroq boshlanmadi: ' + info)
+            http(400, 'Qo‘ng‘iroq boshlanmadi: ' + info)
         return {'ok': True, 'id': call['id'], 'conversation_id': info}
 
     @app.post('/api/v18/voice/test-call')
@@ -555,7 +571,7 @@ def install(app):
                'today_text': uz_date(today), 'mezon_call_id': cid}
         ok, info = place_call({'id': cid, 'phone': phone, 'creds': creds(st)}, dyn)
         if not ok:
-            http(502, 'Qo‘ng‘iroq boshlanmadi: ' + info)
+            http(400, 'Qo‘ng‘iroq boshlanmadi: ' + info)
         return {'ok': True, 'id': cid, 'conversation_id': info}
 
     @app.get('/api/v18/voice/calls')
@@ -682,7 +698,7 @@ def install(app):
                                                   'text': build_caption(call, cust['name'], shop['name'])}, None, tg_token)
                         db.execute('UPDATE mezon_voice_calls SET telegram_sent=1 WHERE id=?', (call['id'],))
                     except RuntimeError as exc:
-                        db.execute('UPDATE mezon_voice_calls SET error=? WHERE id=?', (str(exc)[:500], call['id']))
+                        db.execute('UPDATE mezon_voice_calls SET error=? WHERE id=?', (explain_telegram_error(str(exc))[:500], call['id']))
                 return {'ok': True}
 
             if kind == 'post_call_audio':
@@ -707,7 +723,7 @@ def install(app):
                     module_tg('sendAudio', fields, ('audio', f'mezon_{safe}_{call["created_at"][:10]}.mp3', audio, 'audio/mpeg'), tg_token)
                     db.execute('UPDATE mezon_voice_calls SET telegram_sent=1 WHERE id=?', (call['id'],))
                 except RuntimeError as exc:
-                    db.execute('UPDATE mezon_voice_calls SET error=? WHERE id=?', (str(exc)[:500], call['id']))
+                    db.execute('UPDATE mezon_voice_calls SET error=? WHERE id=?', (explain_telegram_error(str(exc))[:500], call['id']))
                 return {'ok': True}
 
             if kind == 'call_initiation_failure':
