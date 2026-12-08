@@ -78,6 +78,8 @@ try:
                 link=page.locator(f'nav.sidebar-nav [data-a="nav"][data-v="{section}"]')
                 if link.count()==0:
                     raise AssertionError(f"{username}: section {section} is missing")
+                if not link.is_visible():
+                    link.locator('xpath=../..').locator('.nav-group-head').click()
                 link.click()
                 page.locator('h1').wait_for(timeout=6000)
                 page.wait_for_timeout(90)
