@@ -34,7 +34,7 @@ def minutes(hhmm):
 
 def install(app):
     from server import connection,allrows,onerow,uid,now,audit,get_user,store_from,http
-    with connection(write=True) as db:
+    with connection() as db:
         db.executescript("""
         CREATE TABLE IF NOT EXISTS workforce_profiles(
            store_id TEXT NOT NULL, user_id TEXT NOT NULL,
