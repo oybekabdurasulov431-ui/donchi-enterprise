@@ -960,6 +960,7 @@ __import__('history_notifications').install(app)
 __import__('catalog_contacts').install(app)
 __import__('mezon_pro').install(app)  # Pro: reports, debt aging, reorder, cash in/out
 __import__('mezon_voice').install(app)  # AI debt-reminder calls (ElevenLabs) + Telegram
+__import__('mezon_tg_remind').install(app)  # free Telegram debt reminders with answer buttons
 
 @app.get('/api/health')
 def health():
