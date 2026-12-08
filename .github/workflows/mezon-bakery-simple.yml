@@ -1,0 +1,28 @@
+name: MEZON confectionery simple mode tests
+on:
+  push:
+    branches:
+      - feature/mezon-confectionery-simple-20261208
+  workflow_dispatch:
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt httpx
+      - name: Compile and frontend syntax
+        run: |
+          python -m compileall -q server.py mezon_bakery_simple.py tests/test_bakery_simple.py
+          node --check web/app.js
+          node --check web/bakery-simple.js
+      - name: Original financial regression
+        run: python -m unittest discover -s tests -p 'test_mezon4_finance.py' -v
+      - name: Bakery profile and POS integration
+        run: python -m unittest discover -s tests -p 'test_bakery_simple.py' -v
