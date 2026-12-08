@@ -223,15 +223,12 @@ const menus=[
  ['products','Mahsulotlar','cube',['warehouse','manager','owner'],'OMBOR'],
  ['categories','Kategoriyalar','grid',['warehouse','manager','owner'],'OMBOR'],
  ['inventory','Ombor & Kirim','truck',['warehouse','manager','owner'],'OMBOR'],
- ['reorder','Aqlli buyurtma','truck',['warehouse','manager','owner'],'OMBOR'],
  ['lots','Partiyalar va muddati','cube',['warehouse','manager','owner'],'OMBOR'],
  ['branches','Filiallar va transfer','store',['warehouse','manager','owner'],'OMBOR'],
  ['deliveries','Yetkazib berish','truck',['seller','manager','owner'],'OMBOR'],
  ['customers','Mijozlar','users',['seller','manager','owner'],'MIJOZLAR VA QARZ'],
  ['debts','Nasiya daftari','wallet',['seller','manager','owner'],'MIJOZLAR VA QARZ'],
- ['debt-aging','Qarz nazorati','clock',['seller','manager','owner'],'MIJOZLAR VA QARZ'],
  ['crm','CRM va mijoz kartasi','users',['manager','owner'],'MIJOZLAR VA QARZ'],
- ['ai-calls','AI qo‘ng‘iroqlar','phone',['manager','owner'],'MIJOZLAR VA QARZ'],
  ['pro-reports','Hisobot markazi','trend',['manager','owner'],'MOLIYA VA HISOBOT'],
  ['analytics','Hisobotlar','chart',['manager','owner'],'MOLIYA VA HISOBOT'],
  ['finance','Moliya va ta’minotchilar','wallet',['manager','owner'],'MOLIYA VA HISOBOT'],
@@ -245,7 +242,7 @@ const menus=[
  ['sync','Sinxronlash','refresh',['warehouse','seller','manager','owner'],'TIZIM'],
  ['updates','MEZON yangiliklari','receipt',['seller','warehouse','manager','owner'],'TIZIM']
 ];
-function canMenu(m){const sec=state.data?.sector;if(sec?.supported){if(m[0]==='sector'&&!sec.features?.sector_orders)return false;if(m[0]==='lots'&&!sec.features?.sector_batches)return false;if(m[0]==='deliveries'&&!sec.features?.sector_delivery)return false;}const key={'debt-aging':'debts','ai-calls':'debts','pro-reports':'analytics',debts:'debts',returns:'returns',analytics:'analytics',deliveries:'delivery',finance:'finance',companies:'finance',crm:'crm',branches:'branches',telegram:'telegram',insights:'insights'}[m[0]];return can(...m[3])&&(m[0]!=='feed-panel'||state.data?.store_type==='feed')&&(m[0]!=='sector'||sectorAvailable())&&(!key||state.data?.features?.[key]!==false)}
+function canMenu(m){const sec=state.data?.sector;if(sec?.supported){if(m[0]==='sector'&&!sec.features?.sector_orders)return false;if(m[0]==='lots'&&!sec.features?.sector_batches)return false;if(m[0]==='deliveries'&&!sec.features?.sector_delivery)return false;}const key={'pro-reports':'analytics',debts:'debts',returns:'returns',analytics:'analytics',deliveries:'delivery',finance:'finance',companies:'finance',crm:'crm',branches:'branches',telegram:'telegram',insights:'insights'}[m[0]];return can(...m[3])&&(m[0]!=='feed-panel'||state.data?.store_type==='feed')&&(m[0]!=='sector'||sectorAvailable())&&(!key||state.data?.features?.[key]!==false)}
 function navItems(){const groups=[];menus.filter(canMenu).forEach(m=>{let g=groups[groups.length-1];if(!g||g.name!==m[4]){g={name:m[4],items:[]};groups.push(g)}g.items.push(m)});const closed=typeof ui10Collapsed==='function'?ui10Collapsed():[];return groups.map(g=>{const shut=closed.includes(g.name)&&!g.items.some(m=>m[0]===state.view);return `<div class="nav-group ${shut?'collapsed':''}"><button type="button" class="nav-group-head" data-a="nav-group" data-g="${esc(g.name)}" aria-expanded="${!shut}">${esc(g.name)}${shut?`<span class="count">· ${g.items.length}</span>`:''}<span class="chev"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button><div class="nav-items">${g.items.map(m=>`<button class="navlink ${state.view===m[0]?'active':''}" data-a="nav" data-v="${m[0]}">${ico(m[2])}<span>${isKilyonka()&&m[0]==='sector'?'Kilyonka buyurtmalari':m[1]}</span>${m[0]==='sa-alerts'&&SA6.unread?badge(SA6.unread>99?'99+':SA6.unread,'warning'):m[0]==='notifications'&&state.notificationUnread?badge(state.notificationUnread,'warning'):m[0]==='sync'&&visibleOutbox().length?badge(visibleOutbox().length,'warning'):''}</button>`).join('')}</div></div>`}).join('')}
 function head(title,subtitle,actions=''){return `<div class="page-head"><div><p class="eyebrow">MEZON • BUSINESS SUITE</p><h1>${title}</h1><p class="subtitle">${subtitle}</p></div><div class="actions">${actions}</div></div>`}
 function btn(icon,text,a,cls=''){return `<button class="btn ${cls}" data-a="${a}">${ico(icon,16)} ${text}</button>`}
