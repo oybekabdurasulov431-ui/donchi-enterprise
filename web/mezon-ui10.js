@@ -78,7 +78,8 @@ function ui10Dashboard(){
   if(h)h.insertAdjacentHTML('afterend',ui10TodayCard());
   return t.innerHTML;
 }
-function ui10Pages(){return {dashboard:ui10Dashboard}}
+/* Boshqaruv paneli eski (klassik) ko'rinishida: hero banner va «Bugungi xabarnomalar» paneli joyida qoladi. */
+function ui10Pages(){return {}}
 
 /* ---------- actions ---------- */
 async function ui10Action(el,a){
@@ -98,7 +99,8 @@ document.addEventListener('keydown',e=>{
   let last=null;
   const run=()=>{
     if(typeof state==='undefined')return;
-    const v=state.view;if(v===last)return;last=v;
+    const v=state.view;if(document.documentElement.dataset.mzView!==v)document.documentElement.dataset.mzView=v||'';
+    if(v===last)return;last=v;
     const c=document.querySelector('.content');if(!c)return;
     c.classList.remove('ui10-enter');void c.offsetWidth;c.classList.add('ui10-enter');
     clearTimeout(run.t);run.t=setTimeout(()=>c.classList.remove('ui10-enter'),900);

@@ -81,17 +81,13 @@ h1,h2,h3,h4,.svalue,.page-head h1,.brand-text{font-family:var(--font)!important}
 .content{padding:clamp(16px,2.4vw,32px)!important;max-width:1600px!important}
 
 /* ---------- 3. Page header — the same on every page ---------- */
-.page-head,
-.content:has(> .stats-grid):has(.legend) > .page-head{
+html:not([data-mz-view=dashboard]) .page-head{
   background:none!important;color:var(--text)!important;border:0!important;box-shadow:none!important;min-height:0!important;padding:0!important;
   border-radius:0!important;margin:0 0 22px!important;display:flex!important;align-items:flex-end!important;justify-content:space-between;gap:16px;overflow:visible!important}
-.content:has(> .stats-grid):has(.legend) > .page-head:before,.content:has(> .stats-grid):has(.legend) > .page-head:after{display:none!important}
-.page-head .eyebrow{display:none!important}
-.page-head h1,.content:has(> .stats-grid):has(.legend) > .page-head h1{font-size:clamp(21px,2vw,26px)!important;font-weight:750!important;letter-spacing:-.025em!important;line-height:1.2!important;margin:0 0 4px!important;color:var(--text)!important}
-.page-head .subtitle,.content:has(> .stats-grid):has(.legend) > .page-head .subtitle{color:var(--muted)!important;font-size:13px!important;max-width:760px}
+html:not([data-mz-view=dashboard]) .page-head .eyebrow{display:none!important}
+html:not([data-mz-view=dashboard]) .page-head h1{font-size:clamp(21px,2vw,26px)!important;font-weight:750!important;letter-spacing:-.025em!important;line-height:1.2!important;margin:0 0 4px!important;color:var(--text)!important}
+html:not([data-mz-view=dashboard]) .page-head .subtitle{color:var(--muted)!important;font-size:13px!important;max-width:760px}
 .page-head .actions{gap:8px!important}
-.content:has(> .stats-grid):has(.legend) > .page-head .btn.secondary{background:var(--surface)!important;color:var(--text)!important;border:1px solid var(--stroke2)!important}
-.dash-welcome{display:none!important}
 
 /* ---------- 4. Cards & KPIs ---------- */
 .panel,.stat,.card,.pa-panel,.ui8-kpi{background:var(--surface)!important;border:1px solid var(--stroke)!important;border-radius:var(--r-lg)!important;box-shadow:var(--shadow)!important}
@@ -101,19 +97,19 @@ h1,h2,h3,h4,.svalue,.page-head h1,.brand-text{font-family:var(--font)!important}
 .panel-body{padding:0 18px 18px!important}
 .panelpad{padding:18px!important}
 .stats-grid{gap:14px!important;margin-bottom:16px!important}
-.stat,.content:has(> .stats-grid):has(.legend) > .stats-grid .stat:first-child{
+html:not([data-mz-view=dashboard]) .stat{
   background:var(--surface)!important;color:var(--text)!important;padding:16px 18px!important;animation:none!important;min-height:0!important}
-.stat:after,.stat:before{display:none!important}
-.stat .slabel,.content:has(> .stats-grid):has(.legend) > .stats-grid .stat:first-child .slabel{font-size:12.5px!important;font-weight:550!important;color:var(--muted)!important;letter-spacing:0!important;text-transform:none!important}
-.stat .svalue{font-size:clamp(19px,1.7vw,24px)!important;font-weight:720!important;letter-spacing:-.025em!important;margin:10px 0 4px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)!important}
+html:not([data-mz-view=dashboard]) .stat:after,html:not([data-mz-view=dashboard]) .stat:before{display:none!important}
+html:not([data-mz-view=dashboard]) .stat .slabel{font-size:12.5px!important;font-weight:550!important;color:var(--muted)!important;letter-spacing:0!important;text-transform:none!important}
+html:not([data-mz-view=dashboard]) .stat .svalue{font-size:clamp(19px,1.7vw,24px)!important;font-weight:720!important;letter-spacing:-.025em!important;margin:10px 0 4px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)!important}
 .stat .svalue .unit{font-size:.62em;font-weight:600;color:var(--muted);margin-left:3px;letter-spacing:0}
-.stat small,.content:has(> .stats-grid):has(.legend) > .stats-grid .stat:first-child small{font-size:12px!important;color:var(--muted)!important;line-height:1.45}
+html:not([data-mz-view=dashboard]) .stat small{font-size:12px!important;color:var(--muted)!important;line-height:1.45}
 .stat small b{color:var(--text2)}
-.stat-icon,.content:has(> .stats-grid):has(.legend) > .stats-grid .stat:first-child .stat-icon{width:30px!important;height:30px!important;border-radius:8px!important;background:var(--accent-bg)!important;color:var(--accent)!important}
+html:not([data-mz-view=dashboard]) .stat-icon{width:30px!important;height:30px!important;border-radius:8px!important;background:var(--accent-bg)!important;color:var(--accent)!important}
 .stat-icon svg{width:16px;height:16px}
-.stat-icon.orange{background:var(--amber-bg)!important;color:var(--amber)!important}
-.stat-icon.blue{background:var(--blue-bg)!important;color:var(--blue)!important}
-.stat-icon.red{background:var(--red-bg)!important;color:var(--red)!important}
+html:not([data-mz-view=dashboard]) .stat-icon.orange{background:var(--amber-bg)!important;color:var(--amber)!important}
+html:not([data-mz-view=dashboard]) .stat-icon.blue{background:var(--blue-bg)!important;color:var(--blue)!important}
+html:not([data-mz-view=dashboard]) .stat-icon.red{background:var(--red-bg)!important;color:var(--red)!important}
 .grid-2,.grid-half{gap:14px!important}
 .mt{margin-top:14px!important}.mb{margin-bottom:14px!important}
 
@@ -232,8 +228,8 @@ html[data-theme=dark] .stat-icon.orange,html[data-theme=dark] .stat-icon.blue,ht
 html[data-theme=dark] .toast{background:#1b2f2b!important}
 
 /* ---------- 12. Responsive ---------- */
-@media(max-width:1380px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
-@media(min-width:1381px){.stats-grid:has(> .stat:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))!important}}
+@media(max-width:1380px){html:not([data-mz-view=dashboard]) .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(min-width:1381px){html:not([data-mz-view=dashboard]) .stats-grid:has(> .stat:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))!important}}
 @media(max-width:900px){
   .main{margin-left:0!important;width:100%!important}
   .sidebar{width:min(300px,86vw)!important}
@@ -333,3 +329,11 @@ html[data-theme=dark] .panel:hover,html[data-theme=dark] .stat:hover{box-shadow:
   .stat:hover{transform:none}
   *{scroll-behavior:auto!important}
 }
+
+/* ---------- 15. Boshqaruv paneli — klassik ko'rinish (hero banner, yashil birinchi kartochka, 5 ta KPI) ----------
+   Oldingi qatlamlar (dashboard-v3 / emerald-premium9) bezagi saqlanadi; bu yerda faqat moslashuvchanlik. */
+html[data-mz-view=dashboard] .stats-grid{gap:16px!important}
+@media(min-width:1181px){html[data-mz-view=dashboard] .stats-grid:has(> .stat:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))!important}}
+@media(max-width:1180px) and (min-width:561px){html[data-mz-view=dashboard] .stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:560px){html[data-mz-view=dashboard] .page-head{padding:22px 20px!important;border-radius:18px!important}
+  html[data-mz-view=dashboard] .page-head h1{font-size:24px!important}}
