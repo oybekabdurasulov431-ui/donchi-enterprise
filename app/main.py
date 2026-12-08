@@ -38,7 +38,7 @@ async def lifespan(_app):
                 save(db)
     yield
 
-app = FastAPI(title='QANDOLAT PRO Enterprise 1.0', version='1.5.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
+app = FastAPI(title='QANDOLAT PRO Enterprise 1.0', version='1.6.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
 STATIC = Path(__file__).parent / 'static'
 COOKIE = 'qandolat_session'
 ROLES = {'owner','manager','baker','warehouse','cashier','courier','accountant'}
@@ -914,6 +914,9 @@ def driver14():return FileResponse(STATIC/'driver14.html')
 @app.get('/enterprise15')
 def enterprise15():return FileResponse(STATIC/'enterprise15.html')
 
+@app.get('/oddiy16')
+def oddiy16():return FileResponse(STATIC/'oddiy16.html')
+
 @app.get('/')
 def index():return FileResponse(STATIC/'index.html')
 
@@ -926,5 +929,7 @@ from .features14 import install as install_14
 install_14(app)
 from .features15 import install as install_15
 install_15(app)
+from .simple16 import install as install_16
+install_16(app)
 
 app.mount('/static',StaticFiles(directory=STATIC),name='static')
