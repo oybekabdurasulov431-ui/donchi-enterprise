@@ -386,7 +386,8 @@ function customers(){const d=state.data,rows=d.customers.filter(c=>(c.name+' '+c
  `<div class="panel"><div class="table-tools"><div class="search">${ico('search',17)}<input id="customer-search" placeholder="Ism, do‘kon, telefon qidirish..." value="${esc(state.customerSearch)}" /></div></div><div class="panel-head"><div><h3>Doimiy mijozlar</h3><p>Qarzdorlik barcha nasiya savdolari va to‘lovlar asosida hisoblanadi</p></div></div>${table(['MIJOZ','TELEFON','MANZIL','QARZ','SANA','AMALLAR'],rows.map(c=>`<tr><td><b>${esc(c.name)}</b>${c.customer_type==='shop'?'<small>Do‘kon</small>':''}</td><td>${esc(c.phone||'—')}</td><td>${esc(c.address||'—')}</td><td>${som(d.balances.find(b=>b.id===c.id)?.balance||0)}</td><td>${dt(c.created_at)}</td><td><button class="btn sm secondary" data-a="customer-ledger" data-id="${c.id}">Tarix</button> ${can('owner','manager')?`<button class="btn sm secondary" data-a="customer-edit" data-id="${c.id}">Tahrirlash</button> <button class="btn sm plain" data-a="customer-delete" data-id="${c.id}">Arxivlash</button>`:''}</td></tr>`))}</div>`}
 function analytics(){const d=state.data,stats=d.stats||{},ex=d.expenses||[],sales=d.sales||[],top=new Map();sales.forEach(s=>(s.lines||[]).forEach(l=>top.set(l.name,(top.get(l.name)||0)+l.qty)));const best=[...top].sort((a,b)=>b[1]-a[1]).slice(0,6),cost=ex.reduce((s,x)=>s+x.amount,0),max=Math.max(1,...best.map(x=>x[1]));return head('Biznes analitika','Real savdo ma’lumotlari, foyda, xarajatlar va hisobotlar',btn('download','CSV eksport','export-csv','secondary')+btn('plus','Xarajat kiritish','new-expense'))+
  `<div class="stats-grid">${stat('Jami savdo',som(stats.revenue||0),'Sotuv hajmi','chart')}${stat('Taxminiy sof natija',som(stats.profit||0),'Yalpi foyda − xarajat','trend','blue')}${stat('Xarajatlar',som(cost),'Ro‘yxatdagi xarajatlar','wallet','orange')}${stat('Nasiya qoldig‘i',som(stats.debt||0),'To‘lanmagan qarzlar','wallet','red')}</div><div class="grid-2"><div class="panel"><div class="panel-head"><div><h3>7 kunlik savdo</h3><p>Kunlar kesimida sotuv summalari</p></div></div><div class="panel-body">${lineChart(dailyPoints())}</div></div><div class="panel"><div class="panel-head"><div><h3>Eng ko‘p sotilganlar</h3><p>Miqdor bo‘yicha</p></div></div><div class="panel-body">${best.length?best.map(([name,q])=>`<div style="margin:14px 0"><div style="display:flex;justify-content:space-between;margin-bottom:7px;font-size:12px"><b>${esc(name)}</b><span>${fmt(q)}</span></div><div style="height:9px;background:var(--surface3);border-radius:9px;overflow:hidden"><div style="height:100%;width:${Math.max(5,q/max*100)}%;border-radius:9px;background:linear-gradient(90deg,#14b897,#47dfbc)"></div></div></div>`).join(''):empty('Hali savdo yo‘q')}</div></div></div><div class="panel mt"><div class="panel-head"><div><h3>Xarajatlar daftari</h3><p>Xarajatlar foydadan chegiriladi</p></div></div>${table(['KATEGORIYA','IZOH','SUMMA','SANA'],ex.map(e=>`<tr><td><b>${esc(e.category)}</b></td><td>${esc(e.note)}</td><td>${som(e.amount)}</td><td>${dt(e.created_at)}</td></tr>`))}</div><div class="alert mt">${ico('alert',16)} Hisobotda sotuvlar jadvalining oxirgi 250 yozuvi hisoblanadi. Bu MVP versiyada rasmiy buxgalteriya hisobi yoki soliq hisoboti emas. Barcha davrlar hisobotini alohida server so‘rovi bilan kengaytirish kerak.</div>`}
-function team(){const users=state.data.users||[];return head('Xodimlar va ruxsatlar', 'Har bir rolga alohida boshqaruv huquqlari',btn('plus','Xodim qo‘shish','new-user'))+
+function team(){return workforcePage();}
+function legacyTeam(){const users=state.data.users||[];return head('Xodimlar va ruxsatlar', 'Har bir rolga alohida boshqaruv huquqlari',btn('plus','Xodim qo‘shish','new-user'))+
  `<div class="panel"><div class="panel-head"><div><h3>Jamoa</h3><p>Super Admin, egasi, menejer, sotuvchi va omborchi</p></div></div>${table(['XODIM','LOGIN','ROL','STATUS','SANA','AMAL'],users.map(u=>`<tr><td><b>${esc(u.full_name)}</b></td><td>${esc(u.username)}</td><td>${badge(u.role,'blue')}</td><td>${badge(u.active?'Faol':'Nofaol',u.active?'':'danger')}</td><td>${dt(u.created_at)}</td><td>${u.id===session.user.id?'—':`<button class="btn sm secondary" data-a="user-status" data-id="${u.id}" data-status="${u.active}">${u.active?'Bloklash':'Faollashtirish'}</button>`}</td></tr>`))}</div><div class="alert mt">${ico('shield',16)} Yangi xodimlar kuchli parol bilan yaratiladi. Har bir amal serverda rol asosida tekshiriladi.</div>`}
 function receiptPrinterKey(){return 'donchi-receipt-printer-'+(state.storeId||'default')}
 function receiptPrinterSettings(){try{const v=JSON.parse(localStorage.getItem(receiptPrinterKey())||'{}');return {paper:v.paper==='80'?'80':'58',footer:typeof v.footer==='string'?v.footer.slice(0,100):'Xaridingiz uchun rahmat!'}}catch{return {paper:'58',footer:'Xaridingiz uchun rahmat!'}}}
@@ -510,7 +511,7 @@ async function onModalSubmit(form){const x=Object.fromEntries(new FormData(form)
       openModal('receipt',state.lastReceipt);toast('Qarz to‘lovi saqlandi');break}
     case 'new-movement':x.delta=Number(x.delta);await mutate('/inventory/adjust',x);toast('Ombor yangilandi');break;
     case 'new-expense':x.amount=num(x.amount);await mutate('/expenses',x);toast('Xarajat qo‘shildi');break;
-    case 'new-user':await mutate('/users',x);toast('Xodim qo‘shildi');break;
+    case 'new-user':await mutate('/users',x);await workforceLoad();toast('Xodim qo‘shildi');break;
     case 'new-store':if(!DONCHI_STORE_PROFILES[x.store_type])throw new Error('Do‘kon turini tanlang');await mutate('/stores',x);toast('Yangi do‘kon yaratildi');break;
     case 'store-modules':{
        const modules=Object.fromEntries(['debts','returns','analytics','delivery','finance','crm','branches','telegram','insights'].map(module=>[module,!!x[module]]));
@@ -606,6 +607,7 @@ async function doAction(el){const a=el.dataset.a,mid=el.dataset.id;
   if(await v5Action(el,a,mid))return;
    if(await feedAction(el,a,mid))return;
    if(await mezon4Action(el,a,mid))return;
+   if(await workforceAction(el,a))return;
    if(typeof proAction==='function'&&await proAction(el,a,mid))return;
    if(typeof ui10Action==='function'&&await ui10Action(el,a,mid))return;
    if(await sectorAction(el,a))return;
@@ -622,6 +624,7 @@ async function doAction(el){const a=el.dataset.a,mid=el.dataset.id;
   if(a.startsWith('br-')){await window.botRequestsAction(el);return}
   if(a==='nav'){state.view=el.dataset.v;state.query='';state.mobileNav=false;if(state.view==='companies')await refreshCompanies();
      if(state.view==='mezon4')await loadMezon4();
+     if(state.view==='team')await workforceLoad();
      if(typeof PRO!=='undefined'&&PRO.views.includes(state.view))await proLoad(state.view);
      if(state.view==='sector')await refreshSector();
      if(state.view==='platform')await sa6Load();
