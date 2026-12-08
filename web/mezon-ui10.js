@@ -33,14 +33,7 @@ function ui10UserChip(){const u=session?.user;if(!u)return '';const name=u.full_
   return `<div class="ui10-user" title="${esc(name)}"><span class="av">${esc(ini)}</span><span style="min-width:0"><b>${esc(name)}</b><small>${esc(UI10_ROLES[u.role]||u.role)}</small></span></div>`}
 
 /* ---------- "Bugun" card on the dashboard ---------- */
-async function ui10LoadToday(){
-  if(UI10.loading||!navigator.onLine||!state.data)return;
-  UI10.loading=true;UI10.todayAt=Date.now();
-  try{UI10.today={aging:state.data.features?.debts===false?null:await request('/v17/debts/aging')}}
-  catch(e){console.warn('Today card',e);UI10.today={}}
-  finally{UI10.loading=false}
-  if(state.view==='dashboard')render();
-}
+async function ui10LoadToday(){UI10.today={};UI10.todayAt=Date.now()}
 function ui10Greeting(){const h=new Date().getHours();return h<5?'Xayrli tun':h<11?'Xayrli tong':h<17?'Xayrli kun':'Xayrli kech'}
 function ui10TodayCard(){
   const d=state.data;if(!d||!session)return '';
@@ -50,14 +43,8 @@ function ui10TodayCard(){
   const sh=(d.shifts||[]).find(s=>s.status==='open'&&s.cashier_id===session.user.id);
   if(ok('shifts')&&!sh)tasks.push(['warn','clock','Kassa smenangiz yopiq','Savdo qilish uchun smenani oching','shifts']);
   if(sh&&ok('cash-ops')&&Number(sh.expected_live)>=10e6)tasks.push(['warn','wallet','Kassada '+ui10Short(sh.expected_live,1e6)+' so‘m','Inkassatsiya qilish tavsiya etiladi','cash-ops']);
-  const a=UI10.today?.aging;
-  if(a&&ok('debt-aging')){
-    if(a.overdue_promises)tasks.push(['bad','alert',a.overdue_promises+' ta mijoz va’dasini buzdi','To‘lov muddati o‘tdi — qo‘ng‘iroq qiling','debt-aging']);
-    if(a.due_today)tasks.push(['warn','clock',a.due_today+' ta mijoz bugun to‘lashi kerak','Va’da qilingan to‘lovlar','debt-aging']);
-    if(a.buckets?.['90_plus']>0)tasks.push(['bad','wallet','90 kundan eski qarz: '+ui10Short(a.buckets['90_plus'],1e6)+' so‘m','Undirish qiyinlashmoqda','debt-aging']);
-  }
-  const prods=d.products||[],out=prods.filter(p=>p.stock<=0).length,low=prods.filter(p=>p.stock>0&&p.stock<=p.min_stock).length;
-  if(ok('reorder')){if(out)tasks.push(['bad','cube',out+' ta mahsulot tugagan','Xarid ro‘yxatini tuzing','reorder']);if(low)tasks.push(['warn','cube',low+' ta mahsulot kam qoldi','Aqlli buyurtmani ko‘ring','reorder'])}
+  const prods=d.products||[],low=prods.filter(p=>p.stock<=p.min_stock).length;
+  if(low&&ok('inventory'))tasks.push(['warn','cube',low+' ta mahsulot kam qoldi','Omborni tekshiring','inventory']);
   const sup=Number(state.dayOverview?.supplier_debt||0);
   if(sup>0&&ok('companies'))tasks.push(['warn','truck','Korxonalarga qarz: '+ui10Short(sup,1e6)+' so‘m','Ta’minotchilar bilan hisob-kitob','companies']);
   if(state.notificationUnread&&ok('notifications'))tasks.push(['','alert',state.notificationUnread+' ta o‘qilmagan xabarnoma','Xabarnomalarni ko‘rish','notifications']);
