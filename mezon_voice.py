@@ -573,9 +573,20 @@ def install(app):
                 agent_id, created = res.get('agent_id'), True
         except RuntimeError as exc:
             msg = str(exc)
+            detail = ''
+            try:
+                body = json.loads(msg.split(':', 1)[1]) if ':' in msg else {}
+                d = body.get('detail') if isinstance(body, dict) else None
+                detail = (d.get('message') or d.get('status') or '') if isinstance(d, dict) else str(d or '')
+            except (ValueError, IndexError, AttributeError):
+                detail = msg[:200]
+            if 'missing_permission' in msg or 'permission' in detail.lower():
+                http(400, 'ElevenLabs kalitida ruxsat yetishmayapti: ' + detail[:200] +
+                     ' — kalitni «Cheklash»siz qayta yarating yoki ElevenAgents → Write ruxsatini bering.')
             if '401' in msg or 'invalid_api_key' in msg:
-                http(400, 'ElevenLabs API kaliti noto‘g‘ri yoki unga Agents (ConvAI) ruxsati berilmagan')
-            http(400, 'ElevenLabs agentni yaratmadi: ' + msg[:300])
+                http(400, 'ElevenLabs API kaliti qabul qilinmadi' + (': ' + detail[:200] if detail else '') +
+                     '. Kalitni «Cheklash»siz qayta yarating va to‘liq nusxalab qo‘ying.')
+            http(400, 'ElevenLabs agentni yaratmadi: ' + (detail or msg)[:300])
         if not agent_id:
             http(400, 'ElevenLabs agent ID qaytarmadi')
         with connection(write=True) as db:
