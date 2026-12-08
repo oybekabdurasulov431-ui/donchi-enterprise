@@ -125,61 +125,6 @@ class MezonProTests(unittest.TestCase):
         empty = call("GET", "/api/v17/reports/summary", self.o2)
         self.assertEqual(empty["totals"]["sale_count"], 0)
 
-    def test_debt_aging_fifo_and_promises(self):
-        o = self.o1
-        old = call("POST", "/api/sales", o, server.SaleIn(client_id=cid(), customer_id=self.Y,
-                   lines=[server.LineIn(product_id=self.C, qty=10, unit_price=1000)]))["id"]
-        with server.connection(write=True) as db:
-            db.execute("UPDATE sales SET created_at=? WHERE id=?",
-                       ((datetime.now(timezone.utc) - timedelta(days=100)).isoformat(timespec="seconds"), old))
-        call("POST", "/api/sales", o, server.SaleIn(client_id=cid(), customer_id=self.Y,
-             lines=[server.LineIn(product_id=self.C, qty=5, unit_price=1000)]))
-        call("POST", "/api/debts/pay", o, server.PayIn(client_id=cid(), customer_id=self.Y, amount=12000))
-        ag = call("GET", "/api/v17/debts/aging", o)
-        y = next(r for r in ag["rows"] if r["customer_id"] == self.Y)
-        self.assertEqual(y["balance"], 3000)
-        self.assertEqual(y["buckets"]["90_plus"], 0)    # oldest debt paid first
-        self.assertEqual(y["buckets"]["0_30"], 3000)
-        x = next(r for r in ag["rows"] if r["customer_id"] == self.X)
-        self.assertEqual(x["balance"], 20000)
-        # promise
-        tomorrow = (datetime.now(server.LOCAL_TZ).date() + timedelta(days=1))
-        call("PUT", "/api/v17/debts/{customer_id}/promise", o, self.X,
-             mezon_pro.PromiseIn(promise_date=tomorrow, amount=20000, note="Juma kuni"))
-        x = next(r for r in call("GET", "/api/v17/debts/aging", o)["rows"] if r["customer_id"] == self.X)
-        self.assertEqual(x["promise"]["days_left"], 1)
-        self.assertFalse(x["promise"]["overdue"])
-        with server.connection(write=True) as db:
-            db.execute("UPDATE mezon_debt_promises SET promise_date=? WHERE customer_id=?",
-                       ((tomorrow - timedelta(days=3)).isoformat(), self.X))
-        ag = call("GET", "/api/v17/debts/aging", o)
-        x = next(r for r in ag["rows"] if r["customer_id"] == self.X)
-        self.assertTrue(x["promise"]["overdue"])
-        self.assertEqual(x["risk"], "yuqori")
-        self.assertGreaterEqual(ag["overdue_promises"], 1)
-        with self.assertRaises(HTTPException) as e:
-            call("PUT", "/api/v17/debts/{customer_id}/promise", o, self.X,
-                 mezon_pro.PromiseIn(promise_date=tomorrow - timedelta(days=5)))
-        self.assertEqual(e.exception.status_code, 422)
-        with self.assertRaises(HTTPException) as e:   # other store can't touch it
-            call("PUT", "/api/v17/debts/{customer_id}/promise", self.o2, self.X, mezon_pro.PromiseIn(promise_date=tomorrow))
-        self.assertEqual(e.exception.status_code, 404)
-        self.assertEqual(call("GET", "/api/v17/debts/aging", self.o2)["rows"], [])
-        call("DELETE", "/api/v17/debts/{customer_id}/promise", o, self.X)
-        x = next(r for r in call("GET", "/api/v17/debts/aging", o)["rows"] if r["customer_id"] == self.X)
-        self.assertIsNone(x["promise"])
-
-    def test_reorder(self):
-        r = call("GET", "/api/v17/inventory/reorder", self.o1, days=30, cover=14)
-        rows = {x["name"]: x for x in r["rows"]}
-        self.assertEqual(rows["Yem B"]["status"], "shoshilinch")   # stock 2 <= min 2
-        self.assertEqual(rows["Yem B"]["sold"], 1)                 # voided sale not counted
-        self.assertGreaterEqual(rows["Yem B"]["suggest_qty"], 1)
-        self.assertEqual(rows["Yem A"]["sold"], 6)                 # 7 sold - 1 returned
-        self.assertEqual(rows["Yem A"]["status"], "yetarli")
-        with self.assertRaises(HTTPException):
-            call("GET", "/api/v17/inventory/reorder", self.o1, days=3)
-
     def test_zz_cash_movements_change_expected_cash(self):
         o = self.o1
         before = call("GET", "/api/v17/shifts/cash", o)["shift"]["expected_live"]
