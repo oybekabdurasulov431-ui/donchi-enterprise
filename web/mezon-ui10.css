@@ -90,7 +90,7 @@ html:not([data-mz-view=dashboard]) .page-head .subtitle{color:var(--muted)!impor
 .page-head .actions{gap:8px!important}
 
 /* ---------- 4. Cards & KPIs ---------- */
-.panel,.stat,.card,.pa-panel,.ui8-kpi{background:var(--surface)!important;border:1px solid var(--stroke)!important;border-radius:var(--r-lg)!important;box-shadow:var(--shadow)!important}
+.panel,html:not([data-mz-view=dashboard]) .stat,.card,.pa-panel,.ui8-kpi{background:var(--surface)!important;border:1px solid var(--stroke)!important;border-radius:var(--r-lg)!important;box-shadow:var(--shadow)!important}
 .panel-head{padding:16px 18px 12px!important;align-items:center!important}
 .panel-head h3{font-size:14.5px!important;font-weight:680!important;letter-spacing:-.01em!important;display:flex;align-items:center;gap:7px;color:var(--text)!important}
 .panel-head p{font-size:12px!important;color:var(--muted)!important;margin-top:2px!important}
@@ -101,8 +101,10 @@ html:not([data-mz-view=dashboard]) .stat{
   background:var(--surface)!important;color:var(--text)!important;padding:16px 18px!important;animation:none!important;min-height:0!important}
 html:not([data-mz-view=dashboard]) .stat:after,html:not([data-mz-view=dashboard]) .stat:before{display:none!important}
 html:not([data-mz-view=dashboard]) .stat .slabel{font-size:12.5px!important;font-weight:550!important;color:var(--muted)!important;letter-spacing:0!important;text-transform:none!important}
-html:not([data-mz-view=dashboard]) .stat .svalue{font-size:clamp(19px,1.7vw,24px)!important;font-weight:720!important;letter-spacing:-.025em!important;margin:10px 0 4px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)!important}
-.stat .svalue .unit{font-size:.62em;font-weight:600;color:var(--muted);margin-left:3px;letter-spacing:0}
+html:not([data-mz-view=dashboard]) .stat .svalue{font-size:clamp(19px,1.7vw,24px)!important;font-weight:720!important;letter-spacing:-.025em!important;margin:10px 0 4px!important;overflow-wrap:anywhere;color:var(--text)!important}
+.stat .svalue .unit{font-size:.62em;font-weight:600;margin-left:4px;letter-spacing:0}
+html:not([data-mz-view=dashboard]) .stat .svalue .unit{color:var(--muted)}
+html[data-mz-view=dashboard] .stat .svalue .unit{opacity:.75}
 html:not([data-mz-view=dashboard]) .stat small{font-size:12px!important;color:var(--muted)!important;line-height:1.45}
 .stat small b{color:var(--text2)}
 html:not([data-mz-view=dashboard]) .stat-icon{width:30px!important;height:30px!important;border-radius:8px!important;background:var(--accent-bg)!important;color:var(--accent)!important}

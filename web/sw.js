@@ -1,10 +1,10 @@
 /* MEZON safe offline shell; no auth API responses or user data cached. */
-const CACHE='mezon-enterprise-ui10-20261208-v8';
+const CACHE='mezon-enterprise-ui10-20261208-v9';
 const SHELL=[
   '/', '/index.html', '/app/', '/platform/', '/platform/settings.html',
   '/site/','/site/style.css',
   '/style.css?v=2.0.0', '/premium.css?v=2.1.0',
-  '/app.js?v=ui10-20261208b','/mezon5.js?v=5.0','/kilyonka-pro.js?v=1.0','/sector-ui.js?v=mezon-sectors-1','/mezon4.js?v=4.0-dev','/mezon-pro.js?v=pro-1.7','/mezon-ui10.js?v=10.3','/mezon-ui10.css?v=10.3','/feed-panel.js?v=mezon-feed-1','/v5.js?v=1.2.0','/pwa-install.js?v=mezon-20261129',
+  '/app.js?v=ui10-20261208b','/mezon5.js?v=5.0','/kilyonka-pro.js?v=1.0','/sector-ui.js?v=mezon-sectors-1','/mezon4.js?v=4.0-dev','/mezon-pro.js?v=pro-1.7','/mezon-ui10.js?v=10.4','/mezon-ui10.css?v=10.4','/feed-panel.js?v=mezon-feed-1','/v5.js?v=1.2.0','/pwa-install.js?v=mezon-20261129',
   '/superadmin6.js?v=6.2-bot-requests-20261204','/superadmin6.css?v=6.1-alerts','/platform-admin.js?v=8.1-bot-requests-20261204','/platform-admin.css?v=8.1-bot-requests-20261204',
   '/ui8.js?v=8.0','/ui8.css?v=8.0','/platform/settings.js?v=1.3.0','/icon.svg','/mezon-logo.svg','/mezon-brand.css?v=classic-green-20261129','/manifest.webmanifest'
 ];

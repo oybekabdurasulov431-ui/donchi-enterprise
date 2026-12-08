@@ -19,7 +19,8 @@ function ui10Value(value){
   if(!m)return {html:str,title:''};
   const n=Number(m[1].replace(/[\s  ]/g,'').replace(',','.'));
   if(!isFinite(n))return {html:str,title:''};
-  return {html:esc(ui10Short(n))+'<span class="unit">so‘m</span>',title:Math.abs(n)>=1e7?` title="${esc(str)}"`:''}
+  // To'liq summa (qisqartirmasdan): 280 147 680 so'm
+  return {html:esc((n<0?'-':'')+fmt(Math.abs(n)))+'<span class="unit">so‘m</span>',title:''}
 }
 
 /* ---------- sidebar groups ---------- */
