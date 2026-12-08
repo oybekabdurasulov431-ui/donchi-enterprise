@@ -213,6 +213,7 @@ const menus=[
  ['platform-settings','Sozlamalar','gear',['superadmin'],'PLATFORMA'],
  ['dashboard','Boshqaruv paneli','grid',['owner','manager'],'ASOSIY BOSHQARUV'],
  ['sector','Sohaga mos buyurtmalar','cube',['owner','manager','seller','warehouse'],'ASOSIY BOSHQARUV'],
+ ['bakery-simple','Pishiriq sexi · Oddiy','cube',['owner','manager','seller','warehouse'],'ASOSIY BOSHQARUV'],
  ['pos','Sotuvchi / POS','cart',['seller','manager','owner'],'ASOSIY BOSHQARUV'],
  ['shifts','Kassa smenasi','clock',['seller','manager','owner'],'ASOSIY BOSHQARUV'],
  ['returns','Qaytarishlar','receipt',['manager','owner'],'ASOSIY BOSHQARUV'],
@@ -238,7 +239,7 @@ const menus=[
  ['settings','Sozlamalar','gear',['owner'],'TAHLIL VA TIZIM'],
  ['sync','Sinxronlash','refresh',['warehouse','seller','manager','owner'],'TAHLIL VA TIZIM']
 ];
-function canMenu(m){const sec=state.data?.sector;if(sec?.supported){if(m[0]==='sector'&&!sec.features?.sector_orders)return false;if(m[0]==='lots'&&!sec.features?.sector_batches)return false;if(m[0]==='deliveries'&&!sec.features?.sector_delivery)return false;}const key={debts:'debts',returns:'returns',analytics:'analytics',deliveries:'delivery',finance:'finance',companies:'finance',crm:'crm',branches:'branches',telegram:'telegram',insights:'insights'}[m[0]];return can(...m[3])&&(m[0]!=='feed-panel'||state.data?.store_type==='feed')&&(m[0]!=='sector'||sectorAvailable())&&(!key||state.data?.features?.[key]!==false)}
+function canMenu(m){const sec=state.data?.sector;if(sec?.supported){if(m[0]==='sector'&&!sec.features?.sector_orders)return false;if(m[0]==='lots'&&!sec.features?.sector_batches)return false;if(m[0]==='deliveries'&&!sec.features?.sector_delivery)return false;}const key={debts:'debts',returns:'returns',analytics:'analytics',deliveries:'delivery',finance:'finance',companies:'finance',crm:'crm',branches:'branches',telegram:'telegram',insights:'insights'}[m[0]];return (m[0]!=='bakery-simple'||state.data?.store_type==='confectionery')&&can(...m[3])&&(m[0]!=='feed-panel'||state.data?.store_type==='feed')&&(m[0]!=='sector'||sectorAvailable())&&(!key||state.data?.features?.[key]!==false)}
 function navItems(){let last='';return menus.filter(canMenu).map(m=>{const section=m[4]!==last?`<div class="nav-section">${m[4]}</div>`:'';last=m[4];return section+`<button class="navlink ${state.view===m[0]?'active':''}" data-a="nav" data-v="${m[0]}">${ico(m[2])}<span>${isKilyonka()&&m[0]==='sector'?'Kilyonka buyurtmalari':m[1]}</span>${m[0]==='sa-alerts'&&SA6.unread?badge(SA6.unread>99?'99+':SA6.unread,'warning'):m[0]==='notifications'&&state.notificationUnread?badge(state.notificationUnread,'warning'):m[0]==='sync'&&visibleOutbox().length?badge(visibleOutbox().length,'warning'):''}</button>`}).join('')}
 function head(title,subtitle,actions=''){return `<div class="page-head"><div><p class="eyebrow">MEZON • BUSINESS SUITE</p><h1>${title}</h1><p class="subtitle">${subtitle}</p></div><div class="actions">${actions}</div></div>`}
 function btn(icon,text,a,cls=''){return `<button class="btn ${cls}" data-a="${a}">${ico(icon,16)} ${text}</button>`}
@@ -614,7 +615,8 @@ async function doAction(el){const a=el.dataset.a,mid=el.dataset.id;
    if(a==='mobile-toggle'||a==='mobile-close'){state.mobileNav=a==='mobile-toggle'?!state.mobileNav:false;render();return}
   if(a.startsWith('pa-')){await window.platformSettingsAction(el);return}
   if(a.startsWith('br-')){await window.botRequestsAction(el);return}
-  if(a==='nav'){state.view=el.dataset.v;state.query='';state.mobileNav=false;if(state.view==='companies')await refreshCompanies();
+  if(a==='nav'&&el.dataset.v==='bakery-simple'){location.href='/bakery-simple.html';return}
+   if(a==='nav'){state.view=el.dataset.v;state.query='';state.mobileNav=false;if(state.view==='companies')await refreshCompanies();
      if(state.view==='mezon4')await loadMezon4();
      if(state.view==='sector')await refreshSector();
      if(state.view==='platform')await sa6Load();
