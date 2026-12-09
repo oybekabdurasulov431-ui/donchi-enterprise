@@ -30,3 +30,66 @@ html[data-theme=dark]{
 @media(max-width:650px){.login-left{padding:28px!important}}
 
 /* MEZON classic green production deploy */
+
+
+/* MEZON Workspace 9.0: independent, non-destructive UI layer. */
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--bg:#f6f8fa;--surface:#fff;--surface2:#f8fafb;--surface3:#edf2f4;--text:#172d29;--muted:#63746f;--stroke:#e0e7e5;--accent:#087f6d;--accent-dark:#056556;--accent-bg:#e8f5ef;--shadow:0 2px 8px #18382b08;--nav:#fff;--nav2:#fff;--navmuted:#667972}
+html[data-theme=dark]{--bg:#101b1b;--surface:#172625;--surface2:#1b2c2a;--surface3:#263a36;--text:#e7f1ed;--muted:#a9bdb5;--stroke:#314640;--accent:#219c80;--accent-dark:#137c65;--accent-bg:#1c4136;--nav:#172625;--nav2:#172625;--navmuted:#afc3b9;--shadow:0 2px 10px #0002}
+.layout .sidebar{background:var(--surface)!important;color:var(--text);border-right:1px solid var(--stroke);box-shadow:none}
+.layout .sidebar-logo{padding:19px 16px;gap:10px}
+.layout .sidebar .brand-text,.layout .sidebar .brand-sub{color:var(--text)}
+.layout .sidebar .brand-text span{color:var(--accent)}
+.layout .sidebar .brand-mark{width:38px;height:38px;border:1px solid var(--stroke);border-radius:10px;box-shadow:none!important}
+.layout .sidebar-store{background:var(--surface2);color:var(--text);border:1px solid var(--stroke);border-radius:9px;margin-bottom:14px}
+.layout .sidebar .store-sub,.layout .sidebar-foot,.layout .nav-section{color:var(--muted)}
+.layout .nav-section{font-size:10px;letter-spacing:.075em;margin:17px 12px 6px}
+.layout .navlink{color:var(--text);border-radius:8px;height:40px;font-weight:550}
+.layout .navlink:hover{background:var(--surface3);color:var(--text);transform:none}
+.layout .navlink.active{background:var(--accent-bg);color:var(--text);box-shadow:inset 3px 0 var(--accent);font-weight:720}
+.layout .navlink.active svg{color:var(--accent)}
+.layout .sidebar-foot{border-color:var(--stroke)}
+.layout .side-help{background:var(--surface2);color:var(--muted);border:1px solid var(--stroke);border-radius:9px}
+.layout .side-help strong{color:var(--text)}
+.layout .topbar{height:64px;box-shadow:none;gap:10px}
+.layout .content{padding:clamp(16px,2.1vw,30px)}
+.layout .page-head{margin-bottom:20px}
+.layout .page-head h1{font-size:clamp(22px,2vw,29px);letter-spacing:-.035em;font-weight:760}
+.layout .panel,.layout .stat{border-radius:12px;box-shadow:var(--shadow)}
+.layout .stat:after{display:none}
+.layout .stat:hover,.layout .product-card:hover,.layout .btn:hover{transform:none}
+.layout .stat .svalue{font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.layout .btn,.layout .input,.layout .filter,.layout .search,.layout .icon-btn,.layout .product-card,.layout .summation,.layout .storeselect{border-radius:8px}
+.layout .btn{box-shadow:none;font-weight:650}
+.layout .table th{letter-spacing:.035em;font-size:11px;font-weight:700;text-transform:none}
+.layout .table td{font-size:13px;padding:12px 15px;font-variant-numeric:tabular-nums}
+.layout .table th{padding:12px 15px}
+.layout .table tbody tr:hover{background:var(--surface2)}
+.layout .product-card{min-height:122px}
+.layout .cart-panel{top:79px}
+.layout .paymodes button{border-radius:7px}
+.login-wrap .login-left{background:linear-gradient(145deg,#0b3b32,#087f6d)!important}
+.login-wrap .login-form-area .input,.login-wrap .login-form-area .btn{border-radius:9px}
+#modal-root .modal{border-radius:13px}
+#modal-root .modal-overlay{backdrop-filter:blur(2px)}
+.layout[data-view="dashboard"] .content .dash-welcome{min-height:0;padding:16px 20px;border-radius:12px;background:var(--surface)!important;color:var(--text);box-shadow:none;border:1px solid var(--stroke)}
+.layout[data-view="dashboard"] .dash-welcome h2{font-size:21px;margin:5px 0}
+.layout[data-view="dashboard"] .dash-welcome p,.layout[data-view="dashboard"] .dash-welcome-kicker{color:var(--muted)}
+.layout[data-view="dashboard"] .dash-welcome-mark{width:44px;height:44px;background:var(--accent-bg);color:var(--accent);border-radius:9px}
+.mz9-search{display:flex;align-items:center;gap:7px;color:var(--muted);background:var(--surface2);border:1px solid var(--stroke);border-radius:8px;padding:8px 10px;white-space:nowrap;flex:none}
+.mz9-search kbd{font:11px system-ui;border:1px solid var(--stroke);border-radius:4px;padding:2px 4px}
+.mz9-collapse{flex:none}
+.mz9-dialog{width:min(520px,calc(100vw - 24px));max-height:80vh;overflow:auto;border:1px solid var(--stroke);border-radius:14px;background:var(--surface);color:var(--text);padding:18px;box-shadow:0 22px 80px #0003}
+.mz9-dialog::backdrop{background:#102b2966}
+.mz9-dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.mz9-dialog h2{font-size:18px;margin:0}
+.mz9-dialog .mz9-results{display:grid;gap:4px;margin-top:10px;max-height:45vh;overflow:auto}
+.mz9-dialog .mz9-item{display:flex;align-items:center;gap:10px;text-align:left;border:0;background:var(--surface2);color:var(--text);padding:10px;border-radius:7px}
+.mz9-dialog .mz9-item:hover,.mz9-dialog .mz9-item:focus-visible{background:var(--accent-bg)}
+.mz9-dialog .mz9-item small{margin-left:auto;color:var(--muted)}
+.mz9-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;border-top:1px solid var(--stroke);padding-top:12px}
+@media(min-width:1031px){html.mz9-compact .layout .sidebar{width:72px}html.mz9-compact .layout .main{margin-left:72px;width:calc(100% - 72px)}html.mz9-compact .layout .sidebar-logo{padding:15px 16px}html.mz9-compact .layout .sidebar-logo>div,html.mz9-compact .layout .sidebar-store>div,html.mz9-compact .layout .nav-section,html.mz9-compact .layout .navlink>span,html.mz9-compact .layout .sidebar-foot{display:none}html.mz9-compact .layout .navlink{justify-content:center;padding:0}html.mz9-compact .layout .sidebar-store{padding:6px;justify-content:center;margin:8px}}
+@media(max-width:1200px){.mz9-search span,.mz9-search kbd{display:none}}
+@media(max-width:1030px){.mz9-collapse{display:none}.layout .cart-panel{position:static}}
+@media(max-width:700px){.layout .content{padding:14px 11px}.layout .topbar{height:auto;min-height:62px;flex-wrap:wrap;padding:7px 10px}.layout .rightbar{flex-wrap:wrap}.layout .table td{font-size:12px}.layout .btn{min-height:40px}.mz9-search{padding:8px}.layout .stats-grid{gap:10px}}
+@media print{.mz9-search,.mz9-collapse,.mz9-dialog{display:none!important}html.mz9-compact .layout .main{margin:0;width:100%}}
+@media(prefers-reduced-motion:reduce){.layout *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
