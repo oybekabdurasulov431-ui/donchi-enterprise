@@ -356,3 +356,46 @@ html[data-mz-view=dashboard] .content > .stats-grid > .stat:first-child .stat-ic
 .content:has(> .stats-grid):has(.legend) > .stats-grid > .stat:first-child .stat-icon{background:#ffffff2c!important;color:#fff!important}
 html[data-mz-view=dashboard] .content > .stats-grid > .stat:first-child:after,
 .content:has(> .stats-grid):has(.legend) > .stats-grid > .stat:first-child:after{background:#ffffff14!important}
+
+
+/* MEZON Workspace 9.0 / production-safe visual refresh, 2026-12-09.
+ * Keep all existing navigation, controls, permissions, offline cache keys and data logic. */
+html[data-theme=light]{--bg:#f5f7f9;--surface:#fff;--surface2:#f8fafb;--surface3:#edf2f4;--text:#172d29;--text2:#344844;--muted:#63746f;--stroke:#e0e7e5;--accent:#087f6d;--accent-dark:#056556;--accent-bg:#e8f5ef;--nav:#fff;--nav2:#fff;--nav-text:#344844;--nav-strong:#172d29;--shadow:0 2px 8px #18382b08}
+html[data-theme=dark]{--nav:#172625;--nav2:#172625;--nav-text:#c3d4cf;--nav-strong:#e7f1ee}
+html .layout .sidebar{background:var(--surface)!important;border-right:1px solid var(--stroke)!important;color:var(--text)}
+html .layout .sidebar-logo{border-bottom:1px solid var(--stroke)!important}
+html .layout .sidebar .brand-text{color:var(--text)!important}
+html .layout .sidebar .brand-text span:not([style]){color:var(--accent)!important}
+html .layout .sidebar .brand-sub{color:var(--muted)!important}
+html .layout .sidebar-store{background:var(--surface2)!important;border:1px solid var(--stroke)!important;color:var(--text)!important;border-radius:9px}
+html .layout .sidebar .store-title{color:var(--text)!important}
+html .layout .sidebar .store-sub{color:var(--muted)!important}
+html .layout .sidebar .nav-section,html .layout .sidebar .nav-group-head{color:var(--muted)!important}
+html .layout .sidebar .nav-group-head:hover{color:var(--text)!important;background:var(--surface3)!important}
+html .layout .sidebar .navlink{color:var(--text2)!important;border-radius:8px!important}
+html .layout .sidebar .navlink:hover{background:var(--surface3)!important;color:var(--text)!important}
+html .layout .sidebar .navlink.active{background:var(--accent-bg)!important;color:var(--text)!important;font-weight:700!important}
+html .layout .sidebar .navlink.active svg{color:var(--accent)!important}
+html .layout .sidebar .navlink.active:before{background:var(--accent)}
+html .layout .sidebar-foot{color:var(--muted)!important;border-color:var(--stroke)!important}
+html .layout .side-help{background:var(--surface2)!important;color:var(--muted)!important;border:1px solid var(--stroke)!important}
+html .layout .side-help strong{color:var(--text)!important}
+html .layout .topbar{background:var(--surface)!important;backdrop-filter:none!important}
+html .layout .panel,html .layout .stat{border-radius:12px!important}
+html .layout .btn,html .layout .input,html .layout .filter,html .layout .search,html .layout .icon-btn,html .layout .product-card{border-radius:8px!important}
+html .layout .stat .svalue,html .layout .table{font-variant-numeric:tabular-nums}
+html .layout .table th{letter-spacing:.025em!important}
+html .layout .table tbody tr:hover{background:var(--surface2)!important}
+html .layout .product-card{box-shadow:none!important}
+html .layout .product-card:hover{border-color:var(--accent)!important}
+html .layout .summation{border-radius:9px!important}
+html .layout .paymodes button{border-radius:8px!important}
+html .login-wrap .login-left{background:linear-gradient(145deg,#0b3b32,#087f6d)!important}
+html .login-wrap .login-form-area .input,html .login-wrap .login-form-area .btn{border-radius:9px!important}
+html #modal-root .modal{border-radius:13px!important}
+html[data-mz-view=dashboard] .layout .dash-welcome{background:var(--surface)!important;color:var(--text)!important;border:1px solid var(--stroke)!important;border-radius:12px!important;box-shadow:none!important;min-height:0!important;padding:18px 22px!important}
+html[data-mz-view=dashboard] .layout .dash-welcome h2{color:var(--text)!important;font-size:22px!important;margin:5px 0}
+html[data-mz-view=dashboard] .layout .dash-welcome p,html[data-mz-view=dashboard] .layout .dash-welcome-kicker{color:var(--muted)!important}
+html[data-mz-view=dashboard] .layout .dash-welcome-mark{background:var(--accent-bg)!important;color:var(--accent)!important;border-radius:10px!important;width:48px;height:48px}
+@media(max-width:680px){html .layout .panel,html .layout .stat{border-radius:10px!important}html .layout .table td{font-size:12px!important}}
+@media(prefers-reduced-motion:reduce){html .layout *{animation:none!important;transition:none!important}}
