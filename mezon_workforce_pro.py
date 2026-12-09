@@ -153,14 +153,18 @@ def install(app):
             today=datetime.now(TZ).date()
             summary=[]
             unpaid=0
+            unexcused=0
+            unrecorded=0
             late_suggested=0
             worked=0
             for day in scheduled:
                 key=day.isoformat()
                 entry=attendance.get(key)
                 exc=reasons.get(key)
-                kind=exc["kind"] if exc else ("present" if entry else ("pending" if day>today else "unrecorded"))
+                kind=exc["kind"] if exc else ("present" if entry else ("pending" if day>=today else "unrecorded"))
                 if kind=="unpaid_excused":unpaid+=1
+                if kind=="unexcused":unexcused+=1
+                if kind=="unrecorded":unrecorded+=1
                 delay=0
                 if entry and entry["started_at"] and kind not in ("unpaid_excused","paid_leave"):
                     try:
@@ -169,18 +173,22 @@ def install(app):
                         local=arrived.astimezone(TZ)
                         if local.date()==day:delay=max(0,local.hour*60+local.minute-start)
                     except (ValueError,TypeError):pass
-                if entry:worked+=1
+                if entry and kind=="present":worked+=1
                 # Full 60-minute periods; no wage deduction without a lawful approval process.
                 suggested=(delay//60)*int(p["late_rate_per_hour"])
                 late_suggested+=suggested
                 summary.append({"day":key,"status":kind,"check_in":entry["started_at"] if entry else None,
                   "check_out":entry["ended_at"] if entry else None,"late_minutes":delay,
                   "suggested_penalty":suggested,"note":exc["note"] if exc else ""})
+            unpaid_total=unpaid+unexcused
+            gross=max(0,round(salary-unpaid_total*daily))
             return {"employee":emp["full_name"],"month":period,"salary_monthly":salary,
               "working_days":scheduled_count,"recorded_days":worked,
               "unpaid_excused_days":unpaid,"unpaid_excused_amount":round(unpaid*daily),
-              "gross_preview":round(salary-unpaid*daily),
+              "unexcused_days":unexcused,"unrecorded_days":unrecorded,
+              "unpaid_total_days":unpaid_total,"unpaid_total_amount":round(unpaid_total*daily),
+              "daily_rate":round(daily),"gross_preview":gross,
               "late_suggested_total":late_suggested,
-              "net_preview":round(salary-unpaid*daily),
-              "note":"Kechikish summasi faqat alohida ko‘rsatiladi; ish haqidan avtomatik ushlanmaydi. Qonuniy pullik ta’til va mehnat normalari alohida hisobga olinishi shart.",
+              "net_preview":gross,"net_after_suggested_penalty":max(0,gross-late_suggested),
+              "note":"Tasdiqlangan to‘lanmaydigan va sababsiz kunlar oylik hisobidan chiqariladi. Qayd yo‘q kunlarni rahbar tekshiradi. Kechikish summasi faqat taxminiy; ish haqidan avtomatik ushlanmaydi. Pullik ta’til saqlanadi.",
               "days":summary}
