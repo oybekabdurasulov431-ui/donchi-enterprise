@@ -1,6 +1,22 @@
 /* MEZON safe offline shell; no auth API responses or user data cached. */
-const CACHE='mezon-enterprise-ui10-20261208-v11';
+const CACHE='mezon-enterprise-workspace-icon-20261209-v12';
 const SHELL=[
+  '/icon.svg?v=mezon-icon-20261209',
+  '/manifest.webmanifest?v=mezon-icon-20261209',
+  '/mezon4.js?v=workforce-pro-20261208',
+  '/superadmin6.js?v=6.1-alerts',
+  '/ui8.js?v=8.0-20261203',
+  '/app.js?v=workforce-pro-20261208',
+  '/dashboard-v3.css?v=3.0.0',
+  '/ui8.css?v=8.0-20261203',
+  '/emerald-premium9.css?v=9.0-20261206',
+  '/icon.svg?v=mezon-8.0-20261203',
+  '/v5.js?v=1.1.0',
+  '/premium.css?v=2.0.0',
+  '/pwa-install.js?v=8.1-bot-requests-20261204',
+  '/pwa-install.js?v=2.0.0',
+  '/icon-192.png?v=mezon-icon-20261209',
+  '/icon-512.png?v=mezon-icon-20261209',
   '/', '/index.html', '/app/', '/platform/', '/platform/settings.html',
   '/site/','/site/style.css',
   '/style.css?v=2.0.0', '/premium.css?v=2.1.0',
