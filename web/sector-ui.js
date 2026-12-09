@@ -7,7 +7,7 @@ const SECTOR_PROFILES={
  tyres:{label:'Shina va akkumulyator',units:['dona','juft','komplekt']},
  appliances:{label:'Maishiy texnika',units:['dona','komplekt','quti']},
  flowers:{label:'Gul do‘koni',units:['dona','bog‘','kompozitsiya','quti']},
- confectionery:{label:'Qandolat sexi',units:['dona','kg','gramm','quti','porsiya']},
+ confectionery:{label:'Pishiriq sexi (QANDOLAT PRO)',units:['dona','kg','gramm','quti','porsiya','litr']},
  carpets:{label:'Gilam do‘koni',units:['dona','m²','metr','rulon']},
  kilyonka:{label:'Kilyonka sexi',units:['metr','rulon','m²','kg','dona','quti']}
 };
@@ -45,12 +45,17 @@ function sectorForm(){
  '<button type="submit" class="btn">Buyurtmani saqlash</button></form>'+
  '<div class="alert mt">Buyurtma va avans bu yerda qayd sifatida saqlanadi. POS tushumi, kassa va ombor balansini faqat rasmiy savdo/kirim amalga oshirilganda o‘zgartiradi.</div></div></div>';
 }
+function confectioneryWorkspace(){
+ const cards=[['sector','cube','Ishlab chiqarish va buyurtmalar','Ish rejalari, tort buyurtmalari va ishlab chiqarish holati'],['inventory','truck','Xomashyo ombori','Un, shakar, tuxum, yog‘ kirimi'],['products','cube','Tayyor mahsulotlar','Mahsulot katalogi va qoldiq'],['lots','clock','Partiyalar va yaroqlilik','Partiyalar nazorati'],['customers','users','Do‘konlar / mijozlar','Mahsulot oluvchi do‘konlarni mijoz sifatida yuritish'],['debts','wallet','Qarz daftari','Nasiya va to‘lovlar'],['returns','receipt','Qaytarilgan pishiriqlar','Rasmiy savdolarni qaytarish'],['deliveries','truck','Yetkazib berish','Yetkazib berish amallari'],['pos','cart','POS kassa','Naqd va nasiya savdo'],['sales-history','receipt','Cheklar va savdo tarixi','Rasmiy sotuvlar tarixi'],['team','users','Xodimlar va oylik','Davomat va ish jadvali'],['finance','wallet','Moliya','Kirim, chiqim va hisob-kitob'],['telegram','megaphone','Telegram hisobotlari','Hisobot sozlamalari']];
+ return '<div class="panel panelpad mb"><h3>QANDOLAT PRO — sex ish maydoni</h3><p class="subtitle">Mavjud MEZON bo‘limlariga tezkor o‘tish. Ishlab chiqarish buyurtmasi omborni avtomatik o‘zgartirmaydi; rasmiy kirim va savdoni tegishli bo‘limda bajaring.</p><div class="grid-half mt">'+cards.filter(([v])=>{const m=menus.find(x=>x[0]===v);return m&&canMenu(m)}).map(([v,i,n,d])=>'<button type="button" class="btn secondary" style="height:auto;min-height:56px;text-align:left;justify-content:flex-start;white-space:normal" data-a="nav" data-v="'+esc(v)+'">'+ico(i,20)+'<span><b>'+esc(n)+'</b><small style="display:block;color:var(--muted)">'+esc(d)+'</small></span></button>').join('')+'</div></div>';
+}
 function sectorPage(){
  const cfg=state.data?.sector||{};
  if(!cfg.supported)return head('Soha markazi','Bu do‘konga maxsus sektor profili tanlanmagan')+empty('Maxsus profil yo‘q');
  const enabled=cfg.features?.sector_orders;
  return head(cfg.label+' — boshqaruv','Do‘kon turiga mos buyurtmalar, ishlab chiqarish va xizmatlar',
  btn('refresh','Yangilash','sector-refresh','secondary'))+
+ (cfg.store_type==='confectionery'?confectioneryWorkspace():'')+
  '<div class="stats-grid">'+stat('Buyurtmalar',sectorState.orders.length,'Joriy ro‘yxat','receipt')+
  stat('Jarayonda',sectorState.orders.filter(x=>x.status==='in_progress').length,'Ishlab chiqarish / xizmat','clock')+
  stat('Qolgan to‘lov',som(sectorState.orders.reduce((s,x)=>s+Math.max(0,num(x.total)-num(x.advance)),0)),'Buyurtma bo‘yicha qayd','wallet')+
