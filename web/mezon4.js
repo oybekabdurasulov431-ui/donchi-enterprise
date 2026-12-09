@@ -88,9 +88,12 @@ function workforcePage(){
  const p=workforce.payroll;
  const report=person?'<div class="panel panelpad mt"><h3>Oylik va davomat hisoboti</h3><div class="actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label>Hisobot oyi <input class="input" id="workforce-month" type="month" value="'+esc(workforce.month)+'"></label><button class="btn secondary" data-a="workforce-month">Hisoblash</button></div>'+
  (p?'<div class="stats-grid mt">'+stat('Oylik',som(p.salary_monthly),p.working_days+' ish kuni','wallet')+
- stat('Sababli to‘lanmaydigan kun',p.unpaid_excused_days,som(p.unpaid_excused_amount),'clock')+
+ stat('To‘lanmaydigan kunlar',p.unpaid_total_days??p.unpaid_excused_days,som(p.unpaid_total_amount??p.unpaid_excused_amount),'clock')+
  stat('Hisoblangan summa',som(p.gross_preview),'Taxminiy, jarimasiz','check')+
- stat('Kechikish summasi',som(p.late_suggested_total),'Faqat ko‘rsatiladi','alert')+'</div>'+
+ stat('Kechikish summasi',som(p.late_suggested_total),'Faqat ko‘rsatiladi','alert')+
+ stat('Kunlik stavka',som(p.daily_rate??0),'Ish jadvali asosida','wallet')+
+ stat('Qaydi yo‘q kunlar',p.unrecorded_days??0,'Rahbar tekshirishi kerak','clock')+
+ stat('Taxminiy qoldiq',som(p.net_after_suggested_penalty??p.net_preview),'Jarima tasdiqlansa; avtomatik to‘lov emas','check')+'</div>'+
  '<p class="subtitle">'+esc(p.note)+'</p>'+table(['SANA','HOLAT','KELDI','KETDI','KECHIKISH','BELGILANGAN SUMMA','TUZATISH'],p.days.map(day=>'<tr><td>'+esc(day.day)+'</td><td>'+esc(({present:'Kelgan',pending:'Hali kelmagan',unrecorded:'Qayd yo‘q',unpaid_excused:'Sababli, to‘lanmaydi',paid_leave:'Pullik ta’til',unexcused:'Sababsiz'})[day.status]||day.status)+'</td><td>'+esc(day.check_in?dt(day.check_in):'—')+'</td><td>'+esc(day.check_out?dt(day.check_out):'—')+'</td><td>'+day.late_minutes+' daq.</td><td>'+som(day.suggested_penalty)+'</td><td><button class="btn sm secondary" data-a="workforce-day" data-day="'+esc(day.day)+'">Sabab belgilash</button></td></tr>')):'<p class="subtitle">Avval xodim uchun ish jadvalini saqlang.</p>')+'</div>':'';
  return head('Xodimlar, ish jadvali va oylik','Vazifalar, haftalik ish rejasi, keldi-ketdi va ish haqi hisoboti',btn('plus','Xodim qo‘shish','new-user')+btn('refresh','Yangilash','workforce-refresh','secondary'))+
  '<div class="panel"><div class="panel-head"><h3>Xodimlar ro‘yxati</h3></div>'+list+'</div>'+profile+report;
