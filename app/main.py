@@ -38,7 +38,7 @@ async def lifespan(_app):
                 save(db)
     yield
 
-app = FastAPI(title='QANDOLAT PRO Enterprise 3.0', version='3.0.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
+app = FastAPI(title='QANDOLAT PRO Enterprise 4.0', version='4.0.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
 STATIC = Path(__file__).parent / 'static'
 COOKIE = 'qandolat_session'
 ROLES = {'owner','manager','baker','warehouse','cashier','courier','accountant'}
@@ -78,6 +78,7 @@ def required_user(request: Request, db: Session=Depends(get_db)):
     if user.tenant_id:
         tenant=db.get(m.Tenant, user.tenant_id)
         if tenant is None or not tenant.active: fail(403,'Sex faol emas')
+        check_subscription_access(db,user.tenant_id)
     if request.method not in ('GET','HEAD','OPTIONS'):
         origin=request.headers.get('origin')
         if request.headers.get('sec-fetch-site')=='cross-site': fail(403,'Begona sayt bloklandi')
@@ -214,6 +215,7 @@ def login(payload: LoginIn, response: Response, db: Session=Depends(get_db)):
     # Same work whether the account is present or not, limiting basic timing leakage.
     if not user or not user.active or not check_password(payload.password, user.password_hash):
         fail(401,'Email yoki parol noto‘g‘ri')
+    check_subscription_access(db,user.tenant_id)
     raw=secrets.token_urlsafe(48)
     db.add(m.LoginSession(id=uid(), user_id=user.id, token_hash=hashlib.sha256(raw.encode()).hexdigest(),expires_at=datetime.now(timezone.utc)+timedelta(days=7)))
     save(db)
@@ -239,7 +241,7 @@ def me(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.get('/api/health')
 def health(db:Session=Depends(get_db)):
     db.execute(select(func.count(m.User.id))).scalar()
-    return {'ok':True,'service':'QANDOLAT PRO','version':'3.0.0'}
+    return {'ok':True,'service':'QANDOLAT PRO','version':'4.0.0'}
 
 
 @app.post('/api/admin/tenants')
@@ -248,7 +250,7 @@ def create_tenant(payload:TenantIn,user=Depends(required_user),db:Session=Depend
     if db.scalar(select(m.User).where(m.User.email==payload.owner_email.lower())):fail(409,'Email band')
     tenant=m.Tenant(id=uid(),name=payload.name.strip())
     owner=m.User(id=uid(),tenant_id=tenant.id,email=payload.owner_email.lower(),full_name=payload.owner_name,password_hash=password_hash(payload.owner_password),role='owner')
-    db.add_all([tenant,owner]);make_audit(db,user,'TENANT_CREATED',tenant.id);save(db)
+    db.add_all([tenant,owner]);db.flush();subscription_trial(db,tenant.id);make_audit(db,user,'TENANT_CREATED',tenant.id);save(db)
     return {'id':tenant.id,'name':tenant.name,'owner_id':owner.id}
 
 
@@ -920,5 +922,29 @@ install_receipts21(app)
 
 from .business30 import install as install_business30
 install_business30(app)
+from .billing40 import install as install_billing40, trial as subscription_trial, check_access as check_subscription_access
+install_billing40(app)
+
+# Portable PNG icons for iOS, Android and desktop installation.
+from functools import lru_cache
+import math,struct,zlib
+@lru_cache(maxsize=3)
+def qp_icon_png(size):
+    def chunk(kind,data):
+        return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
+    rows=[]
+    for y in range(size):
+        row=bytearray([0])
+        for x in range(size):
+            u=(x+.5)/size;v=(y+.5)/size
+            circle=abs(math.hypot(u-.47,v-.45)-.21)<.038
+            tail=.57<u<.76 and .57<v<.76 and abs(u-v)<.048
+            row.extend((255,255,255) if circle or tail else (8,120,88))
+        rows.append(bytes(row))
+    return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"".join(rows)))+chunk(b"IEND",b"")
+@app.get('/icons/{size}.png',include_in_schema=False)
+def install_icon(size:int):
+    if size not in (180,192,512):fail(404,'Icon topilmadi')
+    return Response(qp_icon_png(size),media_type='image/png',headers={'Cache-Control':'public, max-age=86400'})
 
 app.mount('/static',StaticFiles(directory=STATIC),name='static')
