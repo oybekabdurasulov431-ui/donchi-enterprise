@@ -1,6 +1,11 @@
 /* MEZON safe offline shell; no auth API responses or user data cached. */
-const CACHE='mezon-enterprise-workspace-icon-20261209-v12';
+const CACHE='mezon-enterprise-qandolat3-20261210-v13';
 const SHELL=[
+  '/mezon4.js?v=qandolat-3-20261210-r2',
+  '/sector-ui.js?v=qandolat-3-20261210-r2',
+  '/superadmin6.js?v=qandolat-3-20261210-r2',
+  '/app.js?v=qandolat-3-20261210-r2',
+  '/mezon-ui10.css?v=qandolat-3-20261210-r2',
   '/icon.svg?v=mezon-icon-20261209',
   '/manifest.webmanifest?v=mezon-icon-20261209',
   '/mezon4.js?v=workforce-pro-20261208',
@@ -42,7 +47,7 @@ self.addEventListener('fetch',event=>{
   // HTML and code must try the network first to avoid a stale application.
   const networkFirst=req.mode==='navigate'||/\.(js|css)$/.test(url.pathname);
   if(networkFirst){
-    event.respondWith(fetch(req).catch(async()=>{
+    event.respondWith(fetch(req,{cache:'no-cache'}).catch(async()=>{
       const cached=await caches.match(req,{ignoreSearch:false});
       return cached||Response.error();
     }));
