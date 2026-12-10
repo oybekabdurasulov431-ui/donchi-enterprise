@@ -104,7 +104,7 @@ function sa6Builder(){
  const profiles=SA6.profiles?.profiles||{};
  return '<div class="sa6-section"><h3>Smart Business Profile Builder</h3>'+
  '<p class="sa6-muted">Yangi do‘konning faoliyatini tanlash uning birliklarini va mavjud maxsus modullarini belgilaydi.</p>'+
- '<div class="sa6-profile-grid">'+Object.entries(profiles).map(([key,x])=>
+ '<div class="sa6-profile-grid">'+Object.entries(profiles).filter(([key])=>key!=='confectionery').map(([key,x])=>
  '<button class="sa6-profile" data-a="sa6-select-profile" data-v="'+esc(key)+'">'+
  '<span>'+ico('store',22)+'</span><b>'+esc(x.label)+'</b>'+
  '<small>'+esc((x.units||[]).join(' · '))+'</small>'+
