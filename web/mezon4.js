@@ -64,7 +64,7 @@ const workforce={items:[],selected:null,month:new Date().toLocaleDateString('sv-
 const workforceDays=[['1','Du'],['2','Se'],['3','Ch'],['4','Pa'],['5','Ju'],['6','Sh'],['7','Ya']];
 async function workforceLoad(){
  if(!can('owner','manager'))return;
- const r=await request('/v21/workforce');workforce.items=r.items||[];
+ const r=await request('/v21/workforce');workforce.items=r.items||[];workforce.today=await request('/v10/attendance');
  if(workforce.selected&&!workforce.items.some(x=>x.id===workforce.selected))workforce.selected=null;
  if(workforce.selected)await workforceLoadPayroll();
 }
@@ -96,15 +96,19 @@ function workforcePage(){
  stat('Taxminiy qoldiq',som(p.net_after_suggested_penalty??p.net_preview),'Jarima tasdiqlansa; avtomatik to‘lov emas','check')+'</div>'+
  '<p class="subtitle">'+esc(p.note)+'</p>'+table(['SANA','HOLAT','KELDI','KETDI','KECHIKISH','BELGILANGAN SUMMA','TUZATISH'],p.days.map(day=>'<tr><td>'+esc(day.day)+'</td><td>'+esc(({present:'Kelgan',pending:'Hali kelmagan',unrecorded:'Qayd yo‘q',unpaid_excused:'Sababli, to‘lanmaydi',paid_leave:'Pullik ta’til',unexcused:'Sababsiz'})[day.status]||day.status)+'</td><td>'+esc(day.check_in?dt(day.check_in):'—')+'</td><td>'+esc(day.check_out?dt(day.check_out):'—')+'</td><td>'+day.late_minutes+' daq.</td><td>'+som(day.suggested_penalty)+'</td><td><button class="btn sm secondary" data-a="workforce-day" data-day="'+esc(day.day)+'">Sabab belgilash</button></td></tr>')):'<p class="subtitle">Avval xodim uchun ish jadvalini saqlang.</p>')+'</div>':'';
  return head('Xodimlar, ish jadvali va oylik','Vazifalar, haftalik ish rejasi, keldi-ketdi va ish haqi hisoboti',btn('plus','Xodim qo‘shish','new-user')+btn('refresh','Yangilash','workforce-refresh','secondary'))+
+ '<div class="panel panelpad mb"><h3>Bugungi davomat</h3><div class="actions">'+btn('clock','Ishga keldim','wf-self-in')+btn('clock','Ishdan ketdim','wf-self-out','secondary')+'</div>'+table(['XODIM','KELDI','KETDI','HOLAT','SABAB'],(workforce.today?.items||[]).map(x=>'<tr><td>'+esc(x.full_name)+'</td><td>'+esc(x.started_at?dt(x.started_at):'—')+'</td><td>'+esc(x.ended_at?dt(x.ended_at):'—')+'</td><td>'+esc(x.status==='working'?'Ishda':x.status==='completed'?'Ketgan':'Kelmagan')+'</td><td><button class="btn sm secondary" data-a="workforce-day" data-employee="'+esc(x.user_id)+'" data-day="'+esc(workforce.today.date)+'">Sabab belgilash</button></td></tr>'))+'</div>'+
  '<div class="panel"><div class="panel-head"><h3>Xodimlar ro‘yxati</h3></div>'+list+'</div>'+profile+report;
 }
 async function workforceAction(el,a){
+ if(a==='wf-self-in'||a==='wf-self-out'){await request('/v10/attendance/'+(a==='wf-self-in'?'check-in':'check-out'),{method:'POST',body:{}});if(state.view==='team')await workforceLoad();render();toast('Davomat saqlandi');return true}
  if(a==='workforce-refresh'){await workforceLoad();render();return true}
  if(a==='workforce-select'){workforce.selected=el.dataset.id;await workforceLoadPayroll();render();return true}
  if(a==='workforce-month'){workforce.month=document.getElementById('workforce-month')?.value||workforce.month;await workforceLoadPayroll();render();return true}
  if(a==='workforce-day'){
   if(!can('owner','manager'))throw new Error('Ruxsat berilmagan');
-  const kind=prompt('Holatni kiriting: unpaid_excused (sababli, to‘lanmaydi), paid_leave (pullik ta’til), unexcused (sababsiz), clear (bekor qilish)','unpaid_excused');
+  if(el.dataset.employee)workforce.selected=el.dataset.employee;
+  const choice=prompt('1 — Sababli, to‘lanmaydi\n2 — Pullik ta’til\n3 — Sababsiz\n4 — Sababni bekor qilish','1');
+  const kind=choice===null?null:({'1':'unpaid_excused','2':'paid_leave','3':'unexcused','4':'clear'})[choice];
   if(kind===null)return true;
   if(!['unpaid_excused','paid_leave','unexcused','clear'].includes(kind))throw new Error('Noto‘g‘ri holat');
   const note=kind==='clear'?'':prompt('Sabab/izoh','');
