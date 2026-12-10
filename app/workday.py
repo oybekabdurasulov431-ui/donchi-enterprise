@@ -106,7 +106,7 @@ def install(app):
             first=date.fromisoformat(month+"-01")
             if first.strftime("%Y-%m")!=month:raise ValueError()
         except ValueError:fail(422,"Oy YYYY-MM formatida bo‘lsin")
-        employees=list(db.scalars(select(m.User).where(m.User.tenant_id==t,m.User.active==True, *([m.User.id==user.id] if mine else []))))
+        employees=list(db.scalars(select(m.User).where(m.User.tenant_id==t,m.User.active==True,m.User.role!='shop_viewer', *([m.User.id==user.id] if mine else []))))
         rows=list(db.scalars(select(ShiftLog).where(ShiftLog.tenant_id==t,ShiftLog.work_date.like(month+"%"))))
         profiles={x.user_id:x for x in db.scalars(select(WorkProfile).where(WorkProfile.tenant_id==t))}
         salaries={x.user_id:x.monthly_amount for x in db.scalars(select(m.SalarySetting).where(m.SalarySetting.tenant_id==t))}
