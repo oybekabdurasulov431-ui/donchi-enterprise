@@ -7,6 +7,9 @@ from . import models as m
 
 def install(app):
     from .main import tenant_user, allowed, own, receipt_info, fail
+    from .business30 import PosReceipt
+    import json
+    from datetime import datetime
     roles=("owner","manager","cashier","accountant")
     dispatch_roles=roles+("warehouse","courier")
     @app.get("/api/v21/receipts")
@@ -17,6 +20,9 @@ def install(app):
         def add(kind,obj,customer,amount,url):
             rows.append(dict(id=obj.id,kind=kind,customer=customer,amount=amount,created_at=obj.created_at,url=url))
         if user.role in roles:
+            for pos in db.scalars(select(PosReceipt).where(PosReceipt.tenant_id==t).limit(1000)):
+                doc=json.loads(pos.receipt_json)
+                rows.append(dict(id=pos.id,kind="Express POS",customer=doc["customer"]["name"],amount=doc["total"],created_at=datetime.fromisoformat(doc["created_at"]),url="/api/v30/pos/"+pos.id+"/receipt"))
             orders=list(db.scalars(select(m.Order).where(m.Order.tenant_id==t).order_by(m.Order.created_at.desc()).limit(300)))
             for o in orders:
                 customer=own(db,m.Customer,o.customer_id,t).name
