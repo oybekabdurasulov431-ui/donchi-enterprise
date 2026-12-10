@@ -24,7 +24,7 @@ SECTOR_DEFINITIONS = {
   'kinds':['Yetkazib berish','O‘rnatish','Kafolatli servis'], 'features':['sector_orders','sector_warranty','sector_delivery','sector_service']},
  'flowers': {'label':'Gul do‘koni','units':['dona','bog‘','kompozitsiya','quti'],
   'kinds':['Gul kompozitsiyasi','Yetkazib berish'], 'features':['sector_orders','sector_delivery']},
- 'confectionery': {'label':'Pishiriq sexi (QANDOLAT PRO)','units':['dona','kg','gramm','quti','porsiya','litr'],
+ 'confectionery': {'label':'Qandolat sexi (avvalgi profil)','units':['dona','kg','gramm','quti','porsiya','litr'],
   'kinds':['Tort buyurtmasi','Shirinlik ishlab chiqarish','Do‘konga yetkazish'], 'features':['sector_orders','sector_production','sector_expiry','sector_batches','sector_delivery']},
  'carpets': {'label':'Gilam do‘koni','units':['dona','m²','metr','rulon'],
   'kinds':['Gilam kesish','Gilam yetkazish'], 'features':['sector_orders','sector_cutting','sector_delivery']},
