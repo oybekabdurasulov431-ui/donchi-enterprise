@@ -1,4 +1,4 @@
-"""QANDOLAT PRO 1.3: tenant-scoped operational controls and reporting.
+"""UNUM 1.3: tenant-scoped operational controls and reporting.
 All amounts integer UZS. Dispatch is separate from ordinary orders to prevent
 stock or debt being counted twice. Not certified accounting or fiscal receipts.
 """
@@ -285,7 +285,7 @@ def install(app):
             stream=BytesIO();wb.save(stream);stream.seek(0)
             return StreamingResponse(stream,media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',headers={'Content-Disposition':f'attachment; filename="qandolat-{kind}.xlsx"'})
         from reportlab.pdfgen import canvas
-        b=BytesIO();c=canvas.Canvas(b,pagesize=(595,842));y=805;c.setFont('Helvetica',14);c.drawString(35,y,f'QANDOLAT PRO / {kind}');y-=32
+        b=BytesIO();c=canvas.Canvas(b,pagesize=(595,842));y=805;c.setFont('Helvetica',14);c.drawString(35,y,f'UNUM / {kind}');y-=32
         c.setFont('Helvetica',8)
         for row in items:
             line=' | '.join(f'{k}:{str(row.get(k,""))[:24]}' for k in cols[:4])
@@ -312,7 +312,7 @@ def install(app):
         token=os.environ.get('TELEGRAM_BOT_TOKEN','');chat=os.environ.get('TELEGRAM_CHAT_ID','')
         if not token or not chat:fail(503,'Telegram token/chat sozlanmagan')
         entries=alerts(user,db)['items']
-        text='QANDOLAT PRO ogohlantirishlari:\n'+'\n'.join('• '+x['message'] for x in entries[:20]) if entries else 'QANDOLAT PRO: ogohlantirish yo‘q.'
+        text='UNUM ogohlantirishlari:\n'+'\n'.join('• '+x['message'] for x in entries[:20]) if entries else 'UNUM: ogohlantirish yo‘q.'
         req=URLRequest(f'https://api.telegram.org/bot{token}/sendMessage',data=json.dumps({'chat_id':chat,'text':text}).encode(),headers={'Content-Type':'application/json'})
         try:
             with urlopen(req,timeout=8) as resp: ans=json.loads(resp.read().decode())
@@ -356,10 +356,10 @@ def install_extras(app):
             src='data:image/png;base64,'+base64.b64encode(b.getvalue()).decode()
         except ImportError:fail(503,'QR kutubxonasi o‘rnatilmagan')
         dateval=lambda d: d.strftime('%Y-%m-%d') if d else '—'
-        return HTMLResponse('''<!doctype html><html lang="uz"><meta charset="utf-8"><title>QANDOLAT PRO yorliq</title>
+        return HTMLResponse('''<!doctype html><html lang="uz"><meta charset="utf-8"><title>UNUM yorliq</title>
 <style>@page{size:80mm 60mm;margin:3mm}body{font:11px Arial,sans-serif;width:73mm;margin:0 auto;color:#111}
 h1{font-size:16px;margin:3px 0}p{margin:3px 0}img{width:20mm;height:20mm;float:right}small{font-size:9px}button{padding:10px}
-@media print{button{display:none}}</style><img src="'''+src+'''" alt="QR"><h1>QANDOLAT PRO</h1><strong>'''+escape(product.name)+'''</strong>
+@media print{button{display:none}}</style><img src="'''+src+'''" alt="QR"><h1>UNUM</h1><strong>'''+escape(product.name)+'''</strong>
 <p>Partiya: '''+escape(batch.lot_code)+'''</p><p>Tayyorlangan: '''+escape(dateval(batch.completed_at))+'''</p>
 <p>Yaroqlilik: '''+escape(dateval(batch.expiry_at))+'''</p><p>Tarkib: '''+escape(ingredients)+'''</p>
 <small>Allergenlar: mutaxassis tomonidan tekshirilsin. Sinov etiketkasi.</small><p><button onclick="window.print()">Chop etish</button></p></html>''')
