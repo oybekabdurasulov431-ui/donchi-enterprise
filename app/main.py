@@ -909,4 +909,7 @@ install_13(app)
 from .features13 import install_extras
 install_extras(app)
 
+from .workday import install as install_workday
+install_workday(app)
+
 app.mount('/static',StaticFiles(directory=STATIC),name='static')
