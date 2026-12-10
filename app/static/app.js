@@ -80,7 +80,7 @@ const qpGroups=[
 ];
 function menu(){
  const items=allowedPages(),lookup=new Map(items.map(x=>[x[0],x]));
- $('nav').innerHTML=qpGroups.map(([label,keys])=>{const rows=keys.map(k=>lookup.get(k)).filter(Boolean);if(!rows.length)return '';return '<div class="group">'+esc(label)+'</div>'+rows.map(x=>'<button data-nav="'+x[0]+'" class="'+(x[0]===section?'active':'')+'" '+(x[0]===section?'aria-current="page"':'')+'><i>'+ico(x[1],19)+'</i><span>'+esc(x[2])+'</span></button>').join('')}).join('');
+ $('nav').innerHTML=qpGroups.map(([label,keys])=>{const rows=keys.map(k=>lookup.get(k)).filter(Boolean);if(!rows.length)return '';return '<div class="group">'+esc(label)+'</div>'+rows.map(x=>'<button title="'+esc(x[2])+'" data-nav="'+x[0]+'" class="'+(x[0]===section?'active':'')+'" '+(x[0]===section?'aria-current="page"':'')+'><i>'+ico(x[1],19)+'</i><span>'+esc(x[2])+'</span></button>').join('')}).join('');
  const mobile=$('mobileNav');if(mobile){const ids=['dashboard','orders','batches','finance','staff','admin'];const rows=ids.map(k=>lookup.get(k)).filter(Boolean).slice(0,5);mobile.innerHTML=rows.map(x=>'<button data-nav="'+x[0]+'" class="'+(section===x[0]?'active':'')+'">'+ico(x[1],20)+'<span>'+esc(({dashboard:'Asosiy',orders:'Buyurtma',batches:'Ishlab chiqarish',finance:'Kassa',staff:'Jamoa',admin:'Admin'})[x[0]]||x[2])+'</span></button>').join('')+'<button data-more="1">'+ico('menu',20)+'<span>Menyu</span></button>'}
 }
 function searchPages(){
@@ -90,8 +90,9 @@ function searchPages(){
  if(!results.length){const empty=document.createElement('p');empty.className='placeholder';empty.textContent='Mos bo‘lim topilmadi';list.append(empty)}
 }
 function openPageSearch(){if(!user)return;const dialog=$('searchDialog');if(dialog.open)return;$('pageSearch').value='';searchPages();dialog.showModal();$('pageSearch').focus()}
-async function show(to){if(!allowedPages().some(x=>x[0]===to)){toast('Bu bo‘lim uchun ruxsat yo‘q',true);return}section=to;$('pageTitle').textContent=names[to];$('sectionLabel').textContent=names[to];menu();$('sidebar').classList.remove('visible');$('backdrop')?.classList.remove('visible');$('view').innerHTML='<div class="placeholder">Yuklanmoqda...</div>';try{await render()}catch(e){$('view').innerHTML='<div class="panel"><div class="placeholder">'+esc(e.message)+'</div></div>';toast(e.message,true)}}
-async function render(){let body='';switch(section){
+let qpViewRequest=0;
+async function show(to){if(!allowedPages().some(x=>x[0]===to)){toast('Bu bo‘lim uchun ruxsat yo‘q',true);return}const ticket=++qpViewRequest;section=to;$('pageTitle').textContent=names[to];$('sectionLabel').textContent=names[to];menu();$('sidebar').classList.remove('visible');$('backdrop')?.classList.remove('visible');$('menuBtn').setAttribute('aria-expanded','false');$('view').innerHTML='<div class="placeholder">Yuklanmoqda...</div>';try{await render(ticket,to)}catch(e){if(ticket!==qpViewRequest)return;$('view').innerHTML='<div class="panel"><div class="placeholder">'+esc(e.message)+'</div></div>';toast(e.message,true)}}
+async function render(ticket,activeSection){let body='';switch(activeSection){
 
  case 'dispatch13':{
   const [rows,shops,products,staff,drivers]=await Promise.all([api('/api/v13/dispatches'),api('/api/customers'),api('/api/products'),api('/api/staff').catch(()=>[]),api('/api/v13/drivers/summary')]);
@@ -168,7 +169,7 @@ async function render(){let body='';switch(section){
        stat('Oydagi pul chiqimi',som(e.cash_out),'Xarajatlar va maoshlar',ico('wallet'))+'</div>';
    }catch(err){console.warn('Xarajatlar xulosasini yuklashda xato:',err.message)}
  }
- $('view').innerHTML=body;enhanceTables()}
+ if(ticket!==qpViewRequest)return;$('view').innerHTML=body;enhanceTables()}
 
 
 const forms={
@@ -265,7 +266,7 @@ await show(section)
 }catch(e){toast(e.message,true)}}
 $('nav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(b)show(b.dataset.nav)});
 $('view').addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)handleAction(b.dataset.action,b.dataset.id)});
-$('menuBtn').addEventListener('click',()=>{$('sidebar').classList.toggle('visible');$('backdrop')?.classList.toggle('visible')});$('backdrop')?.addEventListener('click',()=>{$('sidebar').classList.remove('visible');$('backdrop').classList.remove('visible')});
+$('menuBtn').addEventListener('click',()=>{const open=$('sidebar').classList.toggle('visible');$('backdrop')?.classList.toggle('visible',open);$('menuBtn').setAttribute('aria-expanded',String(open))});$('backdrop')?.addEventListener('click',()=>{$('sidebar').classList.remove('visible');$('backdrop').classList.remove('visible');$('menuBtn').setAttribute('aria-expanded','false')});
 $('closeModal').onclick=$('cancelModal').onclick=()=>$('modal').hidden=true;
 $('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').hidden=true});
 $('logout').onclick=async()=>{try{await api('/api/auth/logout',{method:'POST'})}catch(e){}location.reload()};
@@ -273,20 +274,37 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginEr
 async function boot(){try{user=await api('/api/auth/me');$('login').style.display='none';$('shell').hidden=false;$('tenantName').textContent=user.tenant_name;$('username').textContent=user.full_name;$('userrole').textContent=user.role;$('avatar').textContent=user.full_name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();$('today').textContent=new Date().toLocaleDateString('uz-UZ',{year:'numeric',month:'long',day:'numeric'});await show(user.role==='superadmin'?'admin':'dashboard')}catch(e){$('shell').hidden=true;$('login').style.display='grid'}}
 function enhanceTables(){
  for(const wrap of $('view').querySelectorAll('.table-scroll')){
+  const table=wrap.querySelector('table'),headers=Array.from(wrap.querySelectorAll('thead th')).map(th=>th.textContent.trim());
   const rows=Array.from(wrap.querySelectorAll('tbody tr')).filter(r=>!r.querySelector('.placeholder'));
-  if(rows.length<5)continue;
+  wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Ma’lumotlar jadvali');
+  if(!rows.length)continue;
+  const canCards=headers.length>1&&rows.every(r=>r.cells.length===headers.length&&Array.from(r.cells).every(td=>td.colSpan===1&&td.rowSpan===1));
+  if(canCards){
+   table.setAttribute('role','table');table.querySelector('thead')?.setAttribute('role','rowgroup');table.querySelector('tbody')?.setAttribute('role','rowgroup');
+   for(const r of table.rows){r.setAttribute('role','row');for(const cell of r.cells)cell.setAttribute('role',cell.tagName==='TH'?'columnheader':'cell')}
+   for(const r of rows)Array.from(r.cells).forEach((cell,n)=>{cell.dataset.label=headers[n];cell.classList.add('qp-cell');if(cell.querySelector('button,a,input,select'))cell.classList.add('qp-cell-actions')});
+   wrap.classList.add('qp-adaptive');
+  }
   const tools=document.createElement('div');tools.className='table-tools';
   const input=document.createElement('input');input.type='search';input.placeholder='Jadvaldan qidirish…';input.setAttribute('aria-label','Jadvaldan qidirish');
-  const count=document.createElement('span');count.className='table-count';
-  function filter(){const q=input.value.trim().toLocaleLowerCase('uz');let n=0;for(const r of rows){const ok=!q||r.textContent.toLocaleLowerCase('uz').includes(q);r.hidden=!ok;if(ok)n++}count.textContent=n+' / '+rows.length+' ta yozuv'}
-  input.addEventListener('input',filter);tools.append(input,count);wrap.before(tools);filter();
+  const count=document.createElement('span');count.className='table-count';count.setAttribute('aria-live','polite');
+  const empty=document.createElement('div');empty.className='table-no-results placeholder';empty.textContent='Mos yozuv topilmadi';empty.hidden=true;wrap.after(empty);
+  function filter(){const q=input.value.trim().toLocaleLowerCase('uz');let n=0;for(const r of rows){const ok=!q||r.textContent.toLocaleLowerCase('uz').includes(q);r.hidden=!ok;if(ok)n++}count.textContent=n+' / '+rows.length+' ta yozuv';empty.hidden=n!==0}
+  input.addEventListener('input',filter);tools.append(input,count);
+  if(canCards){const toggle=document.createElement('button');toggle.type='button';toggle.className='secondary table-mode';toggle.textContent='Jadval';toggle.setAttribute('aria-pressed','false');toggle.onclick=()=>{const active=wrap.classList.toggle('qp-force-table');toggle.textContent=active?'Kartochka':'Jadval';toggle.setAttribute('aria-pressed',String(active))};tools.append(toggle)}
+  wrap.before(tools);filter();
  }
 }
 $('searchBtn').addEventListener('click',openPageSearch);
 $('pageSearch').addEventListener('input',searchPages);
 $('closeSearch').onclick=()=>$('searchDialog').close();
 document.addEventListener('keydown',e=>{if(user&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPageSearch()}});
-$('mobileNav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.more){$('sidebar').classList.add('visible');$('backdrop').classList.add('visible')}else if(b.dataset.nav)show(b.dataset.nav)});
+$('mobileNav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.more){$('sidebar').classList.add('visible');$('backdrop').classList.add('visible');$('menuBtn').setAttribute('aria-expanded','true')}else if(b.dataset.nav)show(b.dataset.nav)});
+function setCompactSidebar(on){document.documentElement.classList.toggle('qp-compact-sidebar',on);$('collapseSidebar').setAttribute('aria-pressed',String(on));$('collapseSidebar').setAttribute('aria-label',on?'Menyuni kengaytirish':'Menyuni yig‘ish');try{localStorage.setItem('qp-sidebar',on?'compact':'full')}catch(e){}}
+let compact=false;try{compact=localStorage.getItem('qp-sidebar')==='compact'}catch(e){}setCompactSidebar(compact);
+$('collapseSidebar').addEventListener('click',()=>setCompactSidebar(!document.documentElement.classList.contains('qp-compact-sidebar')));
+function syncConnection(){const online=navigator.onLine;const el=$('networkState');el.classList.toggle('offline',!online);el.textContent=online?'Internet ulangan':'Internet uzilgan'}
+window.addEventListener('online',syncConnection);window.addEventListener('offline',syncConnection);syncConnection();
 const themeBtn=$('themeToggle');
 function applyTheme(theme){document.documentElement.dataset.theme=theme;if(themeBtn){themeBtn.textContent=theme==='dark'?'Yorug‘':'Tungi';themeBtn.setAttribute('aria-pressed',String(theme==='dark'))}}
 let initialTheme='light';try{initialTheme=localStorage.getItem('qp-theme')==='dark'?'dark':'light'}catch(e){}applyTheme(initialTheme);
