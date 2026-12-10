@@ -58,7 +58,7 @@ function quickWorkspace(){
  ];
  return '<section class="quick-panel"><div class="quick-title"><h2>Tezkor amallar</h2><span>Kundalik ishlar bir bosishda</span></div><div class="quick-grid">'+tiles.filter(x=>x[4].includes(user.role)).map(([cmd,icon,label,desc])=>'<button type="button" class="quick-card" data-action="'+esc(cmd)+'"><span class="quick-icon">'+ico(icon,21)+'</span><span class="quick-copy"><b>'+esc(label)+'</b><small>'+esc(desc)+'</small></span></button>').join('')+'</div></section>';
 }
-function menu(){
+function allowedPages(){
  const rolePages={
    finance:['owner','manager','cashier','accountant'],
    expenses:['owner','manager','accountant'],
@@ -68,10 +68,29 @@ function menu(){
    telegram:['owner','manager'],
    cameras:['owner','manager'],dispatch13:['owner','manager','warehouse','cashier','courier','accountant'],plan13:['owner','manager','warehouse','baker'],shifts13:['owner','manager','cashier','accountant'],debts13:['owner','manager','cashier','accountant'],suppliers13:['owner','manager','warehouse','accountant'],piece13:['owner','manager','accountant'],profit13:['owner','manager','accountant'],reports13:['owner','manager','accountant'],alerts13:['owner','manager']
  };
- const items=navItems.filter(x=>user.role==='superadmin'?x[0]==='admin':x[0]!=='admin'&&(!rolePages[x[0]]||rolePages[x[0]].includes(user.role)));
- $('nav').innerHTML=items.map(x=>(x[3]?'<div class="group">'+x[3]+'</div>':'')+'<button data-nav="'+x[0]+'" class="'+(x[0]===section?'active':'')+'"><i>'+ico(x[1],19)+'</i>'+x[2]+'</button>').join('')
+
+ return navItems.filter(x=>user.role==='superadmin'?x[0]==='admin':x[0]!=='admin'&&(!rolePages[x[0]]||rolePages[x[0]].includes(user.role)));
 }
-async function show(to){section=to;$('pageTitle').textContent=names[to];$('sectionLabel').textContent=names[to];menu();$('sidebar').classList.remove('visible');$('backdrop')?.classList.remove('visible');$('view').innerHTML='<div class="placeholder">Yuklanmoqda...</div>';try{await render()}catch(e){$('view').innerHTML='<div class="panel"><div class="placeholder">'+esc(e.message)+'</div></div>';toast(e.message,true)}}
+const qpGroups=[
+ ['ASOSIY',['dashboard']],
+ ['ISHLAB CHIQARISH',['plan13','batches','products','ingredients','quality','waste13','suppliers13']],
+ ['SAVDO VA TARQATISH',['orders','customers','dispatch13','deliveries','finance','shifts13','debts13']],
+ ['JAMOA VA MOLIYA',['expenses','staff','tasks','salaries','piece13','profit13']],
+ ['NAZORAT VA SOZLAMALAR',['reports13','insights','alerts13','telegram','cameras','audit','admin']]
+];
+function menu(){
+ const items=allowedPages(),lookup=new Map(items.map(x=>[x[0],x]));
+ $('nav').innerHTML=qpGroups.map(([label,keys])=>{const rows=keys.map(k=>lookup.get(k)).filter(Boolean);if(!rows.length)return '';return '<div class="group">'+esc(label)+'</div>'+rows.map(x=>'<button data-nav="'+x[0]+'" class="'+(x[0]===section?'active':'')+'" '+(x[0]===section?'aria-current="page"':'')+'><i>'+ico(x[1],19)+'</i><span>'+esc(x[2])+'</span></button>').join('')}).join('');
+ const mobile=$('mobileNav');if(mobile){const ids=['dashboard','orders','batches','finance','staff','admin'];const rows=ids.map(k=>lookup.get(k)).filter(Boolean).slice(0,5);mobile.innerHTML=rows.map(x=>'<button data-nav="'+x[0]+'" class="'+(section===x[0]?'active':'')+'">'+ico(x[1],20)+'<span>'+esc(({dashboard:'Asosiy',orders:'Buyurtma',batches:'Ishlab chiqarish',finance:'Kassa',staff:'Jamoa',admin:'Admin'})[x[0]]||x[2])+'</span></button>').join('')+'<button data-more="1">'+ico('menu',20)+'<span>Menyu</span></button>'}
+}
+function searchPages(){
+ const input=$('pageSearch'),list=$('searchResults');const q=input.value.trim().toLocaleLowerCase('uz');
+ const results=allowedPages().filter(x=>!q||x[2].toLocaleLowerCase('uz').includes(q));
+ list.replaceChildren();for(const x of results){const b=document.createElement('button');b.type='button';b.className='search-result';b.textContent=x[2];b.onclick=()=>{$('searchDialog').close();show(x[0])};list.append(b)}
+ if(!results.length){const empty=document.createElement('p');empty.className='placeholder';empty.textContent='Mos bo‘lim topilmadi';list.append(empty)}
+}
+function openPageSearch(){if(!user)return;const dialog=$('searchDialog');if(dialog.open)return;$('pageSearch').value='';searchPages();dialog.showModal();$('pageSearch').focus()}
+async function show(to){if(!allowedPages().some(x=>x[0]===to)){toast('Bu bo‘lim uchun ruxsat yo‘q',true);return}section=to;$('pageTitle').textContent=names[to];$('sectionLabel').textContent=names[to];menu();$('sidebar').classList.remove('visible');$('backdrop')?.classList.remove('visible');$('view').innerHTML='<div class="placeholder">Yuklanmoqda...</div>';try{await render()}catch(e){$('view').innerHTML='<div class="panel"><div class="placeholder">'+esc(e.message)+'</div></div>';toast(e.message,true)}}
 async function render(){let body='';switch(section){
 
  case 'dispatch13':{
@@ -88,7 +107,7 @@ async function render(){let body='';switch(section){
  case 'reports13':{const d=await api('/api/v13/reports');body=head('CSV / Excel / PDF hisobotlar','')+panel('Hisobotlarni yuklash','Haqiqiy bazadagi yozuvlar',table(['BO‘LIM','YOZUVLAR','CSV','EXCEL','PDF'],Object.entries(d).map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+v+'</td>'+['csv','xlsx','pdf'].map(t=>'<td><a class="secondary smallbtn" href="/api/v13/reports/export/'+encodeURIComponent(k)+'?format='+t+'">'+t.toUpperCase()+'</a></td>').join('')+'</tr>')));break}
  case 'alerts13':{const d=await api('/api/v13/alerts');body=head('Smart ogohlantirishlar',action('Telegramga yuborish','alerts13-send'))+panel('Xavf va eslatmalar','Xomashyo, buyurtma, qarz muddati',table(['TURI','XABAR'],d.items.map(x=>'<tr><td>'+badge(x.kind)+'</td><td>'+esc(x.message)+'</td></tr>')));break}
 
- case 'dashboard':{let d=await get('dashboard','/api/dashboard');let insights=await get('insights','/api/insights');body='<div class="welcome"><div><div class="eyebrow">BIZNESINGIZ · BIR QADAM OLDINDA</div><h2>Xayrli kun, '+esc(friendlyUser())+'! 👋</h2><p>Ishlab chiqarish va savdolaringiz holati bir qarashda.</p></div>'+(['owner','manager','cashier'].includes(user.role)?action('Buyurtma olish +','order-create','secondary'):'')+'</div>'+quickWorkspace()+'<div class="stat-grid">'+stat('Jami buyurtmalar',fmt(d.orders),'Barcha davr','▤')+stat('Kutilayotgan',fmt(d.pending_orders),'Bajarilmagan buyurtmalar','◷')+stat('Yakunlangan yetkazmalar',fmt(d.deliveries_completed),'Muvaffaqiyatli','➚')+stat('Yetkazilgan savdo',som(d.delivered_sales),'Barcha davr tushumi emas','▣')+'</div><div class="grid2">'+panel('Ishlab chiqarish ko‘rsatkichlari','Joriy sexdagi asosiy ma’lumotlar','<div class="item-list">'+[['Tayyor mahsulot turlari',d.products,'▦'],['Retsept xomashyolari',d.ingredients,'◈'],['Ishlab chiqarish partiyalari',d.batches,'♨'],['Mijozlar bazasi',d.customers,'♙']].map(x=>'<div class="item"><span>'+x[2]+'</span><div><b>'+x[0]+'</b><p>Joriy sex</p></div><small>'+fmt(x[1])+'</small></div>').join('')+'</div>')+panel('Aqlli ogohlantirishlar','Real ma’lumotlar asosidagi qoidalar','<div class="panel-body">'+(insights.alerts.length?insights.alerts.slice(0,5).map(x=>'<div class="insight"><strong>'+esc(x.title)+'</strong><p>'+esc(x.description)+'</p></div>').join(''):'<div class="placeholder">Hozircha ogohlantirish yo‘q</div>')+'</div>')+'</div>';break}
+ case 'dashboard':{let d=await get('dashboard','/api/dashboard');let insights=await get('insights','/api/insights').catch(()=>({alerts:[]}));body='<div class="welcome"><div><div class="eyebrow">BIZNESINGIZ · BIR QADAM OLDINDA</div><h2>Xayrli kun, '+esc(friendlyUser())+'! 👋</h2><p>Ishlab chiqarish va savdolaringiz holati bir qarashda.</p></div>'+(['owner','manager','cashier'].includes(user.role)?action('Buyurtma olish +','order-create','secondary'):'')+'</div>'+quickWorkspace()+'<div class="stat-grid">'+stat('Jami buyurtmalar',fmt(d.orders),'Barcha davr','▤')+stat('Kutilayotgan',fmt(d.pending_orders),'Bajarilmagan buyurtmalar','◷')+stat('Yakunlangan yetkazmalar',fmt(d.deliveries_completed),'Muvaffaqiyatli','➚')+stat('Yetkazilgan savdo',som(d.delivered_sales),'Barcha davr tushumi emas','▣')+'</div><div class="grid2">'+panel('Ishlab chiqarish ko‘rsatkichlari','Joriy sexdagi asosiy ma’lumotlar','<div class="item-list">'+[['Tayyor mahsulot turlari',d.products,'▦'],['Retsept xomashyolari',d.ingredients,'◈'],['Ishlab chiqarish partiyalari',d.batches,'♨'],['Mijozlar bazasi',d.customers,'♙']].map(x=>'<div class="item"><span>'+x[2]+'</span><div><b>'+x[0]+'</b><p>Joriy sex</p></div><small>'+fmt(x[1])+'</small></div>').join('')+'</div>')+panel('Aqlli ogohlantirishlar','Real ma’lumotlar asosidagi qoidalar','<div class="panel-body">'+(insights.alerts.length?insights.alerts.slice(0,5).map(x=>'<div class="insight"><strong>'+esc(x.title)+'</strong><p>'+esc(x.description)+'</p></div>').join(''):'<div class="placeholder">Hozircha ogohlantirish yo‘q</div>')+'</div>')+'</div>';break}
  case 'ingredients':{const list=await get('ingredients','/api/ingredients');body=head('Xomashyo ro‘yxati',action('+ Xomashyo qo‘shish','ingredient-create'))+panel('Ombordagi masalliqlar','Qoldiq va kirim narxlari, barcha harakatlar serverda qayd etiladi',table(['XOMASHYO','QOLDIQ','MINIMUM','NARX','AMAL'],list.map(x=>'<tr><td><strong>'+esc(x.name)+'</strong></td><td>'+fmt(x.stock)+' '+esc(x.unit)+'</td><td>'+fmt(x.min_stock)+'</td><td>'+som(x.cost_per_unit)+' / '+esc(x.unit)+'</td><td><button class="secondary smallbtn" data-action="ingredient-restock" data-id="'+x.id+'">Kirim +</button></td></tr>')));break}
  case 'products':{const [list]=await Promise.all([get('products','/api/products'),get('ingredients','/api/ingredients')]);body=head('Mahsulotlar va retseptlar',action('+ Yangi pishiriq','product-create'))+panel('Mahsulot katalogi','Bir dona uchun retsept va ishlab chiqarish tannarxi',table(['MAHSULOT','KOD','NARX','QOLDIQ','YAROQLILIK','RETSEPT'],list.map(x=>'<tr><td><strong>'+esc(x.name)+'</strong></td><td>'+esc(x.sku)+'</td><td>'+som(x.price)+'</td><td>'+fmt(x.stock)+' ta</td><td>'+x.shelf_life_days+' kun</td><td><button class="secondary smallbtn" data-action="recipe-show" data-id="'+x.id+'">Retsept ◈</button></td></tr>')));break}
  case 'batches':{const [list,prods]=await Promise.all([get('batches','/api/batches'),get('products','/api/products')]);const pm=Object.fromEntries(prods.map(x=>[x.id,x.name]));body=head('Ishlab chiqarish partiyalari',action('+ Partiya rejalash','batch-create'))+panel('Sex ish jarayoni','Xomashyo faqat tayyorlash tasdiqlanganda chiqim qilinadi',table(['PARTIYA','MAHSULOT','MIQDOR','TANNARX','YAROQLILIK','HOLAT / AMAL'],list.map(x=>'<tr><td><strong>'+esc(x.lot_code)+'</strong></td><td>'+esc(pm[x.product_id]||'—')+'</td><td>'+x.qty+' ta</td><td>'+som(x.cost_total)+'</td><td>'+dt(x.expiry_at)+'</td><td>'+badge(x.status)+' <button class="secondary smallbtn" data-action="label13-print" data-id="'+x.id+'">QR Etiketka</button> '+(x.status==='planned'?'<button class="primary smallbtn" data-action="batch-complete" data-id="'+x.id+'">Tayyorlandi ✓</button>':'')+'</td></tr>')));break}
@@ -149,7 +168,7 @@ async function render(){let body='';switch(section){
        stat('Oydagi pul chiqimi',som(e.cash_out),'Xarajatlar va maoshlar',ico('wallet'))+'</div>';
    }catch(err){console.warn('Xarajatlar xulosasini yuklashda xato:',err.message)}
  }
- $('view').innerHTML=body}
+ $('view').innerHTML=body;enhanceTables()}
 
 
 const forms={
@@ -252,6 +271,22 @@ $('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').hidd
 $('logout').onclick=async()=>{try{await api('/api/auth/logout',{method:'POST'})}catch(e){}location.reload()};
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='';const values=Object.fromEntries(new FormData(e.target).entries());try{await send('/api/auth/login',values);await boot()}catch(err){$('loginError').textContent=err.message}});
 async function boot(){try{user=await api('/api/auth/me');$('login').style.display='none';$('shell').hidden=false;$('tenantName').textContent=user.tenant_name;$('username').textContent=user.full_name;$('userrole').textContent=user.role;$('avatar').textContent=user.full_name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();$('today').textContent=new Date().toLocaleDateString('uz-UZ',{year:'numeric',month:'long',day:'numeric'});await show(user.role==='superadmin'?'admin':'dashboard')}catch(e){$('shell').hidden=true;$('login').style.display='grid'}}
+function enhanceTables(){
+ for(const wrap of $('view').querySelectorAll('.table-scroll')){
+  const rows=Array.from(wrap.querySelectorAll('tbody tr')).filter(r=>!r.querySelector('.placeholder'));
+  if(rows.length<5)continue;
+  const tools=document.createElement('div');tools.className='table-tools';
+  const input=document.createElement('input');input.type='search';input.placeholder='Jadvaldan qidirish…';input.setAttribute('aria-label','Jadvaldan qidirish');
+  const count=document.createElement('span');count.className='table-count';
+  function filter(){const q=input.value.trim().toLocaleLowerCase('uz');let n=0;for(const r of rows){const ok=!q||r.textContent.toLocaleLowerCase('uz').includes(q);r.hidden=!ok;if(ok)n++}count.textContent=n+' / '+rows.length+' ta yozuv'}
+  input.addEventListener('input',filter);tools.append(input,count);wrap.before(tools);filter();
+ }
+}
+$('searchBtn').addEventListener('click',openPageSearch);
+$('pageSearch').addEventListener('input',searchPages);
+$('closeSearch').onclick=()=>$('searchDialog').close();
+document.addEventListener('keydown',e=>{if(user&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPageSearch()}});
+$('mobileNav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.more){$('sidebar').classList.add('visible');$('backdrop').classList.add('visible')}else if(b.dataset.nav)show(b.dataset.nav)});
 const themeBtn=$('themeToggle');
 function applyTheme(theme){document.documentElement.dataset.theme=theme;if(themeBtn){themeBtn.textContent=theme==='dark'?'Yorug‘':'Tungi';themeBtn.setAttribute('aria-pressed',String(theme==='dark'))}}
 let initialTheme='light';try{initialTheme=localStorage.getItem('qp-theme')==='dark'?'dark':'light'}catch(e){}applyTheme(initialTheme);
