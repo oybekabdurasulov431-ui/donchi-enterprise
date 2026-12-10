@@ -138,3 +138,47 @@ def install(app):
             if d.product_id in rows:
                 rows[d.product_id]["distributed"]+=d.qty;rows[d.product_id]["returned"]+=d.returned_qty;rows[d.product_id]["sold"]+=d.sold_qty
         return sorted(rows.values(),key=lambda x:x["name"].lower())
+
+    @app.get("/api/v30/daily")
+    def daily(day:date|None=None,user=Depends(tenant_user),db:Session=Depends(get_db)):
+        allowed(user,"owner","manager","accountant")
+        t=user.tenant_id
+        day=day or datetime.now(TZ).date()
+        start=datetime.combine(day,datetime.min.time(),TZ).astimezone(timezone.utc)
+        end=start+timedelta(days=1)
+        def records(model,field):
+            return db.scalars(select(model).where(model.tenant_id==t,field>=start,field<end)).all()
+        deliveries=records(m.Delivery,m.Delivery.delivered_at)
+        sales=sum(o.qty*o.unit_price for d in deliveries if d.status=="delivered" and (o:=db.get(m.Order,d.order_id)) is not None and o.tenant_id==t and o.status=="delivered")
+        events=records(m.DispatchEvent,m.DispatchEvent.created_at)
+        dispatch_sales=sum(e.amount for e in events if e.kind=="sold")
+        returns=sum(x.amount for x in records(m.ReturnRecord,m.ReturnRecord.created_at))
+        payments=records(m.Payment,m.Payment.created_at)
+        refunds=records(m.Refund,m.Refund.created_at)
+        expenses=db.scalars(select(m.Expense).where(m.Expense.tenant_id==t,m.Expense.spent_on==day.isoformat())).all()
+        wages=sum(x.amount for x in records(m.SalaryPayment,m.SalaryPayment.created_at))
+        batches=records(m.Batch,m.Batch.completed_at)
+        waste=records(m.Waste,m.Waste.created_at)
+        return dict(day=day.isoformat(),sales=sales,dispatch_sales=dispatch_sales,returns=returns,net_sales=sales+dispatch_sales-returns,
+                    cash=sum(x.amount for x in payments if x.method=="cash"),card=sum(x.amount for x in payments if x.method=="card"),
+                    transfer=sum(x.amount for x in payments if x.method=="transfer"),dispatch_paid=sum(e.amount for e in events if e.kind=="paid"),
+                    refunds=sum(x.amount for x in refunds),expenses=sum(e.amount for e in expenses),salary_paid=wages,
+                    production_material_cost=sum(x.cost_total for x in batches if x.status=="completed"),produced=sum(x.qty for x in batches if x.status=="completed"),
+                    waste_estimated=sum(x.estimated_loss for x in waste),new_orders=len(records(m.Order,m.Order.created_at)),
+                    note="Savdo va pul tushumi alohida. Ishlab chiqarilgan mahsulot tannarxi sotilgan mahsulot tannarxi emas. Oylik to‘lovi va xarajatlar takrorlanishi mumkin; shu sabab sof foyda avtomatik e’lon qilinmaydi.")
+
+    @app.get("/api/v30/notices")
+    def notices(user=Depends(tenant_user),db:Session=Depends(get_db)):
+        allowed(user,"owner","manager","accountant")
+        now=datetime.now(TZ);day=now.date()
+        t=user.tenant_id
+        items=[]
+        for x in db.scalars(select(m.Ingredient).where(m.Ingredient.tenant_id==t,m.Ingredient.stock<=m.Ingredient.min_stock)):
+            items.append({"kind":"stock","title":x.name+" kam qoldi","description":str(x.stock)+" "+x.unit})
+        for x in db.scalars(select(m.Order).where(m.Order.tenant_id==t,m.Order.status=="new").order_by(m.Order.created_at.desc()).limit(30)):
+            items.append({"kind":"order","title":"Yangi buyurtma #"+x.id[:8],"description":str(x.qty)+" dona"})
+        # The daily report becomes visible at 20:00 local time, including after server restart.
+        report_day=day if now.hour>=20 else day-timedelta(days=1)
+        report=daily(report_day,user,db)
+        items.insert(0,{"kind":"daily","title":report_day.isoformat()+" · 20:00 hisobot","description":"Savdo: "+str(report["net_sales"])+" so‘m; xarajat: "+str(report["expenses"])+" so‘m; yangi buyurtma: "+str(report["new_orders"])})
+        return {"items":items,"report":report,"note":"Saytdagi hisobot ochilganda yangilanadi; tashqi push yoki Telegram jo‘natmasi emas."}
