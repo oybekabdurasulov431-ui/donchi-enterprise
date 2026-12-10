@@ -1,4 +1,4 @@
-"""QANDOLAT PRO Enterprise 1.0 — bakery factory multi-tenant MVP.
+"""UNUM Enterprise 1.0 — bakery factory multi-tenant MVP.
 
 Operational controls are explicit; this MVP is not a certified bookkeeping,
 food-safety, payroll, or external AI service.
@@ -38,7 +38,7 @@ async def lifespan(_app):
                 save(db)
     yield
 
-app = FastAPI(title='QANDOLAT PRO Enterprise 4.0', version='4.0.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
+app = FastAPI(title='UNUM Enterprise 4.0', version='4.0.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
 STATIC = Path(__file__).parent / 'static'
 COOKIE = 'qandolat_session'
 ROLES = {'owner','manager','baker','warehouse','cashier','courier','accountant'}
@@ -934,18 +934,19 @@ from functools import lru_cache
 import math,struct,zlib
 @lru_cache(maxsize=3)
 def qp_icon_png(size):
-    def chunk(kind,data):
-        return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
-    rows=[]
-    for y in range(size):
-        row=bytearray([0])
-        for x in range(size):
-            u=(x+.5)/size;v=(y+.5)/size
-            circle=abs(math.hypot(u-.47,v-.45)-.21)<.038
-            tail=.57<u<.76 and .57<v<.76 and abs(u-v)<.048
-            row.extend((255,255,255) if circle or tail else (8,120,88))
-        rows.append(bytes(row))
-    return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"".join(rows)))+chunk(b"IEND",b"")
+    from PIL import Image, ImageDraw
+    from io import BytesIO
+    image=Image.new("RGB",(size*2,size*2),"#fffdf7")
+    draw=ImageDraw.Draw(image)
+    scale=size*2/120
+    groups=[(["9,17 10,67 13,78 20,87 28,82 41,77 37,76 33,72 29,65 29,21 28,19 25,17","87,17 72,17 69,18 67,20 67,62 65,68 62,73 70,70 76,67 83,62 85,58 87,53","87,61 83,68 75,74 66,79 45,85 36,90 30,95 40,99 50,100 60,98 69,94 76,88 82,80 86,70"],"#075332"),(["87,53 85,58 82,63 74,70 63,74 36,81 28,84 21,89 30,95 36,90 43,86 66,78 74,75 79,71 85,65 87,61","34,49 33,54 35,59 37,62 45,67 46,76 47,76 47,62 45,57 42,54","63,49 54,54 51,57 49,63 49,75 50,75 51,67 59,62 61,59 63,54","48,6 44,12 43,18 44,22 48,27 52,21 53,15 52,11","34,34 34,41 36,46 38,48 44,51 47,55 47,47 45,42 42,39","63,34 55,39 51,42 49,46 49,55 52,51 58,48 61,45 63,40","62,20 54,25 51,28 49,32 49,41 52,37 59,33 61,31 62,26","34,20 34,26 35,30 38,33 45,37 47,41 47,32 45,28 43,25"],"#d7a13b")]
+    for shapes,color in groups:
+        for shape in shapes:
+            coords=[tuple(map(int,p.split(","))) for p in shape.split()]
+            draw.polygon([((x+12)*scale,(y+7)*scale) for x,y in coords],fill=color)
+    image=image.resize((size,size),Image.Resampling.LANCZOS)
+    output=BytesIO();image.save(output,format="PNG")
+    return output.getvalue()
 @app.get('/icons/{size}.png',include_in_schema=False)
 def install_icon(size:int):
     if size not in (180,192,512):fail(404,'Icon topilmadi')
