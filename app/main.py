@@ -918,4 +918,7 @@ install_workday(app)
 from .receipts21 import install as install_receipts21
 install_receipts21(app)
 
+from .business30 import install as install_business30
+install_business30(app)
+
 app.mount('/static',StaticFiles(directory=STATIC),name='static')
