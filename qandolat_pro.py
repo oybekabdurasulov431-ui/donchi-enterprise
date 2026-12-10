@@ -172,3 +172,53 @@ def install(app):
                json.dumps({"materials":materials,"expenses":payload.model_dump()},ensure_ascii=False),now(),pid,sid,bid))
             audit(db,sid,user,"QP3_PRODUCTION_COMPLETED",{"id":pid,"total_cost":costs["total_cost"]})
         return {"ok":True,"id":pid,**costs}
+
+
+    @app.get("/api/v31/qandolat/reports")
+    def reports(request:Request, day:date|None=None,user=Depends(get_user)):
+        from datetime import timedelta, timezone
+        from server import features_for
+        day=day or datetime.now(TZ).date()
+        start=datetime.combine(day,datetime.min.time(),TZ).astimezone(timezone.utc).isoformat()
+        end=datetime.combine(day+timedelta(days=1),datetime.min.time(),TZ).astimezone(timezone.utc).isoformat()
+        with connection() as db:
+            sid,bid=scope(db,request,user)
+            flags=features_for(db,sid)
+            cfg=sector_config(db,sid)
+            result={"day":day.isoformat(),"scope":"store","shops":[],"returns":[],"deliveries":[],"profit":None}
+            if flags.get("debts") and flags.get("crm"):
+                result["shops"]=allrows(db,"""SELECT c.id,c.name,c.phone,c.address,
+                    COALESCE((SELECT SUM(s.debt) FROM sales s WHERE s.store_id=c.store_id AND s.customer_id=c.id AND NOT EXISTS(SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=s.id)),0) AS issued,
+                    COALESCE((SELECT SUM(p.amount) FROM debt_payments p WHERE p.store_id=c.store_id AND p.customer_id=c.id),0) AS paid,
+                    COALESCE((SELECT SUM(r.credit_reduction) FROM sale_returns r WHERE r.store_id=c.store_id AND r.customer_id=c.id AND NOT EXISTS(SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=r.sale_id)),0) AS returned
+                    FROM customers c WHERE c.store_id=? AND c.customer_type='shop' AND c.active=1 ORDER BY c.name,c.id LIMIT 200""",(sid,))
+                for c in result["shops"]: c["remaining"]=round(c["issued"]-c["paid"]-c["returned"],2)
+            if flags.get("returns"):
+                result["returns"]=allrows(db,"""SELECT r.id,r.created_at,c.name AS customer_name,si.name AS product_name,
+                    ri.qty,ri.price,ri.cost,ri.qty*ri.price AS returned_value,ri.qty*ri.cost AS returned_cost
+                    FROM return_items ri JOIN sale_returns r ON r.id=ri.return_id
+                    JOIN sale_items si ON si.id=ri.sale_item_id JOIN sales s ON s.id=r.sale_id
+                    LEFT JOIN customers c ON c.id=r.customer_id AND c.store_id=r.store_id
+                    WHERE r.store_id=? AND s.store_id=? AND r.created_at>=? AND r.created_at<?
+                    AND NOT EXISTS(SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=r.sale_id)
+                    ORDER BY r.created_at DESC LIMIT 300""",(sid,sid,start,end))
+            if flags.get("delivery") and cfg["features"].get("sector_delivery"):
+                result["deliveries"]=allrows(db,"""SELECT d.id,d.destination,d.driver,d.status,d.sale_id,d.fee,d.created_at,
+                    c.name AS customer_name FROM deliveries d LEFT JOIN customers c ON c.id=d.customer_id AND c.store_id=d.store_id
+                    WHERE d.store_id=? AND d.created_at>=? AND d.created_at<? ORDER BY d.created_at DESC LIMIT 200""",(sid,start,end))
+            if flags.get("finance") and flags.get("analytics"):
+                def amount(sql): return round(float(onerow(db,sql,(sid,start,end))["amount"] or 0),2)
+                sales=amount("""SELECT COALESCE(SUM(s.subtotal),0) AS amount FROM sales s
+                    WHERE s.store_id=? AND s.created_at>=? AND s.created_at<? AND NOT EXISTS(SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=s.id)""")
+                returned=amount("""SELECT COALESCE(SUM(r.total),0) AS amount FROM sale_returns r
+                    WHERE r.store_id=? AND r.created_at>=? AND r.created_at<? AND NOT EXISTS(SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=r.sale_id)""")
+                sold_cost=amount("""SELECT COALESCE(SUM(si.qty*si.cost),0) AS amount FROM sale_items si JOIN sales s ON s.id=si.sale_id
+                    WHERE s.store_id=? AND s.created_at>=? AND s.created_at<? AND NOT EXISTS(SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=s.id)""")
+                returned_cost=amount("""SELECT COALESCE(SUM(ri.qty*ri.cost),0) AS amount FROM return_items ri JOIN sale_returns r ON r.id=ri.return_id
+                    WHERE r.store_id=? AND r.created_at>=? AND r.created_at<? AND NOT EXISTS(SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=r.sale_id)""")
+                expenses=amount("SELECT COALESCE(SUM(amount),0) AS amount FROM expenses WHERE store_id=? AND created_at>=? AND created_at<?")
+                result["profit"]={"sales":sales,"returns":returned,"net_sales":round(sales-returned,2),
+                    "net_cost":round(sold_cost-returned_cost,2),"expenses":expenses,
+                    "net_profit":round(sales-returned-sold_cost+returned_cost-expenses,2),
+                    "note":"Tayyor mahsulot tannarxidagi ishlab chiqarish xarajatlarini umumiy xarajatlarda takrorlamang. Qaytgan tovar qayta omborga kiradi; yaroqsiz tovar chiqimi alohida rasmiylashtiriladi."}
+            return result
