@@ -3,6 +3,7 @@ All amounts integer UZS. Dispatch is separate from ordinary orders to prevent
 stock or debt being counted twice. Not certified accounting or fiscal receipts.
 """
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from io import BytesIO
 import csv, io, os, json
 from urllib.request import Request as URLRequest, urlopen
@@ -217,7 +218,7 @@ def install(app):
         orders=db.scalars(select(m.Order).where(m.Order.tenant_id==t,m.Order.status.in_(['new','ready']))).all()
         lines={}
         for o in orders:
-            if o.requested_for and o.requested_for.date()==on:
+            if o.requested_for and (o.requested_for if o.requested_for.tzinfo else o.requested_for.replace(tzinfo=timezone.utc)).astimezone(ZoneInfo('Asia/Tashkent')).date()==on:
                 lines[o.product_id]=lines.get(o.product_id,0)+o.qty
         result=[];needs={}
         for pid,qty in lines.items():
