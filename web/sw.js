@@ -1,6 +1,9 @@
 /* MEZON safe offline shell; no auth API responses or user data cached. */
-const CACHE='mezon-enterprise-workspace-icon-20261209-v12';
+const CACHE='mezon-enterprise-separated-20261210-v13';
 const SHELL=[
+  '/sector-ui.js?v=mezon-separated-20261210',
+  '/superadmin6.js?v=mezon-separated-20261210',
+  '/app.js?v=mezon-separated-20261210',
   '/icon.svg?v=mezon-icon-20261209',
   '/manifest.webmanifest?v=mezon-icon-20261209',
   '/mezon4.js?v=workforce-pro-20261208',
