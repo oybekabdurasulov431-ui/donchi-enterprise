@@ -239,7 +239,7 @@ def me(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.get('/api/health')
 def health(db:Session=Depends(get_db)):
     db.execute(select(func.count(m.User.id))).scalar()
-    return {'ok':True,'service':'QANDOLAT PRO','version':'1.2.0'}
+    return {'ok':True,'service':'QANDOLAT PRO','version':'2.0.0'}
 
 
 @app.post('/api/admin/tenants')
@@ -901,7 +901,10 @@ def telegram_summary(user=Depends(tenant_user),db:Session=Depends(get_db)):
 
 
 @app.get('/')
-def index():return FileResponse(STATIC/'index.html')
+def index():return FileResponse(STATIC/'index.html',headers={'Cache-Control':'no-cache'})
+
+@app.get('/sw.js',include_in_schema=False)
+def service_worker():return FileResponse(STATIC/'sw.js',media_type='application/javascript',headers={'Cache-Control':'no-cache','Service-Worker-Allowed':'/'})
 
 
 from .features13 import install as install_13
