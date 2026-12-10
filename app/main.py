@@ -95,7 +95,7 @@ def allowed(user, *roles):
 
 
 def tenant_user(user=Depends(required_user)):
-    if not user.tenant_id: fail(403,'Super Admin sex ma’lumotlariga bevosita kira olmaydi')
+    if not user.tenant_id or user.role=='shop_viewer': fail(403,'Bu kabinetga ruxsat yo‘q')
     return user
 
 
@@ -924,6 +924,10 @@ from .business30 import install as install_business30
 install_business30(app)
 from .billing40 import install as install_billing40, trial as subscription_trial, check_access as check_subscription_access
 install_billing40(app)
+from .mobile50 import install as install_mobile50
+install_mobile50(app)
+from .control60 import install as install_control60
+install_control60(app)
 
 # Portable PNG icons for iOS, Android and desktop installation.
 from functools import lru_cache
