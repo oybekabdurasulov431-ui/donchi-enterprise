@@ -126,5 +126,5 @@ def install(app):
             late=[delay_minutes(x.entered,p.start if p else "08:00") for x in er if x.work_date in {d.isoformat() for d in scheduled} and x.entered]
             paid=sum(x.amount for x in db.scalars(select(m.SalaryPayment).where(m.SalaryPayment.tenant_id==t,m.SalaryPayment.user_id==e.id,m.SalaryPayment.period==month)))
             preview=calculate_preview(salaries.get(e.id,0),len(scheduled),unpaid,late,p.late_rate if p else 10000)
-            result.append({"id":e.id,"name":e.full_name,"role":e.role,"profile":asdict(p) if p else None,"preview":preview,"paid":paid,"unrecorded":pending,"today":asdict(lookup[today.isoformat()]) if today.isoformat() in lookup else None})
+            result.append({"id":e.id,"name":e.full_name,"role":e.role,"profile":asdict(p) if p else None,"preview":preview if user.role in ("owner","accountant") else None,"paid":paid if user.role in ("owner","accountant") else None,"unrecorded":pending,"today":asdict(lookup[today.isoformat()]) if today.isoformat() in lookup else None})
         return {"month":month,"today":today.isoformat(),"employees":result,"logs":[asdict(x) for x in rows],"note":"Tasdiqlangan to‘lanmaydigan kunlar hisoblanadi. Qaydi yo‘q kunlarni rahbar tekshiradi. Kechikish summasi avtomatik ushlanmaydi."}
