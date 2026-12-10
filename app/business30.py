@@ -1,0 +1,140 @@
+"""QANDOLAT 3.0 additive POS and operational views. All mutations share the existing order ledger."""
+import json
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+from uuid import UUID
+from fastapi import Depends
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Text, UniqueConstraint, select
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from .db import Base, get_db
+from . import models as m
+
+TZ=ZoneInfo("Asia/Tashkent")
+
+class PosReceipt(Base):
+    __tablename__="qp30_pos_receipts"
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    request_key:Mapped[str]=mapped_column(String(36))
+    request_json:Mapped[str]=mapped_column(Text)
+    receipt_json:Mapped[str]=mapped_column(Text)
+    __table_args__=(UniqueConstraint("tenant_id","request_key"),)
+
+class PosLine(BaseModel):
+    product_id:str=Field(min_length=1,max_length=36)
+    qty:int=Field(gt=0,le=100000)
+    unit_price:int=Field(ge=0,le=100000000)
+
+class PosInput(BaseModel):
+    request_key:UUID
+    customer_id:str=Field(min_length=1,max_length=36)
+    lines:list[PosLine]=Field(min_length=1,max_length=100)
+    cash:int=Field(0,ge=0,le=1000000000000)
+    card:int=Field(0,ge=0,le=1000000000000)
+
+def allocate(lines, cash, card):
+    total=sum(x.qty*x.unit_price for x in lines)
+    if cash+card>total:raise ValueError("To‘lov savdo summasidan oshdi")
+    result=[]
+    for x in lines:
+        value=x.qty*x.unit_price
+        a=min(cash,value);cash-=a
+        b=min(card,value-a);card-=b
+        result.append((a,b))
+    return result
+
+def local_day(value):
+    if value is None:return None
+    if value.tzinfo is None:value=value.replace(tzinfo=timezone.utc)
+    return value.astimezone(TZ).date()
+
+def install(app):
+    from .main import tenant_user, allowed, own, uid, save, fail, make_audit, order_balance, asdict
+    from .features13 import record_cash_movement
+    @app.post("/api/v30/pos")
+    def sell(p:PosInput,user=Depends(tenant_user),db:Session=Depends(get_db)):
+        allowed(user,"owner","manager","cashier")
+        t=user.tenant_id
+        # Serialize duplicate request keys for the same tenant; do not touch old data.
+        tenant=db.scalar(select(m.Tenant).where(m.Tenant.id==t).with_for_update())
+        key=str(p.request_key); request=p.model_dump_json()
+        previous=db.scalar(select(PosReceipt).where(PosReceipt.tenant_id==t,PosReceipt.request_key==key))
+        if previous:
+            if previous.request_json!=request:fail(409,"Savdo so‘rovi o‘zgargan")
+            return json.loads(previous.receipt_json)
+        customer=own(db,m.Customer,p.customer_id,t)
+        if len({x.product_id for x in p.lines})!=len(p.lines):fail(422,"Bir mahsulotni bitta qatorda kiriting")
+        try:payments=allocate(p.lines,p.cash,p.card)
+        except ValueError as exc:fail(422,str(exc))
+        products={pid:own(db,m.Product,pid,t,True) for pid in sorted(x.product_id for x in p.lines)}
+        for x in p.lines:
+            if products[x.product_id].stock+0.00001<x.qty:fail(409,products[x.product_id].name+": qoldiq yetarli emas")
+        stamp=datetime.now(timezone.utc)
+        rid=uid();rows=[];ids=[]
+        for x,(cash,card) in zip(p.lines,payments):
+            prod=products[x.product_id]
+            prod.stock=round(prod.stock-x.qty,4)
+            o=m.Order(id=uid(),tenant_id=t,customer_id=customer.id,product_id=prod.id,qty=x.qty,unit_price=x.unit_price,status="delivered",created_at=stamp)
+            db.add(o);db.flush();ids.append(o.id)
+            db.add(m.Delivery(id=uid(),tenant_id=t,order_id=o.id,address="POS — joyida savdo",status="delivered",delivered_at=stamp))
+            db.add(m.StockMovement(id=uid(),tenant_id=t,kind="product",item_id=prod.id,delta=-x.qty,reason="order:"+o.id,actor_id=user.id))
+            for method,amount in (("cash",cash),("card",card)):
+                if amount:
+                    pay=m.Payment(id=uid(),tenant_id=t,order_id=o.id,amount=amount,method=method,actor_id=user.id,created_at=stamp)
+                    db.add(pay)
+                    if method=="cash":record_cash_movement(db,user,amount,"order_payment",pay.id)
+            rows.append([prod.name,f"{x.qty} × {x.unit_price:,} = {x.qty*x.unit_price:,} so‘m".replace(","," ")])
+        total=sum(x.qty*x.unit_price for x in p.lines)
+        rows.extend([["Jami",str(total)+" so‘m"],["Naqd",str(p.cash)+" so‘m"],["Karta",str(p.card)+" so‘m"],["Nasiya",str(total-p.cash-p.card)+" so‘m"]])
+        doc=dict(id=rid,title="Express POS savdo",document_type="INTERNAL_RECEIPT_NOT_FISCAL",tenant=tenant.name,customer={"name":customer.name},created_at=stamp.isoformat(),rows=rows,order_ids=ids,total=total,message="Ichki hisob cheki. Fiskal chek emas. Savdo vaqtidagi qiymatlar.")
+        db.add(PosReceipt(id=rid,tenant_id=t,request_key=key,request_json=request,receipt_json=json.dumps(doc,ensure_ascii=False)))
+        make_audit(db,user,"POS30_SALE",rid);save(db)
+        return doc
+
+    @app.get("/api/v30/pos/{rid}/receipt")
+    def receipt(rid:str,user=Depends(tenant_user),db:Session=Depends(get_db)):
+        allowed(user,"owner","manager","cashier","accountant")
+        return json.loads(own(db,PosReceipt,rid,user.tenant_id).receipt_json)
+
+    @app.get("/api/v30/shops")
+    def shops(user=Depends(tenant_user),db:Session=Depends(get_db)):
+        allowed(user,"owner","manager","cashier","accountant")
+        t=user.tenant_id
+        customers=list(db.scalars(select(m.Customer).where(m.Customer.tenant_id==t)))
+        result={c.id:dict(id=c.id,name=c.name,kind=c.customer_type,issued=0,sold=0,returned=0,unsold=0,dispatch_debt=0,order_debt=0,dispatch_paid=0) for c in customers}
+        for x in db.scalars(select(m.ShopDispatch).where(m.ShopDispatch.tenant_id==t)):
+            r=result.get(x.customer_id)
+            if not r:continue
+            r["issued"]+=x.qty;r["sold"]+=x.sold_qty;r["returned"]+=x.returned_qty;r["unsold"]+=x.qty-x.sold_qty-x.returned_qty;r["dispatch_paid"]+=x.paid;r["dispatch_debt"]+=x.sold_qty*x.unit_price-x.paid
+        for o in db.scalars(select(m.Order).where(m.Order.tenant_id==t,m.Order.status=="delivered")):
+            if o.customer_id in result:result[o.customer_id]["order_debt"]+=order_balance(db,o)["remaining"]
+        return sorted(result.values(),key=lambda x:x["name"].lower())
+
+    @app.get("/api/v30/calendar")
+    def calendar(day:date|None=None,user=Depends(tenant_user),db:Session=Depends(get_db)):
+        allowed(user,"owner","manager","cashier","baker","warehouse")
+        start=day or datetime.now(TZ).date()
+        t=user.tenant_id
+        names={x.id:x.name for x in db.scalars(select(m.Product).where(m.Product.tenant_id==t))}
+        customers={x.id:x.name for x in db.scalars(select(m.Customer).where(m.Customer.tenant_id==t))}
+        result=[]
+        for o in db.scalars(select(m.Order).where(m.Order.tenant_id==t,m.Order.status.in_(["new","ready"]))):
+            d=local_day(o.requested_for) or local_day(o.created_at)
+            if d and start<=d<start+timedelta(days=7):
+                result.append(dict(id=o.id,day=d.isoformat(),product=names.get(o.product_id,"—"),customer=customers.get(o.customer_id,"—"),qty=o.qty,status=o.status))
+        return sorted(result,key=lambda x:(x["day"],x["product"]))
+
+    @app.get("/api/v30/stock")
+    def stock(user=Depends(tenant_user),db:Session=Depends(get_db)):
+        allowed(user,"owner","manager","warehouse","baker")
+        t=user.tenant_id
+        rows={p.id:dict(id=p.id,name=p.name,stock=p.stock,produced=0,sold=0,distributed=0,returned=0) for p in db.scalars(select(m.Product).where(m.Product.tenant_id==t))}
+        for b in db.scalars(select(m.Batch).where(m.Batch.tenant_id==t,m.Batch.status=="completed")):
+            if b.product_id in rows:rows[b.product_id]["produced"]+=b.qty
+        for o in db.scalars(select(m.Order).where(m.Order.tenant_id==t,m.Order.status=="delivered")):
+            if o.product_id in rows:rows[o.product_id]["sold"]+=o.qty
+        for d in db.scalars(select(m.ShopDispatch).where(m.ShopDispatch.tenant_id==t)):
+            if d.product_id in rows:
+                rows[d.product_id]["distributed"]+=d.qty;rows[d.product_id]["returned"]+=d.returned_qty;rows[d.product_id]["sold"]+=d.sold_qty
+        return sorted(rows.values(),key=lambda x:x["name"].lower())
