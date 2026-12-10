@@ -99,18 +99,19 @@ def install(app):
         r.duties=p.duties;r.start=p.start;r.end=p.end;r.weekdays=",".join(map(str,sorted(p.weekdays)));r.late_rate=p.late_rate
         make_audit(db,user,"WORK_PROFILE",employee_id);save(db);return asdict(r)
     @app.get("/api/workday")
-    def listing(month:str|None=None,user=Depends(tenant_user),db:Session=Depends(get_db)):
-        allowed(user,"owner","manager","accountant")
+    def listing(month:str|None=None,mine:bool=False,user=Depends(tenant_user),db:Session=Depends(get_db)):
+        if not mine:allowed(user,"owner","manager","accountant")
         t=user.tenant_id;today=datetime.now(TZ).date();month=month or today.strftime("%Y-%m")
         try:
             first=date.fromisoformat(month+"-01")
             if first.strftime("%Y-%m")!=month:raise ValueError()
         except ValueError:fail(422,"Oy YYYY-MM formatida bo‘lsin")
-        employees=list(db.scalars(select(m.User).where(m.User.tenant_id==t,m.User.active==True)))
+        employees=list(db.scalars(select(m.User).where(m.User.tenant_id==t,m.User.active==True, *([m.User.id==user.id] if mine else []))))
         rows=list(db.scalars(select(ShiftLog).where(ShiftLog.tenant_id==t,ShiftLog.work_date.like(month+"%"))))
         profiles={x.user_id:x for x in db.scalars(select(WorkProfile).where(WorkProfile.tenant_id==t))}
         salaries={x.user_id:x.monthly_amount for x in db.scalars(select(m.SalarySetting).where(m.SalarySetting.tenant_id==t))}
         legacy=list(db.scalars(select(m.Attendance).where(m.Attendance.tenant_id==t,m.Attendance.work_date.like(month+"%"))))
+        if mine:rows=[x for x in rows if x.user_id==user.id]
         result=[]
         for e in employees:
             p=profiles.get(e.id)
@@ -126,5 +127,9 @@ def install(app):
             late=[delay_minutes(x.entered,p.start if p else "08:00") for x in er if x.work_date in {d.isoformat() for d in scheduled} and x.entered]
             paid=sum(x.amount for x in db.scalars(select(m.SalaryPayment).where(m.SalaryPayment.tenant_id==t,m.SalaryPayment.user_id==e.id,m.SalaryPayment.period==month)))
             preview=calculate_preview(salaries.get(e.id,0),len(scheduled),unpaid,late,p.late_rate if p else 10000)
-            result.append({"id":e.id,"name":e.full_name,"role":e.role,"profile":asdict(p) if p else None,"preview":preview if user.role in ("owner","accountant") else None,"paid":paid if user.role in ("owner","accountant") else None,"unrecorded":pending,"today":asdict(lookup[today.isoformat()]) if today.isoformat() in lookup else None})
+            preview["worked_minutes"]=sum(max(0,int((datetime.fromisoformat(x.exited)-datetime.fromisoformat(x.entered)).total_seconds()/60)) for x in er if x.entered and x.exited)
+            worked=sum(1 for d in past if (bool(lookup[d.isoformat()].entered) if d.isoformat() in lookup else previous.get(d.isoformat())=="present"))
+            preview["earned_preview"]=round(worked*salaries.get(e.id,0)/len(scheduled)) if scheduled else 0
+            preview["net_after_suggested"]=max(0,preview["gross_preview"]-preview["late_suggested"])
+            result.append({"id":e.id,"name":e.full_name,"role":e.role,"profile":asdict(p) if p else None,"preview":preview if mine or user.role in ("owner","accountant") else None,"paid":paid if mine or user.role in ("owner","accountant") else None,"unrecorded":pending,"today":asdict(lookup[today.isoformat()]) if today.isoformat() in lookup else None})
         return {"month":month,"today":today.isoformat(),"employees":result,"logs":[asdict(x) for x in rows],"note":"Tasdiqlangan to‘lanmaydigan kunlar hisoblanadi. Qaydi yo‘q kunlarni rahbar tekshiradi. Kechikish summasi avtomatik ushlanmaydi."}
