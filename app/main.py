@@ -239,7 +239,7 @@ def me(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.get('/api/health')
 def health(db:Session=Depends(get_db)):
     db.execute(select(func.count(m.User.id))).scalar()
-    return {'ok':True,'service':'QANDOLAT PRO','version':'2.0.0'}
+    return {'ok':True,'service':'QANDOLAT PRO','version':'2.1.0'}
 
 
 @app.post('/api/admin/tenants')
@@ -914,5 +914,8 @@ install_extras(app)
 
 from .workday import install as install_workday
 install_workday(app)
+
+from .receipts21 import install as install_receipts21
+install_receipts21(app)
 
 app.mount('/static',StaticFiles(directory=STATIC),name='static')
