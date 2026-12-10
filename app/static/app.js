@@ -61,23 +61,29 @@ function qpWorkdayForm(id,kind){
 }
 function friendlyUser(){return user?.full_name?.split(' ')[0]||'Boshqaruvchi'}
 function quickWorkspace(){
- const tiles=[
- ['dispatch13-create','truck','Mahsulot berish','Do‘konga yangi tarqatish',['owner','manager','warehouse']],
- ['nav:customers','wallet','Do‘konlar / qarzlar','Mijoz va qarz tarixi',['owner','manager','cashier','accountant']],
- ['order-create','clipboard-list','Buyurtma olish','Yangi mijoz buyurtmasi',['owner','manager','cashier']],
- ['nav:plan13','factory','Ishlab chiqarish rejasi','Bugungi va ertangi reja',['owner','manager','warehouse','baker']],
- ['nav:dispatch13','truck','Do‘konlarga berish','Tarqatish va qaytarish',['owner','manager','warehouse','cashier','courier','accountant']],
- ['nav:debts13','wallet','Qarz daftari','Qarz va muddatlar',['owner','manager','cashier','accountant']],
- ['nav:ingredients','package','Xomashyo ombori','Qoldiq va kirim',['owner','manager','warehouse','baker']],
- ['expense-create','receipt','Xarajat kiritish','Kunlik chiqimlar',['owner','manager','accountant']],
- ['nav:workday','users','Xodimlar va davomat','Jamoa boshqaruvi',['owner','manager','accountant']],
- ['nav:shifts13','wallet','Kassa va smena','Kassa nazorati',['owner','manager','cashier','accountant']],
- ['nav:products','cake-slice','Retseptlar','Mahsulot va tannarx',['owner','manager','baker']],
- ['nav:waste13','package','Qaytgan / brak','Yo‘qotishlar hisobi',['owner','manager','warehouse']],
- ['nav:reports13','receipt','Hisobotlar','PDF va Excel',['owner','manager','accountant']],
- ['nav:salaries','badge-dollar-sign','Oyliklar','Maosh va avanslar',['owner','accountant']]
+ const main=[
+ ['order-create','clipboard-list','Buyurtma olish','Yangi buyurtma',['owner','manager','cashier']],
+ ['nav:plan13','factory','Bugun pishiramiz','Ishlab chiqarish rejasi',['owner','manager','warehouse','baker']],
+ ['dispatch13-create','truck','Mahsulot berish','Do‘konga tarqatish',['owner','manager','warehouse']],
+ ['nav:customers','wallet','Qarz daftari','Mijozlar va to‘lovlar',['owner','manager','cashier','accountant']],
+ ['expense-create','receipt','Xarajat kiritish','Kunlik chiqim',['owner','manager','accountant']],
+ ['nav:workday','users','Davomat','Kelish va ketish',['owner','manager','accountant']],
+ ['nav:dispatch13','truck','Tarqatish','Sotildi, qaytdi, to‘lov',['courier','cashier','accountant']],
+ ['nav:ingredients','package','Xomashyo','Qoldiq va kirim',['warehouse','baker']],
+ ['nav:receipts','receipt','Cheklar','Qayta chop etish',['cashier','courier']]
  ];
- return '<section class="quick-panel"><div class="quick-title"><h2>Tezkor amallar</h2><span>Kundalik ishlar bir bosishda</span></div><div class="quick-grid">'+tiles.filter(x=>x[4].includes(user.role)).map(([cmd,icon,label,desc])=>'<button type="button" class="quick-card" data-action="'+esc(cmd)+'"><span class="quick-icon">'+ico(icon,21)+'</span><span class="quick-copy"><b>'+esc(label)+'</b><small>'+esc(desc)+'</small></span></button>').join('')+'</div></section>';
+ const more=[
+ ['nav:ingredients','package','Ombor','Xomashyo va qoldiq',['owner','manager']],
+ ['nav:products','cake-slice','Retseptlar','Mahsulot va tannarx',['owner','manager','baker']],
+ ['nav:dispatch13','truck','Tarqatish tarixi','Do‘konlar va qaytarish',['owner','manager','warehouse']],
+ ['nav:finance','wallet','Kassa','Savdo va to‘lov',['owner','manager','cashier','accountant']],
+ ['nav:receipts','receipt','Cheklar markazi','58 / 80 mm',['owner','manager','warehouse','accountant']],
+ ['nav:salaries','badge-dollar-sign','Oylik va avans','Maosh hisoboti',['owner','accountant']],
+ ['nav:reports13','receipt','Hisobotlar','PDF va Excel',['owner','manager','accountant']]
+ ];
+ const draw=tiles=>tiles.filter(x=>x[4].includes(user.role)).map(([cmd,icon,label,desc])=>'<button type="button" class="quick-card" data-action="'+esc(cmd)+'"><span class="quick-icon">'+ico(icon,23)+'</span><span class="quick-copy"><b>'+esc(label)+'</b><small>'+esc(desc)+'</small></span></button>').join('');
+ const primary=draw(main),secondary=draw(more);
+ return '<section class="quick-panel"><div class="quick-title"><h2>Tezkor amallar</h2><span>Kundalik ishlar bir bosishda</span></div><div class="quick-grid">'+primary+'</div>'+(secondary?'<details class="qp-more"><summary>Boshqa amallar</summary><div class="quick-grid">'+secondary+'</div></details>':'')+'</section>';
 }
 function allowedPages(){
  const rolePages={
