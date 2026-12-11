@@ -38,6 +38,8 @@ async def lifespan(_app):
             if not db.scalar(select(m.User).where(m.User.email==email)):
                 db.add(m.User(id=uid(),tenant_id=None,email=email,full_name='Platform Administrator',password_hash=password_hash(pw),role='superadmin'))
                 save(db)
+    with SessionLocal() as db:
+        bootstrap_alias(db,email,os.getenv('UNUM_ADMIN_USERNAME',''))
     task=asyncio.create_task(run_scheduler(_app))
     try:
         yield
@@ -126,8 +128,8 @@ def asdict(obj):
 
 
 class LoginIn(BaseModel):
-    email: EmailStr
-    password: str
+    email: str = Field(min_length=1,max_length=200)
+    password: str = Field(min_length=1,max_length=128)
 
 
 class TenantIn(BaseModel):
@@ -219,10 +221,10 @@ class QualityIn(BaseModel):
 
 @app.post('/api/auth/login')
 def login(payload: LoginIn, response: Response, db: Session=Depends(get_db)):
-    user=db.scalar(select(m.User).where(m.User.email==payload.email.lower().strip()))
+    user=find_user(db,payload.email)
     # Same work whether the account is present or not, limiting basic timing leakage.
     if not user or not user.active or not check_password(payload.password, user.password_hash):
-        fail(401,'Email yoki parol noto‘g‘ri')
+        fail(401,'Login yoki parol noto‘g‘ri')
     check_subscription_access(db,user.tenant_id)
     raw=secrets.token_urlsafe(48)
     db.add(m.LoginSession(id=uid(), user_id=user.id, token_hash=hashlib.sha256(raw.encode()).hexdigest(),expires_at=datetime.now(timezone.utc)+timedelta(days=7)))
@@ -938,6 +940,8 @@ from .control60 import install as install_control60
 install_control60(app)
 from .unum80 import install as install_unum80, run_scheduler
 install_unum80(app)
+from .account81 import install as install_account81, find_user, bootstrap_alias
+install_account81(app)
 
 # Portable PNG icons for iOS, Android and desktop installation.
 from functools import lru_cache
