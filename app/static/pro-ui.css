@@ -191,3 +191,6 @@ html[data-theme=dark] .online{background:#17352a;color:#a5edc7}
 .unum-login-theme{position:absolute;right:20px;top:20px;width:42px;height:42px;border:1px solid var(--border);border-radius:11px;background:var(--white);color:var(--ink);display:grid;place-items:center;z-index:3}
 @media(max-width:810px){.unum-login-theme{right:12px;top:12px}.qp-auth .login-brand{padding-right:60px}.qp-auth .login-art{border:0}.unum-sticky .mobile-nav button.active{background:var(--selected);color:var(--selected-ink)}}
 @media print{html,html[data-theme=dark]{color-scheme:light;--base:#fff;--white:#fff;--ink:#000;--border:#ddd;--muted:#444;--shadow:none}.unum-login-theme{display:none!important}}
+
+/* CAKE wordmark and attendance connection dialog */
+.cake-endpoint{display:block;overflow-wrap:anywhere;font-size:12px;margin:8px 0;color:var(--green)}#cakeKeyDialog p{font-size:13px;line-height:1.6;color:var(--muted)}.brand b,.qp-auth .login-brand b{letter-spacing:2px;font-weight:850}
