@@ -13,6 +13,8 @@ DAYS = {"1","2","3","4","5","6","7"}
 
 class EmployeeProfile(BaseModel):
     duties: str = Field(default="", max_length=2000)
+    phone: str = Field(default="", max_length=40)
+    address: str = Field(default="", max_length=300)
     salary_monthly: int = Field(default=0, ge=0, le=1000000000)
     start_time: str = "09:00"
     end_time: str = "18:00"
@@ -44,6 +46,10 @@ def install(app):
            days TEXT NOT NULL DEFAULT '1,2,3,4,5',
            late_rate_per_hour INTEGER NOT NULL DEFAULT 10000,
            PRIMARY KEY(store_id,user_id));
+        CREATE TABLE IF NOT EXISTS workforce_contacts(
+          store_id TEXT NOT NULL, user_id TEXT NOT NULL,
+          phone TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '',
+          PRIMARY KEY(store_id,user_id));
         CREATE TABLE IF NOT EXISTS workforce_exceptions(
            store_id TEXT NOT NULL,user_id TEXT NOT NULL,work_date TEXT NOT NULL,
            kind TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,
@@ -65,11 +71,14 @@ def install(app):
         with connection() as db:
             shop=store_from(request,user,db,["owner","manager"])
             rows=allrows(db,"""SELECT u.id,u.full_name,u.role,u.active,p.duties,p.salary_monthly,
-             p.start_time,p.end_time,p.days,p.late_rate_per_hour FROM users u
+             p.start_time,p.end_time,p.days,p.late_rate_per_hour,c.phone,c.address FROM users u
              LEFT JOIN workforce_profiles p ON p.store_id=u.store_id AND p.user_id=u.id
+             LEFT JOIN workforce_contacts c ON c.store_id=u.store_id AND c.user_id=u.id
              WHERE u.store_id=? ORDER BY u.full_name""",(shop["id"],))
             for row in rows:
                 row["days"]=[int(x) for x in (row["days"] or "1,2,3,4,5").split(",")]
+                row["phone"]=row["phone"] or ""
+                row["address"]=row["address"] or ""
                 row["salary_monthly"]=row["salary_monthly"] or 0
                 row["start_time"]=row["start_time"] or "09:00"
                 row["end_time"]=row["end_time"] or "18:00"
@@ -95,7 +104,65 @@ def install(app):
              days=excluded.days,late_rate_per_hour=excluded.late_rate_per_hour""",
              (shop["id"],user_id,data.duties,data.salary_monthly,data.start_time,
               data.end_time,",".join(map(str,sorted(data.days))),data.late_rate_per_hour))
+            db.execute("""INSERT INTO workforce_contacts(store_id,user_id,phone,address)
+                VALUES(?,?,?,?) ON CONFLICT(store_id,user_id) DO UPDATE SET
+                phone=excluded.phone,address=excluded.address""",
+                (shop["id"],user_id,data.phone.strip(),data.address.strip()))
             audit(db,shop["id"],user,"WORKFORCE_PROFILE",{"user_id":user_id})
+            return {"ok":True}
+
+    @app.get("/api/v21/workforce/me")
+    def workforce_me(request:Request,user=Depends(get_user)):
+        with connection() as db:
+            shop=store_from(request,user,db)
+            p=profile(db,shop["id"],user["id"])
+            contact=onerow(db,"SELECT phone,address FROM workforce_contacts WHERE store_id=? AND user_id=?",
+                           (shop["id"],user["id"]))
+            return {"id":user["id"],"full_name":user["full_name"],"role":user["role"],
+                "duties":p["duties"] if p else "",
+                "salary_monthly":int(p["salary_monthly"]) if p else 0,
+                "start_time":p["start_time"] if p else "09:00",
+                "end_time":p["end_time"] if p else "18:00",
+                "days":[int(x) for x in p["days"].split(",")] if p else [],
+                "phone":contact["phone"] if contact else "",
+                "address":contact["address"] if contact else ""}
+
+    @app.put("/api/v21/workforce/{user_id}/details")
+    def workforce_details(user_id:str,data:dict,request:Request,user=Depends(get_user)):
+        with connection(write=True) as db:
+            shop=store_from(request,user,db,["owner"])
+            target=employee(db,shop["id"],user_id)
+            name=data.get("full_name")
+            duties=data.get("duties")
+            if not isinstance(name,str) or not 2<=len(name.strip())<=120:
+                http(422,"Xodim ismi noto‘g‘ri")
+            if not isinstance(duties,str) or len(duties)>2000:
+                http(422,"Vazifa noto‘g‘ri")
+            if user_id==user["id"]:
+                http(403,"O‘z rolingizni bu yerda o‘zgartira olmaysiz")
+            role_value=data.get("role")
+            if role_value not in ("manager","seller","warehouse"):
+                http(422,"Xodim rolini tanlang")
+            db.execute("UPDATE users SET full_name=?,role=?,session_version=session_version+1 WHERE id=? AND store_id=?",
+                (name.strip(),role_value,user_id,shop["id"]))
+            db.execute("""INSERT INTO workforce_profiles(store_id,user_id,duties) VALUES(?,?,?)
+                ON CONFLICT(store_id,user_id) DO UPDATE SET duties=excluded.duties""",
+                (shop["id"],user_id,duties.strip()))
+            audit(db,shop["id"],user,"WORKFORCE_DETAILS",{"user_id":user_id,"role":role_value})
+            return {"ok":True}
+
+    @app.put("/api/v21/workforce/{user_id}/password")
+    def workforce_password(user_id:str,data:dict,request:Request,user=Depends(get_user)):
+        with connection(write=True) as db:
+            shop=store_from(request,user,db,["owner"])
+            employee(db,shop["id"],user_id)
+            password=data.get("password")
+            if not isinstance(password,str) or len(password)<10 or len(password)>128:
+                http(422,"Parol kamida 10 belgi bo‘lishi kerak")
+            from server import pwdhash
+            db.execute("UPDATE users SET password_hash=?,session_version=session_version+1 WHERE id=? AND store_id=?",
+                (pwdhash(password),user_id,shop["id"]))
+            audit(db,shop["id"],user,"WORKFORCE_PASSWORD_RESET",{"user_id":user_id})
             return {"ok":True}
 
     @app.put("/api/v21/workforce/{user_id}/day")
@@ -129,7 +196,9 @@ def install(app):
             if not 2000<=year<=2100 or not 1<=mon<=12 or period!=f"{year:04d}-{mon:02d}":raise ValueError()
         except ValueError:http(422,"Oy YYYY-MM formatida bo‘lsin")
         with connection() as db:
-            shop=store_from(request,user,db,["owner","manager"])
+            shop=store_from(request,user,db)
+            if user["role"] not in ("owner","manager") and user["id"]!=user_id:
+                http(403,"Faqat o‘z oyligingizni ko‘rishingiz mumkin")
             emp=employee(db,shop["id"],user_id)
             p=profile(db,shop["id"],user_id)
             if not p:http(404,"Avval xodim ish jadvalini saqlang")
