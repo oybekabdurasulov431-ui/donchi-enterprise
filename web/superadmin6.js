@@ -73,9 +73,13 @@ function sa6StoreTable(){
  table(['DO‘KON','TARIF','HOLAT','XODIM','SAVDO','BOSHQARUV'],rows.map(s=>'<tr>'+
  '<td><b>'+esc(s.name)+'</b><small>'+esc(s.id.slice(0,8))+'</small></td>'+
  '<td>'+badge(s.plan,'blue')+'</td>'+
- '<td>'+badge(s.status==='active'?'Faol':'To‘xtatilgan',s.status==='active'?'blue':'warning')+'</td>'+
+ '<td>'+badge(s.status==='active'?'Faol':s.status==='deleted'?'Arxivlangan':'To‘xtatilgan',s.status==='active'?'blue':'warning')+'</td>'+
  '<td>'+fmt(s.staff??s.users??0)+'</td><td>'+som(s.gross_sales??s.revenue??0)+'</td>'+
- '<td><button class="btn sm secondary" data-a="sa6-store" data-id="'+esc(s.id)+'">360° profil</button></td></tr>'));
+ '<td><div class="actions" style="display:flex;gap:6px;flex-wrap:wrap">'+
+ '<button class="btn sm secondary" data-a="sa6-store" data-id="'+esc(s.id)+'">360° profil</button>'+
+ '<button class="btn sm secondary" data-a="sa6-status" data-id="'+esc(s.id)+'" data-name="'+esc(s.name)+'" data-status="'+esc(s.status)+'">'+(s.status==='active'?'To‘xtatish':'Faollashtirish')+'</button>'+
+ (s.status!=='deleted'?'<button class="btn sm secondary" data-a="sa6-archive" data-id="'+esc(s.id)+'" data-name="'+esc(s.name)+'">O‘chirish</button>':'')+
+ '</div></td></tr>'));
 }
 function sa6Detail(){
  const s=SA6.store;if(!s)return '';
@@ -199,6 +203,21 @@ async function sa6Action(el,a){
  if(a==='sa6-alerts-open'){state.view='platform';SA6.tab='alerts';await sa6RefreshNotifications();render();return true}
  if(a==='sa6-tab'){SA6.tab=el.dataset.v;if(SA6.tab==='bot')await window.botRequestsLoad();if(!SA6.data)await sa6Load();
    if(SA6.tab==='audit'&&!PA.data){try{PA.data=await request('/platform-admin/settings',{storeId:null})}catch(e){SA6.error=e.message}}render();return true}
+ if(a==='sa6-status'){
+  const id=el.dataset.id,current=el.dataset.status,name=el.dataset.name;
+  const target=current==='active'?'paused':'active';
+  if(!confirm(name+' — '+(target==='paused'?'do‘konni vaqtincha to‘xtatasizmi?':'do‘konni faollashtirasizmi?')))return true;
+  await request('/stores/'+encodeURIComponent(id)+'/status',{method:'POST',body:{status:target},storeId:null});
+  await sa6Load();if(SA6.store?.store?.id===id)await sa6Store(id);render();toast('Do‘kon holati yangilandi');return true
+ }
+ if(a==='sa6-archive'){
+  const id=el.dataset.id,name=el.dataset.name;
+  const confirmed=prompt(name+' do‘konini arxivlash uchun uning to‘liq nomini kiriting. Savdo va qarz ma’lumotlari saqlanadi:');
+  if(confirmed===null)return true;
+  if(confirmed.trim()!==name)throw new Error('Do‘kon nomi mos kelmadi. O‘chirish bekor qilindi.');
+  await request('/stores/'+encodeURIComponent(id)+'/archive',{method:'POST',body:{confirm_name:confirmed.trim()},storeId:null});
+  await sa6Load();if(SA6.store?.store?.id===id)await sa6Store(id);render();toast('Do‘kon arxivlandi, ma’lumotlar saqlandi');return true
+ }
  if(a==='sa6-store'){await sa6Store(el.dataset.id);render();return true}
  if(a==='sa6-detail-close'){SA6.store=null;render();return true}
  if(a==='sa6-modules'){openModal('store-modules',el.dataset.id);return true}
