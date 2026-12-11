@@ -3,6 +3,8 @@
 Operational controls are explicit; this MVP is not a certified bookkeeping,
 food-safety, payroll, or external AI service.
 """
+import asyncio
+from contextlib import suppress
 import hashlib
 import hmac
 import os
@@ -36,9 +38,15 @@ async def lifespan(_app):
             if not db.scalar(select(m.User).where(m.User.email==email)):
                 db.add(m.User(id=uid(),tenant_id=None,email=email,full_name='Platform Administrator',password_hash=password_hash(pw),role='superadmin'))
                 save(db)
-    yield
+    task=asyncio.create_task(run_scheduler(_app))
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
-app = FastAPI(title='UNUM Enterprise 4.0', version='4.0.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
+app = FastAPI(title='UNUM Enterprise 8.0', version='8.0.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
 STATIC = Path(__file__).parent / 'static'
 COOKIE = 'qandolat_session'
 ROLES = {'owner','manager','baker','warehouse','cashier','courier','accountant'}
@@ -241,7 +249,7 @@ def me(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.get('/api/health')
 def health(db:Session=Depends(get_db)):
     db.execute(select(func.count(m.User.id))).scalar()
-    return {'ok':True,'service':'QANDOLAT PRO','version':'4.0.0'}
+    return {'ok':True,'service':'QANDOLAT PRO','version':'8.0.0'}
 
 
 @app.post('/api/admin/tenants')
@@ -928,6 +936,8 @@ from .mobile50 import install as install_mobile50
 install_mobile50(app)
 from .control60 import install as install_control60
 install_control60(app)
+from .unum80 import install as install_unum80, run_scheduler
+install_unum80(app)
 
 # Portable PNG icons for iOS, Android and desktop installation.
 from functools import lru_cache
