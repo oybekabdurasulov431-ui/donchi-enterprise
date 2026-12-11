@@ -118,20 +118,20 @@ function workforcePage(){
  stat('Qaydi yo‘q kunlar',p.unrecorded_days??0,'Rahbar tekshirishi kerak','clock')+
  stat('Taxminiy qoldiq',som(p.net_after_suggested_penalty??p.net_preview),'Jarima tasdiqlansa; avtomatik to‘lov emas','check')+'</div>'+
  '<p class="subtitle">'+esc(p.note)+'</p>'+table(['SANA','HOLAT','KELDI','KETDI','KECHIKISH','BELGILANGAN SUMMA','TUZATISH'],p.days.map(day=>'<tr><td>'+esc(day.day)+'</td><td>'+esc(({present:'Kelgan',pending:'Hali kelmagan',unrecorded:'Qayd yo‘q',unpaid_excused:'Sababli, to‘lanmaydi',paid_leave:'Pullik ta’til',unexcused:'Sababsiz'})[day.status]||day.status)+'</td><td>'+esc(day.check_in?dt(day.check_in):'—')+'</td><td>'+esc(day.check_out?dt(day.check_out):'—')+'</td><td>'+day.late_minutes+' daq.</td><td>'+som(day.suggested_penalty)+'</td><td><button class="btn sm secondary" data-a="workforce-day" data-day="'+esc(day.day)+'">Sabab belgilash</button></td></tr>')):'<p class="subtitle">Avval xodim uchun ish jadvalini saqlang.</p>')+'</div>':'';
- return head('Xodimlar, ish jadvali va oylik','Rahbar kelish-ketishni belgilaydi, xodim o‘z hisobini ko‘radi',btn('plus','Xodim qo‘shish','new-user')+btn('refresh','Yangilash','workforce-refresh','secondary'))+
+ return head('Xodimlar, ish jadvali va oylik','Rahbar kelish-ketishni belgilaydi, xodim o‘z hisobini ko‘radi',(can('owner')?btn('plus','Xodim qo‘shish','new-user'):'')+btn('refresh','Yangilash','workforce-refresh','secondary'))+
  '<div class="panel panelpad mb"><h3>Bugungi davomat — rahbar nazorati</h3>'+
  table(['XODIM','KELDI','KETDI','HOLAT','AMALLAR'],(workforce.today?.items||[]).map(x=>
  '<tr><td>'+esc(x.full_name)+'</td><td>'+esc(x.started_at?dt(x.started_at):'—')+'</td>'+
  '<td>'+esc(x.ended_at?dt(x.ended_at):'—')+'</td>'+
  '<td>'+esc(x.status==='working'?'Ishda':x.status==='completed'?'Ketgan':'Qayd yo‘q')+'</td>'+
  '<td><div class="actions" style="display:flex;gap:6px;flex-wrap:wrap">'+
- (!x.started_at?'<button class="btn sm" data-a="wf-manager-in" data-employee="'+esc(x.user_id)+'">Keldi</button>':'')+
- (x.started_at&&!x.ended_at?'<button class="btn sm secondary" data-a="wf-manager-out" data-employee="'+esc(x.user_id)+'">Ketdi</button>':'')+
+ (can('owner')&&!x.started_at?'<button class="btn sm" data-a="wf-manager-in" data-employee="'+esc(x.user_id)+'">Keldi</button>':'')+
+ (can('owner')&&x.started_at&&!x.ended_at?'<button class="btn sm secondary" data-a="wf-manager-out" data-employee="'+esc(x.user_id)+'">Ketdi</button>':'')+
  '<button class="btn sm secondary" data-a="workforce-day" data-employee="'+esc(x.user_id)+'" data-day="'+esc(workforce.today.date)+'">Sabab belgilash</button></div></td></tr>'))+'</div>'+
  '<div class="panel"><div class="panel-head"><h3>Xodimlar ro‘yxati</h3></div>'+list+'</div>'+profile+report;
 }
 async function workforceAction(el,a){
- if(a==='wf-manager-in'||a==='wf-manager-out'){if(!can('owner','manager'))throw new Error('Ruxsat berilmagan');const user_id=el.dataset.employee;if(!user_id)throw new Error('Xodimni tanlang');await request('/v10/attendance/'+(a==='wf-manager-in'?'check-in':'check-out'),{method:'POST',body:{user_id}});await workforceLoad();render();toast('Davomat saqlandi');return true}
+ if(a==='wf-manager-in'||a==='wf-manager-out'){if(!can('owner'))throw new Error('Keldi/Ketdi faqat boshliq tomonidan belgilanadi');const user_id=el.dataset.employee;if(!user_id)throw new Error('Xodimni tanlang');await request('/v10/attendance/'+(a==='wf-manager-in'?'check-in':'check-out'),{method:'POST',body:{user_id}});await workforceLoad();render();toast('Davomat saqlandi');return true}
  if(a==='workforce-edit'){
   if(!can('owner'))throw new Error('Faqat boshliq tahrirlay oladi');
   const row=workforce.items.find(x=>x.id===el.dataset.employee);if(!row)return true;
