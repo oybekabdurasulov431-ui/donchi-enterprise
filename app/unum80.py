@@ -68,6 +68,16 @@ def install(app):
             cutoff=datetime.now(timezone.utc)-timedelta(days=7)
             for o in db.scalars(select(m.Order).where(m.Order.tenant_id==t,m.Order.status=="new",m.Order.created_at>=cutoff)):
                 items.append(dict(key="order:"+o.id,kind="order",title="Yangi buyurtma #"+o.id[:8],description=str(o.qty)+" dona",created_at=o.created_at))
+        if user.role in REPORT_ROLES:
+            now=datetime.now(timezone.utc);day=now.astimezone(TZ).date()
+            for i in db.scalars(select(m.Ingredient).where(m.Ingredient.tenant_id==t,m.Ingredient.stock<=m.Ingredient.min_stock)):
+                items.append(dict(key="stock:"+i.id+":"+day.isoformat(),kind="stock",title=i.name+" kam qoldi",description=f"{i.stock} {i.unit}",created_at=now))
+            for d in db.scalars(select(m.ShopDispatch).where(m.ShopDispatch.tenant_id==t,m.ShopDispatch.due_on<day.isoformat())):
+                remaining=d.sold_qty*d.unit_price-d.paid
+                if remaining>0:items.append(dict(key="debt:"+d.id+":"+day.isoformat(),kind="debt",title="Tarqatish qarzi muddati o‘tgan",description=f"{remaining:,} so‘m",created_at=now))
+            for b in db.scalars(select(m.Batch).where(m.Batch.tenant_id==t,m.Batch.status=="completed",m.Batch.expiry_at<=now+timedelta(days=2))):
+                product=db.get(m.Product,b.product_id)
+                if product and product.tenant_id==t and product.stock>0:items.append(dict(key="expiry:"+b.id+":"+day.isoformat(),kind="expiry",title=product.name+" — partiya muddatini tekshiring",description="Partiya qoldig‘i alohida yuritilmaydi; ombordagi mahsulotni tekshiring.",created_at=now))
         reads=set(db.scalars(select(NoticeRead.key).where(NoticeRead.user_id==user.id,NoticeRead.tenant_id==t)))
         for item in items:item["read"]=item["key"] in reads
         items.sort(key=lambda x:x["created_at"].replace(tzinfo=timezone.utc) if x["created_at"].tzinfo is None else x["created_at"],reverse=True)

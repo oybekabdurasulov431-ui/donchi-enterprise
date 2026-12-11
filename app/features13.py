@@ -91,7 +91,11 @@ def install(app):
             x.paid+=p.amount
             if user.role in ('owner','manager','cashier'):cash_event(db,user,p.amount,'dispatch_payment',x.id)
         event=m.DispatchEvent(id=uid(),tenant_id=user.tenant_id,dispatch_id=x.id,kind=p.kind,qty=p.qty if p.kind!='paid' else 0,amount=p.amount if p.kind=='paid' else p.qty*x.unit_price,note=p.note)
-        db.add(event);make_audit(db,user,'DISPATCH_'+p.kind.upper(),x.id);save(db)
+        db.add(event)
+        if p.kind=='paid' and user.role=='courier':
+            from .unum90 import DriverCollection
+            db.add(DriverCollection(event_id=event.id,tenant_id=user.tenant_id,driver_id=user.id,amount=p.amount))
+        make_audit(db,user,'DISPATCH_'+p.kind.upper(),x.id);save(db)
         return {**dispatch_summary(x),'event_id':event.id}
     @app.get('/api/v13/dispatches/{dispatch_id}/ledger')
     def dispatch_ledger(dispatch_id:str,user=Depends(tenant_user),db:Session=Depends(get_db)):

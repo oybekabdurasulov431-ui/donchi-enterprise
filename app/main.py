@@ -48,7 +48,7 @@ async def lifespan(_app):
         with suppress(asyncio.CancelledError):
             await task
 
-app = FastAPI(title='UNUM Enterprise 8.0', version='8.0.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
+app = FastAPI(title='UNUM Enterprise 9.0', version='9.0.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
 STATIC = Path(__file__).parent / 'static'
 COOKIE = 'qandolat_session'
 ROLES = {'owner','manager','baker','warehouse','cashier','courier','accountant'}
@@ -251,7 +251,7 @@ def me(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.get('/api/health')
 def health(db:Session=Depends(get_db)):
     db.execute(select(func.count(m.User.id))).scalar()
-    return {'ok':True,'service':'QANDOLAT PRO','version':'8.0.0'}
+    return {'ok':True,'service':'QANDOLAT PRO','version':'9.0.0'}
 
 
 @app.post('/api/admin/tenants')
@@ -942,6 +942,8 @@ from .unum80 import install as install_unum80, run_scheduler
 install_unum80(app)
 from .account81 import install as install_account81, find_user, bootstrap_alias
 install_account81(app)
+from .unum90 import install as install_unum90
+install_unum90(app)
 
 # Portable PNG icons for iOS, Android and desktop installation.
 from functools import lru_cache
