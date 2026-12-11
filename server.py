@@ -538,11 +538,32 @@ def set_store_status(store_id:str,payload:dict=Body(...),user=Depends(get_user))
     role(user,['superadmin'])
     status=payload.get('status')
     if status not in ('active','paused'): http(422,'Status noto‘g‘ri')
+    # Restoring an archived shop uses this endpoint; archive itself needs a separate confirmation.
     with connection(write=True) as db:
         if not onerow(db,'SELECT id FROM stores WHERE id=?',(store_id,)):http(404,'Do‘kon topilmadi')
         db.execute('UPDATE stores SET status=? WHERE id=?',(status,store_id))
+        db.execute('UPDATE users SET session_version=session_version+1 WHERE store_id=?',(store_id,))
         audit(db,store_id,user,'STORE_STATUS',{'status':status})
     return {'ok':True}
+
+@app.post('/api/stores/{store_id}/archive')
+def archive_store(store_id:str,payload:dict=Body(...),user=Depends(get_user)):
+    """Soft-delete a shop, preserving all financial/stock/history records for recovery."""
+    role(user,['superadmin'])
+    confirm_name=payload.get('confirm_name')
+    if not isinstance(confirm_name,str) or not confirm_name.strip():
+        http(422,"O‘chirish uchun do‘kon nomini tasdiqlang")
+    with connection(write=True) as db:
+        shop=onerow(db,'SELECT id,name,status FROM stores WHERE id=?',(store_id,))
+        if not shop:http(404,'Do‘kon topilmadi')
+        if shop['status']=='deleted':http(409,'Do‘kon allaqachon arxivlangan')
+        if confirm_name.strip()!=shop['name']:
+            http(422,"Do‘kon nomi mos kelmadi")
+        db.execute("UPDATE stores SET status='deleted' WHERE id=?",(store_id,))
+        db.execute('UPDATE users SET session_version=session_version+1 WHERE store_id=?',(store_id,))
+        audit(db,store_id,user,'STORE_ARCHIVED',{'name':shop['name'],'previous_status':shop['status']})
+    return {'ok':True,'status':'deleted','recoverable':True}
+
 
 @app.post('/api/stores/{store_id}/plan')
 def set_store_plan(store_id:str,payload:StorePlan,user=Depends(get_user)):
