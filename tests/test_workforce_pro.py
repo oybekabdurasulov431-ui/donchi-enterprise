@@ -23,6 +23,9 @@ class WorkforceProTests(unittest.TestCase):
     for p in [
       "/api/v21/workforce",
       "/api/v21/workforce/{user_id}/profile",
+      "/api/v21/workforce/me",
+      "/api/v21/workforce/{user_id}/details",
+      "/api/v21/workforce/{user_id}/password",
       "/api/v21/workforce/{user_id}/day",
       "/api/v21/workforce/{user_id}/payroll",
       "/api/v10/attendance/check-in",
@@ -31,6 +34,8 @@ class WorkforceProTests(unittest.TestCase):
       "/api/health",
     ]:assert p in paths,p
     t=TestClient(app)
+    assert t.get("/api/v21/workforce/me").status_code in (401,403)
+    assert t.post("/api/v10/attendance/check-in",json={"user_id":"invalid"}).status_code in (401,403)
     assert t.get("/api/health").status_code==200
     assert t.get("/api/v21/workforce").status_code in (401,403)
     from mezon_workforce_pro import minutes
@@ -55,3 +60,8 @@ class WorkforceProTests(unittest.TestCase):
   self.assertIn("workforce-profile-form",extra)
   self.assertIn("workforce-day",extra)
   self.assertIn("late_suggested_total",extra)
+  self.assertIn("workforce-edit",extra)
+  self.assertIn("workforce-status",extra)
+  self.assertIn("Mening kabinetim",extra)
+  self.assertIn("workforce-theme-20261211-v14",(ROOT/"web/index.html").read_text())
+  self.assertIn("data-a=\"sa6-archive\"",(ROOT/"web/superadmin6.js").read_text())
