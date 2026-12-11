@@ -139,10 +139,7 @@ def install(app):
                 rows[d.product_id]["distributed"]+=d.qty;rows[d.product_id]["returned"]+=d.returned_qty;rows[d.product_id]["sold"]+=d.sold_qty
         return sorted(rows.values(),key=lambda x:x["name"].lower())
 
-    @app.get("/api/v30/daily")
-    def daily(day:date|None=None,user=Depends(tenant_user),db:Session=Depends(get_db)):
-        allowed(user,"owner","manager","accountant")
-        t=user.tenant_id
+    def daily_data(day,t,db):
         day=day or datetime.now(TZ).date()
         start=datetime.combine(day,datetime.min.time(),TZ).astimezone(timezone.utc)
         end=start+timedelta(days=1)
@@ -166,6 +163,12 @@ def install(app):
                     production_material_cost=sum(x.cost_total for x in batches if x.status=="completed"),produced=sum(x.qty for x in batches if x.status=="completed"),
                     waste_estimated=sum(x.estimated_loss for x in waste),new_orders=len(records(m.Order,m.Order.created_at)),
                     note="Savdo va pul tushumi alohida. Ishlab chiqarilgan mahsulot tannarxi sotilgan mahsulot tannarxi emas. Oylik to‘lovi va xarajatlar takrorlanishi mumkin; shu sabab sof foyda avtomatik e’lon qilinmaydi.")
+
+    app.state.unum_daily=daily_data
+    @app.get("/api/v30/daily")
+    def daily(day:date|None=None,user=Depends(tenant_user),db:Session=Depends(get_db)):
+        allowed(user,"owner","manager","accountant")
+        return daily_data(day,user.tenant_id,db)
 
     @app.get("/api/v30/notices")
     def notices(user=Depends(tenant_user),db:Session=Depends(get_db)):
