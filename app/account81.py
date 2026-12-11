@@ -1,5 +1,7 @@
 """Account settings: globally unique optional login name and password rotation."""
 import re
+import os
+import hashlib
 from fastapi import Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import String, ForeignKey, select, update
@@ -24,14 +26,29 @@ def find_user(db,login):
     alias=db.scalar(select(AccountLogin).where(AccountLogin.username==login))
     return db.get(m.User,alias.user_id) if alias else None
 
+class AdminReset(Base):
+    __tablename__='unum_admin_reset'
+    fingerprint:Mapped[str]=mapped_column(String(64),primary_key=True)
+
 def bootstrap_alias(db,email,username):
     if not email or not username:return
-    admin=db.scalar(select(m.User).where(m.User.email==email,m.User.role=="superadmin",m.User.active==True))
-    if not admin or db.get(AccountLogin,admin.id):return
+    admin=db.scalar(select(m.User).where(m.User.email==email,m.User.role=="superadmin",m.User.active==True).with_for_update())
+    if not admin:return
     name=normalize_username(username)
-    if not db.scalar(select(AccountLogin).where(AccountLogin.username==name)):
-        db.add(AccountLogin(user_id=admin.id,username=name))
+    existing=db.scalar(select(AccountLogin).where(AccountLogin.username==name))
+    if existing and existing.user_id!=admin.id:return
+    row=db.get(AccountLogin,admin.id)
+    reset=os.getenv("UNUM_ADMIN_RESET_HASH","")
+    marker=hashlib.sha256(reset.encode()).hexdigest()
+    if reset and re.fullmatch(r"pbkdf2_sha256\$450000\$[0-9a-f]{32}\$[0-9a-f]{64}",reset) and not db.get(AdminReset,marker):
+        if row:row.username=name
+        else:db.add(AccountLogin(user_id=admin.id,username=name))
+        admin.password_hash=reset
+        db.execute(update(m.LoginSession).where(m.LoginSession.user_id==admin.id).values(revoked=True))
+        db.add(AdminReset(fingerprint=marker))
         db.commit()
+    elif not row:
+        db.add(AccountLogin(user_id=admin.id,username=name));db.commit()
 
 class SettingsIn(BaseModel):
     username:str=Field(min_length=3,max_length=64)
