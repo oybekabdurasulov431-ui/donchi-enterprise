@@ -59,10 +59,10 @@ async function mezon4Action(el,a,id){
 
 
 /* Workforce Pro – role-gated management of schedules and payroll previews. */
-const workforce={items:[],selected:null,month:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tashkent'}).slice(0,7),payroll:null};
+const workforce={items:[],selected:null,self:null,month:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tashkent'}).slice(0,7),payroll:null};
 const workforceDays=[['1','Du'],['2','Se'],['3','Ch'],['4','Pa'],['5','Ju'],['6','Sh'],['7','Ya']];
 async function workforceLoad(){
- if(!can('owner','manager'))return;
+ if(!can('owner','manager')){workforce.self=await request('/v21/workforce/me');workforce.selected=workforce.self.id;await workforceLoadPayroll();return;}
  const r=await request('/v21/workforce');workforce.items=r.items||[];workforce.today=await request('/v10/attendance');
  if(workforce.selected&&!workforce.items.some(x=>x.id===workforce.selected))workforce.selected=null;
  if(workforce.selected)await workforceLoadPayroll();
@@ -74,8 +74,26 @@ async function workforceLoadPayroll(){
 }
 function workforcePage(){
  const rows=workforce.items,person=rows.find(x=>x.id===workforce.selected);
+ if(!can('owner','manager')){
+  const me=workforce.self,p=workforce.payroll;
+  if(!me)return head('Mening kabinetim','Shaxsiy ma’lumotlar yuklanmadi',btn('refresh','Yangilash','workforce-refresh'));
+  return head('Mening kabinetim','Oylik, davomat va kechikishlar tarixi',btn('refresh','Yangilash','workforce-refresh'))+
+   '<div class="stats-grid">'+stat('Oylik',som(me.salary_monthly),'Belgilangan oylik','wallet')+
+   stat('Ish vaqti',esc(me.start_time)+'–'+esc(me.end_time),'Haftada '+me.days.length+' kun','clock')+
+   stat('Hisobiy to‘lov',som(p?.gross_preview||0),'Rasmiy to‘lov emas','check')+
+   stat('Kechikish',som(p?.late_suggested_total||0),'Faqat hisobiy summa','alert')+'</div>'+
+   '<div class="panel panelpad mt"><h3>'+esc(me.full_name)+'</h3><p>'+esc(me.duties||'Lavozim belgilanmagan')+' · '+esc(me.role)+'</p><p>Telefon: '+esc(me.phone||'—')+' · Manzil: '+esc(me.address||'—')+'</p></div>'+
+   '<div class="panel panelpad mt"><h3>Oyliklar tarixi</h3><label>Oy <input class="input" id="workforce-month" type="month" value="'+esc(workforce.month)+'"></label> '+
+   '<button class="btn secondary" data-a="workforce-month">Ko‘rish</button>'+
+   (p?'<div class="stats-grid mt">'+stat('Ish kunlari',p.working_days,p.recorded_days+' kuni qayd etilgan','clock')+
+    stat('Kunlik oylik',som(p.daily_rate),'Bir ish kuni','wallet')+
+    stat('To‘lanmaydigan kunlar',som(p.unpaid_total_amount),'Sababsiz va to‘lanmaydigan','alert')+
+    stat('Taxminiy qoldiq',som(p.net_after_suggested_penalty),'Jarima tasdiqlansa','check')+'</div>'+
+    '<p class="subtitle">'+esc(p.note)+'</p>'+
+    table(['SANA','HOLAT','KELDI','KETDI','KECHIKISH'],p.days.map(d=>'<tr><td>'+esc(d.day)+'</td><td>'+esc(d.status)+'</td><td>'+esc(d.check_in?dt(d.check_in):'—')+'</td><td>'+esc(d.check_out?dt(d.check_out):'—')+'</td><td>'+d.late_minutes+' daq.</td></tr>')):'<p>Ish jadvali hali kiritilmagan.</p>')+'</div>';
+ }
  const list=table(['XODIM','VAZIFASI','OYLIK','ISH VAQTI','KUNLAR','AMAL'],rows.map(x=>
-  '<tr><td><b>'+esc(x.full_name)+'</b><small>'+esc(x.role)+'</small></td><td>'+esc(x.duties||'Kiritilmagan')+'</td><td>'+som(x.salary_monthly)+'</td><td>'+esc(x.start_time)+'–'+esc(x.end_time)+'</td><td>'+esc((x.days||[]).map(d=>workforceDays.find(y=>+y[0]===d)?.[1]||'').join(', '))+'</td><td><button class="btn sm secondary" data-a="workforce-select" data-id="'+esc(x.id)+'">Boshqarish</button></td></tr>'));
+  '<tr><td><b>'+esc(x.full_name)+'</b><small>'+esc(x.role)+' · '+esc(x.phone||'telefon kiritilmagan')+'</small></td><td>'+esc(x.duties||'Kiritilmagan')+'</td><td>'+som(x.salary_monthly)+'</td><td>'+esc(x.start_time)+'–'+esc(x.end_time)+'</td><td>'+esc((x.days||[]).map(d=>workforceDays.find(y=>+y[0]===d)?.[1]||'').join(', '))+'</td><td><button class="btn sm secondary" data-a="workforce-select" data-id="'+esc(x.id)+'">Boshqarish</button></td></tr>'));
  const profile=person&&can('owner')?'<div class="panel panelpad mt"><h3>'+esc(person.full_name)+' — ish rejasi</h3><form id="workforce-profile-form"><div class="grid-half">'+
  '<div class="form-group"><label>Vazifasi / nima ish qiladi</label><textarea class="input" name="duties" maxlength="2000" rows="3">'+esc(person.duties||'')+'</textarea></div>'+
  '<div class="form-group"><label>Oylik (so‘m)</label><input class="input" type="number" name="salary_monthly" required min="0" value="'+esc(person.salary_monthly)+'"></div>'+
@@ -83,7 +101,13 @@ function workforcePage(){
  '<div class="form-group"><label>Nechigacha</label><input class="input" type="time" name="end_time" required value="'+esc(person.end_time)+'"></div>'+
  '<div class="form-group"><label>Har to‘liq 1 soat kechikish uchun belgilangan summa</label><input class="input" type="number" name="late_rate_per_hour" min="0" required value="'+esc(person.late_rate_per_hour)+'"></div></div>'+
  '<div class="form-group"><label>Ish kunlari</label><div style="display:flex;flex-wrap:wrap;gap:14px;margin:10px 0">'+workforceDays.map(([d,name])=>'<label><input type="checkbox" name="day" value="'+d+'" '+(person.days.includes(+d)?'checked':'')+'> '+name+'</label>').join('')+'</div></div>'+
- '<button class="btn" type="submit">Ish rejasini saqlash</button></form></div>':'';
+ '<div class="grid-half"><div class="form-group"><label>Telefon raqami</label><input class="input" name="phone" maxlength="40" value="'+esc(person.phone||'')+'"></div>'+
+ '<div class="form-group"><label>Manzil</label><input class="input" name="address" maxlength="300" value="'+esc(person.address||'')+'"></div></div>'+
+ '<button class="btn" type="submit">Ish rejasini saqlash</button></form>'+
+ '<div class="actions mt" style="display:flex;gap:8px;flex-wrap:wrap">'+
+ '<button class="btn sm secondary" data-a="workforce-edit" data-employee="'+esc(person.id)+'">Ism / lavozimni tahrirlash</button>'+
+ '<button class="btn sm secondary" data-a="workforce-password" data-employee="'+esc(person.id)+'">Parolni almashtirish</button>'+
+ '<button class="btn sm secondary" data-a="workforce-status" data-employee="'+esc(person.id)+'" data-active="'+esc(person.active)+'">'+(person.active?'Xodimni arxivlash':'Qayta faollashtirish')+'</button></div></div>':'';
  const p=workforce.payroll;
  const report=person?'<div class="panel panelpad mt"><h3>Oylik va davomat hisoboti</h3><div class="actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label>Hisobot oyi <input class="input" id="workforce-month" type="month" value="'+esc(workforce.month)+'"></label><button class="btn secondary" data-a="workforce-month">Hisoblash</button></div>'+
  (p?'<div class="stats-grid mt">'+stat('Oylik',som(p.salary_monthly),p.working_days+' ish kuni','wallet')+
@@ -108,6 +132,27 @@ function workforcePage(){
 }
 async function workforceAction(el,a){
  if(a==='wf-manager-in'||a==='wf-manager-out'){if(!can('owner','manager'))throw new Error('Ruxsat berilmagan');const user_id=el.dataset.employee;if(!user_id)throw new Error('Xodimni tanlang');await request('/v10/attendance/'+(a==='wf-manager-in'?'check-in':'check-out'),{method:'POST',body:{user_id}});await workforceLoad();render();toast('Davomat saqlandi');return true}
+ if(a==='workforce-edit'){
+  if(!can('owner'))throw new Error('Faqat boshliq tahrirlay oladi');
+  const row=workforce.items.find(x=>x.id===el.dataset.employee);if(!row)return true;
+  const name=prompt('Xodim ism-familiyasi',row.full_name);if(name===null)return true;
+  const role=prompt('Lavozim (seller, warehouse, manager)',row.role);if(role===null)return true;
+  const duties=prompt('Bajaradigan ishi',row.duties||'');if(duties===null)return true;
+  await request('/v21/workforce/'+encodeURIComponent(row.id)+'/details',{method:'PUT',body:{full_name:name,role,duties}});
+  await workforceLoad();render();toast('Xodim ma’lumotlari yangilandi');return true
+ }
+ if(a==='workforce-password'){
+  if(!can('owner'))throw new Error('Faqat boshliq parolni o‘zgartira oladi');
+  const password=prompt('Yangi parol (kamida 10 belgi)');if(password===null)return true;
+  await request('/v21/workforce/'+encodeURIComponent(el.dataset.employee)+'/password',{method:'PUT',body:{password}});
+  toast('Xodim paroli yangilandi');return true
+ }
+ if(a==='workforce-status'){
+  if(!can('owner'))throw new Error('Faqat boshliq o‘zgartira oladi');
+  const active=el.dataset.active!=='1';if(!confirm(active?'Xodimni faollashtirasizmi?':'Xodimni arxivlaysizmi? Eski oylik va davomat saqlanadi.'))return true;
+  await request('/users/'+encodeURIComponent(el.dataset.employee)+'/status',{method:'POST',body:{active}});
+  await workforceLoad();render();toast('Xodim holati yangilandi');return true
+ }
  if(a==='workforce-refresh'){await workforceLoad();render();return true}
  if(a==='workforce-select'){workforce.selected=el.dataset.id;await workforceLoadPayroll();render();return true}
  if(a==='workforce-month'){workforce.month=document.getElementById('workforce-month')?.value||workforce.month;await workforceLoadPayroll();render();return true}
@@ -136,7 +181,8 @@ document.addEventListener('submit',async ev=>{
   await request('/v21/workforce/'+encodeURIComponent(workforce.selected)+'/profile',{method:'PUT',body:{
     duties:String(fd.get('duties')||''),salary_monthly:Number(fd.get('salary_monthly')),
     start_time:String(fd.get('start_time')),end_time:String(fd.get('end_time')),
-    days:fd.getAll('day').map(Number),late_rate_per_hour:Number(fd.get('late_rate_per_hour'))
+    days:fd.getAll('day').map(Number),late_rate_per_hour:Number(fd.get('late_rate_per_hour')),
+    phone:String(fd.get('phone')||''),address:String(fd.get('address')||'')
   }});
   await workforceLoad();render();toast('Ish rejasi saqlandi');
  }catch(e){toast(e.message||'Xatolik',true)}
