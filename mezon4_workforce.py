@@ -40,9 +40,9 @@ def install(app):
 
     @app.post('/api/v10/attendance/check-in')
     def check_in(payload:dict,request:Request,user=Depends(get_user)):
-        # Only the boss or an authorized manager may mark another employee's attendance.
+        # Only the store owner can mark employee attendance.
         with connection(write=True) as db:
-            shop=store_from(request,user,db,['owner','manager'])
+            shop=store_from(request,user,db,['owner'])
             target=payload.get('user_id')
             selected_employee(db,shop,target)
             if onerow(db,'SELECT id FROM mezon4_attendance WHERE store_id=? AND user_id=? AND work_date=?',
@@ -58,7 +58,7 @@ def install(app):
     @app.post('/api/v10/attendance/check-out')
     def check_out(payload:dict,request:Request,user=Depends(get_user)):
         with connection(write=True) as db:
-            shop=store_from(request,user,db,['owner','manager'])
+            shop=store_from(request,user,db,['owner'])
             target=payload.get('user_id')
             selected_employee(db,shop,target)
             entry=onerow(db,'''SELECT id FROM mezon4_attendance
