@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/mezon-employee-schedule-payroll-20261208
+      - feature/workforce-manager-attendance-20261211
 jobs:
   test:
     runs-on: ubuntu-latest
