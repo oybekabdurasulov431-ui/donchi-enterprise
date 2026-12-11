@@ -131,6 +131,7 @@ async function load(){
     state.pending=[];
     console.warn('Offline queue unavailable:',cacheError);
   }
+  if(state.view==='team'&&state.online){try{await workforceLoad()}catch(e){console.warn('Workforce view:',e)}}
   render();
 }
 function saveCache(){if(state.data)cacheSet(snapshotKey(),{data:state.data,stores:state.stores,at:Date.now()}).catch(console.error)}
@@ -454,7 +455,24 @@ function renderModal(){if(!state.modal){$('#modal-root').innerHTML='';return} if
    body=modalForm(`${selField('customer_id','Qarzdor mijoz',bal.map(b=>[b.id,b.name+' — '+som(b.balance)]),selected)}${formField('amount','To‘lov summasi (so‘m)','number',0,{min:1,step:'any',required:true})}${selField('method','To‘lov usuli',[['cash','Naqd'],['card','Karta']],'cash')}<div class="hint">Qarz qoldig‘idan katta to‘lov kiritilmaydi. To‘lov nasiya balansidan ayriladi.</div>`,'To‘lovni qabul qilish');break}
  case 'new-movement':title='Omborga kirim / chiqim';body=modalForm(`${selField('product_id','Mahsulotni tanlang',d.products.map(p=>[p.id,p.name+' (qoldiq: '+fmt(p.stock)+' '+p.unit+')']),d.products[0]?.id)}${formField('delta','Miqdor (+ kirim, − chiqim)','number',1,{step:'any',required:true})}${selField('reason','Operatsiya sababi',[['kirim','Ta’minotchidan kirim'],['inventar','Inventarizatsiya'],['yoqotish','Yo‘qotish / Brak'],['tuzatish','Qo‘lda tuzatish']],'kirim')}${formField('note','Izoh','text','','')}`,'Omborni yangilash');break;
  case 'new-expense':title='Yangi xarajat';body=modalForm(`${formField('category','Kategoriya','text','Transport',{required:true})}${formField('amount','Summa','number',0,{min:1,step:'any',required:true})}${formField('note','Izoh','text','','')}`,'Xarajat qo‘shish');break;
- case 'new-user':title='Yangi xodim';body=modalForm(`${formField('full_name','Ism-familiya','text','',{required:true})}${formField('username','Login (lotincha)','text','',{required:true})}${selField('role','Rol',[['seller','Sotuvchi'],['warehouse','Omborchi'],['manager','Menejer'],['owner','Do‘kon egasi']],'seller')}${formField('password','Parol (kamida 10 belgi)','password','',{required:true})}`,'Xodim yaratish');break;
+ case 'new-user':title='Yangi xodim';wide=true;body=modalForm(`
+<div class="grid-half">
+${formField('full_name','Ism-familiya','text','',{required:true})}
+${formField('username','Login (lotincha)','text','',{required:true})}
+${selField('role','Lavozim / ruxsat',[['seller','Sotuvchi'],['warehouse','Omborchi'],['manager','Menejer']],'seller')}
+${formField('password','Parol (kamida 10 belgi)','password','',{required:true})}
+${formField('phone','Telefon raqami','tel','')}
+${formField('address','Manzil','text','')}
+${formField('duties','Bajaradigan ishi','text','')}
+${formField('salary_monthly','Oylik (so‘m)','number',0,{min:0,required:true})}
+${formField('start_time','Ish boshlanishi','time','08:00',{required:true})}
+${formField('end_time','Ish tugashi','time','19:00',{required:true})}
+${formField('late_rate_per_hour','1 soat kechikish hisobiy summasi (so‘m)','number',10000,{min:0,required:true})}
+</div>
+<div class="form-group"><label>Haftalik ish kunlari</label><div class="workforce-days">
+${[['1','Du'],['2','Se'],['3','Ch'],['4','Pa'],['5','Ju'],['6','Sh'],['7','Ya']].map(([day,label])=>'<label><input type="checkbox" name="workday" value="'+day+'" '+(+day<=6?'checked':'')+'> '+label+'</label>').join('')}
+</div></div>
+<div class="notice-strip">Davomatni faqat boshliq belgilaydi. Jarima oylikdan avtomatik ushlanmaydi.</div>`,'Xodim yaratish');break;
  case 'new-store':title='Platformaga yangi do‘kon';body=modalForm(`${formField('name','Do‘kon nomi','text','',{required:true})}${storeTypeField()}${formField('owner_name','Egasi','text','',{required:true})}${formField('username','Egasi uchun login','text','',{required:true})}${formField('password','Parol (kamida 10 belgi)','password','',{required:true})}${selField('plan','Tarif',[['Start','Start'],['Business','Business'],['Premium','Premium']],'Business')}`,'Do‘kon yaratish');break;
  case 'store-modules':{
    const shop=d.platform?.find(x=>x.id===record);if(!shop)return;
@@ -519,7 +537,7 @@ async function onModalSubmit(form){const x=Object.fromEntries(new FormData(form)
       openModal('receipt',state.lastReceipt);toast('Qarz to‘lovi saqlandi');break}
     case 'new-movement':x.delta=Number(x.delta);await mutate('/inventory/adjust',x);toast('Ombor yangilandi');break;
     case 'new-expense':x.amount=num(x.amount);await mutate('/expenses',x);toast('Xarajat qo‘shildi');break;
-    case 'new-user':await mutate('/users',x);await workforceLoad();toast('Xodim qo‘shildi');break;
+    case 'new-user':x.days=Array.from(document.querySelectorAll('#modal-form input[name=workday]:checked')).map(v=>Number(v.value));x.salary_monthly=Number(x.salary_monthly||0);x.late_rate_per_hour=Number(x.late_rate_per_hour||10000);await mutate('/users',x);await workforceLoad();toast('Xodim qo‘shildi');break;
     case 'new-store':if(!DONCHI_STORE_PROFILES[x.store_type])throw new Error('Do‘kon turini tanlang');await mutate('/stores',x);toast('Yangi do‘kon yaratildi');break;
     case 'store-modules':{
        const modules=Object.fromEntries(['debts','returns','analytics','delivery','finance','crm','branches','telegram','insights'].map(module=>[module,!!x[module]]));
