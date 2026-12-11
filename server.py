@@ -265,7 +265,19 @@ class PayIn(BaseModel): client_id:str; customer_id:str; amount:float; method:str
 class MovementIn(BaseModel): product_id:str; delta:float; reason:str='kirim'; note:str=''
 class ExpenseIn(BaseModel): category:str; amount:float; note:str=''
 class SettingsIn(BaseModel): name:str; phone:str=''; address:str=''; logo:str=''
-class UserIn(BaseModel): username:str; full_name:str; role:str; password:str
+class UserIn(BaseModel):
+    username:str
+    full_name:str
+    role:str
+    password:str
+    phone:str=''
+    address:str=''
+    duties:str=''
+    salary_monthly:int=0
+    start_time:str='08:00'
+    end_time:str='19:00'
+    days:list[int]=[1,2,3,4,5,6]
+    late_rate_per_hour:int=10000
 class ShiftOpen(BaseModel): opening_cash:float=0
 class ShiftClose(BaseModel): counted_cash:float; note:str=''
 class ReturnLine(BaseModel): sale_item_id:str; qty:float
@@ -613,14 +625,26 @@ def add_user(payload:UserIn,request:Request,user=Depends(get_user)):
     role(user,['owner'])
     if payload.role not in ('owner','manager','seller','warehouse'): http(422,'Rol noto‘g‘ri')
     if len(payload.password)<10: http(422,'Parol kamida 10 belgidan iborat bo‘lsin')
+    from mezon_workforce_pro import EmployeeProfile, minutes
+    try:
+        profile_data=EmployeeProfile(duties=payload.duties,phone=payload.phone,address=payload.address,
+            salary_monthly=payload.salary_monthly,start_time=payload.start_time,end_time=payload.end_time,
+            days=payload.days,late_rate_per_hour=payload.late_rate_per_hour)
+        if minutes(profile_data.end_time)<=minutes(profile_data.start_time):raise ValueError()
+        if len(set(profile_data.days))!=len(profile_data.days) or not profile_data.days or any(d not in range(1,8) for d in profile_data.days):raise ValueError()
+    except Exception:
+        http(422,'Xodimning ish vaqti yoki ma’lumotlari noto‘g‘ri')
     login_name=clean_name(payload.username,40).lower()
     if not re.fullmatch(r'[a-z0-9_.-]{3,40}',login_name): http(422,'Login noto‘g‘ri')
     with connection(write=True) as db:
         store=store_from(request,user,db)
         if onerow(db,'SELECT id FROM users WHERE username=?',(login_name,)):http(409,'Bu login band')
-        db.execute('INSERT INTO users(id,username,full_name,password_hash,role,store_id,active,created_at) VALUES(?,?,?,?,?,?,?,?)',(uid(),login_name,clean_name(payload.full_name),pwdhash(payload.password),payload.role,store['id'],1,now()))
+        person_id=uid()
+        db.execute('INSERT INTO users(id,username,full_name,password_hash,role,store_id,active,created_at) VALUES(?,?,?,?,?,?,?,?)',(person_id,login_name,clean_name(payload.full_name),pwdhash(payload.password),payload.role,store['id'],1,now()))
+        db.execute('INSERT INTO workforce_profiles(store_id,user_id,duties,salary_monthly,start_time,end_time,days,late_rate_per_hour) VALUES(?,?,?,?,?,?,?,?)',(store['id'],person_id,profile_data.duties,profile_data.salary_monthly,profile_data.start_time,profile_data.end_time,','.join(map(str,sorted(profile_data.days))),profile_data.late_rate_per_hour))
+        db.execute('INSERT INTO workforce_contacts(store_id,user_id,phone,address) VALUES(?,?,?,?)',(store['id'],person_id,profile_data.phone,profile_data.address))
         audit(db,store['id'],user,'USER_CREATED',{'username':login_name,'role':payload.role})
-    return {'ok':True}
+    return {'ok':True,'user_id':person_id}
 
 
 @app.post('/api/users/{user_id}/status')
