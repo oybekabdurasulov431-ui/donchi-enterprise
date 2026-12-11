@@ -29,31 +29,47 @@ def install(app):
 
     def today():return datetime.now(TZ).date().isoformat()
 
+    def selected_employee(db, shop, target):
+        if not isinstance(target,str) or not target.strip():
+            http(422,'Xodimni tanlang')
+        employee=onerow(db,'SELECT id,active FROM users WHERE id=? AND store_id=?',
+                        (target,shop['id']))
+        if not employee or not employee['active']:
+            http(404,'Faol xodim topilmadi')
+        return employee
+
     @app.post('/api/v10/attendance/check-in')
-    def check_in(request:Request,user=Depends(get_user)):
+    def check_in(payload:dict,request:Request,user=Depends(get_user)):
+        # Only the boss or an authorized manager may mark another employee's attendance.
         with connection(write=True) as db:
-            shop=store_from(request,user,db,['owner','manager','seller','warehouse'])
+            shop=store_from(request,user,db,['owner','manager'])
+            target=payload.get('user_id')
+            selected_employee(db,shop,target)
             if onerow(db,'SELECT id FROM mezon4_attendance WHERE store_id=? AND user_id=? AND work_date=?',
-                      (shop['id'],user['id'],today())):
-                http(409,'Bugun davomat belgilangan')
+                      (shop['id'],target,today())):
+                http(409,'Bu xodimning bugungi kelishi allaqachon belgilangan')
             entry=uid()
             db.execute('INSERT INTO mezon4_attendance(id,store_id,user_id,work_date,started_at) VALUES(?,?,?,?,?)',
-                       (entry,shop['id'],user['id'],today(),now()))
-            audit(db,shop['id'],user,'ATTENDANCE_CHECK_IN',{'id':entry,'work_date':today()})
-            return {'ok':True,'id':entry,'work_date':today()}
+                       (entry,shop['id'],target,today(),now()))
+            audit(db,shop['id'],user,'ATTENDANCE_MANAGER_CHECK_IN',
+                  {'id':entry,'employee_id':target,'work_date':today()})
+            return {'ok':True,'id':entry,'employee_id':target,'work_date':today()}
 
     @app.post('/api/v10/attendance/check-out')
-    def check_out(request:Request,user=Depends(get_user)):
+    def check_out(payload:dict,request:Request,user=Depends(get_user)):
         with connection(write=True) as db:
-            shop=store_from(request,user,db,['owner','manager','seller','warehouse'])
+            shop=store_from(request,user,db,['owner','manager'])
+            target=payload.get('user_id')
+            selected_employee(db,shop,target)
             entry=onerow(db,'''SELECT id FROM mezon4_attendance
                    WHERE store_id=? AND user_id=? AND work_date=? AND ended_at IS NULL''',
-                   (shop['id'],user['id'],today()))
-            if not entry:http(409,'Bugungi ochiq davomat topilmadi')
+                   (shop['id'],target,today()))
+            if not entry:http(409,'Bu xodimda bugungi ochiq davomat topilmadi')
             db.execute('UPDATE mezon4_attendance SET ended_at=? WHERE id=? AND store_id=?',
                        (now(),entry['id'],shop['id']))
-            audit(db,shop['id'],user,'ATTENDANCE_CHECK_OUT',{'id':entry['id'],'work_date':today()})
-            return {'ok':True,'id':entry['id']}
+            audit(db,shop['id'],user,'ATTENDANCE_MANAGER_CHECK_OUT',
+                  {'id':entry['id'],'employee_id':target,'work_date':today()})
+            return {'ok':True,'id':entry['id'],'employee_id':target}
 
     @app.get('/api/v10/attendance')
     def attendance(request:Request,user=Depends(get_user),day:str|None=None):
