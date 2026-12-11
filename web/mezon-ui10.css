@@ -399,3 +399,36 @@ html[data-mz-view=dashboard] .layout .dash-welcome p,html[data-mz-view=dashboard
 html[data-mz-view=dashboard] .layout .dash-welcome-mark{background:var(--accent-bg)!important;color:var(--accent)!important;border-radius:10px!important;width:48px;height:48px}
 @media(max-width:680px){html .layout .panel,html .layout .stat{border-radius:10px!important}html .layout .table td{font-size:12px!important}}
 @media(prefers-reduced-motion:reduce){html .layout *{animation:none!important;transition:none!important}}
+
+/* MEZON 2026: crisp white day mode and deep charcoal night mode. */
+html[data-theme=light]{
+  color-scheme:light;
+  --bg:#ffffff;--surface:#ffffff;--surface2:#f8fafc;--surface3:#f1f5f9;
+  --text:#0f172a;--text2:#334155;--muted:#64748b;--stroke:#e2e8f0;--stroke2:#cbd5e1;
+  --nav:#ffffff;--nav2:#ffffff;--nav-text:#334155;--nav-strong:#0f172a;
+  --shadow:0 2px 12px rgba(15,23,42,.05);
+}
+html[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#050607;--surface:#0e1012;--surface2:#15181c;--surface3:#1d2227;
+  --text:#f5f7fa;--text2:#d4dae1;--muted:#aab3bf;--stroke:#2b3239;--stroke2:#39434e;
+  --nav:#080a0c;--nav2:#0d1013;--nav-text:#d4dae1;--nav-strong:#ffffff;
+  --accent:#43d9ae;--accent-dark:#6ef1c8;--accent-bg:#14372e;
+  --shadow:0 12px 34px rgba(0,0,0,.42);--shadow-xs:0 1px 0 rgba(255,255,255,.03);
+}
+html[data-theme=dark] body,html[data-theme=dark] .layout,html[data-theme=dark] .main,html[data-theme=dark] .content{background:var(--bg)!important;color:var(--text)!important}
+html[data-theme=dark] .layout .sidebar,html[data-theme=dark] .layout .topbar{background:var(--nav)!important;color:var(--text)!important}
+html[data-theme=light] .layout .sidebar,html[data-theme=light] .layout .topbar{background:#ffffff!important;color:var(--text)!important}
+html[data-theme=dark] .panel,html[data-theme=dark] .stat,html[data-theme=dark] .modal,
+html[data-theme=dark] .table,html[data-theme=dark] .input,html[data-theme=dark] input,
+html[data-theme=dark] textarea,html[data-theme=dark] select{
+  background:var(--surface)!important;color:var(--text)!important;border-color:var(--stroke)!important
+}
+html[data-theme=dark] .table th{background:var(--surface2)!important;color:var(--text2)!important}
+html[data-theme=dark] .table td,html[data-theme=dark] .table tr{border-color:var(--stroke)!important;color:var(--text)!important}
+html[data-theme=dark] .table tbody tr:hover{background:var(--surface3)!important}
+html[data-theme=dark] .btn.secondary,html[data-theme=dark] .icon-btn{background:var(--surface2)!important;color:var(--text)!important;border-color:var(--stroke)!important}
+html[data-theme=dark] input::placeholder,html[data-theme=dark] textarea::placeholder{color:var(--muted)}
+.workforce-days{display:flex;flex-wrap:wrap;gap:10px;padding:12px 0}
+.workforce-days label{display:inline-flex;gap:8px;align-items:center;padding:9px 12px;border:1px solid var(--stroke);border-radius:10px;background:var(--surface2)}
+html[data-theme=light] .layout .content{background:#ffffff!important}
