@@ -20,3 +20,4 @@ jobs:
       - run: node --check web/app.js && node --check web/mezon4.js
       - run: python -m unittest discover -s tests -p 'test_workforce_pro.py' -v
       - run: python -m unittest discover -s tests -p 'test_removed_mezon_modules.py' -v
+      - run: python -m unittest discover -s tests -p 'test_superadmin_store_lifecycle.py' -v
