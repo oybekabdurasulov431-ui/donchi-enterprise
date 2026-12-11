@@ -397,12 +397,17 @@ $('collapseSidebar').addEventListener('click',()=>setCompactSidebar(!document.do
 function syncConnection(){const online=navigator.onLine;const el=$('networkState');el.classList.toggle('offline',!online);el.textContent=online?'Internet ulangan':'Internet uzilgan'}
 window.addEventListener('online',syncConnection);window.addEventListener('offline',syncConnection);syncConnection();
 $('receiptClose').onclick=()=>$('receiptDialog').close();$('receiptPrint').onclick=()=>{$('receiptFrame').contentWindow.focus();$('receiptFrame').contentWindow.print()};
-const themeBtn=$('themeToggle');
-const systemTheme=matchMedia('(prefers-color-scheme: dark)');let themeMode='auto';
-function applyTheme(mode){themeMode=['auto','light','dark'].includes(mode)?mode:'auto';const dark=themeMode==='dark'||(themeMode==='auto'&&systemTheme.matches);document.documentElement.dataset.theme=dark?'dark':'light';if(themeBtn){const label={auto:'Avto',light:'Kunduzgi',dark:'Tungi'}[themeMode];themeBtn.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">'+(dark?'<path d="M20.8 15A9 9 0 0 1 9 3.2 9 9 0 1 0 20.8 15Z"/>':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>')+'</svg>';themeBtn.setAttribute('aria-label','Rang rejimi: '+label);themeBtn.title=label}}
-try{themeMode=localStorage.getItem('qp-theme')||'auto'}catch(e){}applyTheme(themeMode);
-systemTheme.addEventListener?.('change',()=>{if(themeMode==='auto')applyTheme('auto')});
-themeBtn?.addEventListener('click',()=>{const modes=['auto','light','dark'];applyTheme(modes[(modes.indexOf(themeMode)+1)%3]);try{localStorage.setItem('qp-theme',themeMode)}catch(e){}});
+const themeBtns=[$('themeToggle'),$('loginThemeToggle')].filter(Boolean);
+let themeMode='light';
+function applyTheme(mode){
+ themeMode=mode==='dark'?'dark':'light';const dark=themeMode==='dark';
+ document.documentElement.dataset.theme=themeMode;
+ document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#09090b':'#ffffff');
+ const label=dark?'Kunduzgi rejimga o‘tish':'Tungi rejimga o‘tish';
+ for(const b of themeBtns){b.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">'+(dark?'<path d="M20.8 15A9 9 0 0 1 9 3.2 9 9 0 1 0 20.8 15Z"/>':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>')+'</svg>';b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',String(dark));b.title=label}
+}
+try{themeMode=localStorage.getItem('qp-theme')==='dark'?'dark':'light'}catch(e){}applyTheme(themeMode);
+for(const b of themeBtns)b.addEventListener('click',()=>{applyTheme(themeMode==='dark'?'light':'dark');try{localStorage.setItem('qp-theme',themeMode)}catch(e){}});
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}
 let installPrompt=null;
 function installedMode(){return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}

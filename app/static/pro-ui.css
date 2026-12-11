@@ -138,3 +138,56 @@ body{font-family:Inter,Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;let
 @media(max-width:810px){.unum-table-tools{padding:0 12px 10px}.unum-table-tools input{flex:1 1 100%;max-width:100%}.unum-table-tools select{flex:1 1 120px;max-width:100%}.unum-table-tools .table-count{margin-left:auto}.unum-pager{justify-content:space-between;padding:8px 12px 12px}.unum-pager button{min-height:42px}.unum-chart{padding:10px 12px 15px}.unum-drawer{padding:18px}.unum-detail-link{min-height:40px}.stat,.panel{border-radius:14px}.toolbar input,.toolbar select{max-width:100%}.unum-sticky .mobile-nav button{min-height:46px}}
 @media(prefers-reduced-motion:reduce){.unum-skeleton .sk-line,.unum-skeleton .sk-block,.unum-skeleton .sk-large{animation:none}.primary,.secondary,.quick-card,.iconbutton{transition:none}.unum-sticky .mobile-nav{scroll-behavior:auto}}
 @media print{.unum-pager,.unum-table-tools,.unum-drawer{display:none!important}}
+
+/* UNUM 10.1 — Snow White / Carbon Black. One shared theme for every cabinet. */
+html,html[data-theme=light]{color-scheme:light;--base:#ffffff;--white:#ffffff;--ink:#172026;--muted:#59636c;--border:#e5e8eb;--mint:#edf8f2;--green:#087858;--gold:#b58a39;--shadow:0 3px 16px #14231b09;--surface-soft:#f7f8fa;--hover:#f4f6f7;--selected:#e8f5ee;--selected-ink:#076b4e;--input-bg:#ffffff}
+html[data-theme=dark]{color-scheme:dark;--base:#09090b;--white:#121214;--ink:#f2f2f4;--muted:#a9a9b2;--border:#2c2c30;--mint:#192a23;--green:#65d6a4;--gold:#ddb663;--shadow:0 3px 16px #0003;--surface-soft:#18181b;--hover:#202024;--selected:#17382c;--selected-ink:#a3edc7;--input-bg:#151518}
+body,.shell,.main,main{background:var(--base);color:var(--ink)}
+.shell #sidebar{background:var(--white);color:var(--ink);border-right:1px solid var(--border);box-shadow:none}
+#sidebar .brand,#sidebar .brand b,#sidebar .tenant b,#sidebar .sidebar-bottom b{color:var(--ink)}
+#sidebar .brand small,#sidebar .tenant small,#sidebar .sidebar-bottom small,#sidebar .group{color:var(--muted)}
+#sidebar .tenant{background:var(--surface-soft);border-color:var(--border)}
+#sidebar .tenant-icon,#sidebar .avatar{background:var(--selected);color:var(--selected-ink)}
+#sidebar #nav button{color:var(--ink);background:transparent;box-shadow:none}
+#sidebar #nav button i{color:var(--muted)}
+#sidebar #nav button:hover{color:var(--selected-ink);background:var(--hover)}
+#sidebar #nav button.active,#sidebar #nav button[aria-current=page]{color:var(--selected-ink);background:var(--selected);font-weight:750}
+#sidebar #nav button.active i{color:var(--selected-ink)}
+#sidebar .sidebar-collapse,#sidebar .sidebar-bottom{border-color:var(--border);color:var(--muted);background:var(--white)}
+#sidebar #logout{color:var(--muted)}#sidebar #logout:hover{background:var(--hover);color:var(--ink)}
+.unum-sticky,.unum-sticky header,.unum-sticky .mobile-nav{background:var(--white);color:var(--ink);border-color:var(--border);box-shadow:none}
+.unum-sticky .mobile-nav button{background:var(--white);color:var(--ink);border-color:var(--border)}
+.unum-sticky .mobile-nav button.active{background:var(--selected);color:var(--selected-ink);border-color:var(--selected-ink);box-shadow:none}
+.unum-sticky .mobile-nav button:hover:not(.active){background:var(--hover)}
+.welcome{background:var(--white);border:1px solid var(--border);color:var(--ink);box-shadow:var(--shadow)}
+.welcome:after{display:none}.welcome h2{color:var(--ink)}.welcome p{color:var(--muted)}.welcome .eyebrow{color:var(--green)}
+.welcome button,.primary,.primary:hover{background:#087858;color:#fff;border:1px solid #087858}
+.primary:hover,.welcome button:hover{background:#066348}
+.stat,.panel,.quick-card,.modal,.login-card,.search-dialog,.unum-drawer,.qp-receipt,.unum-health{background:var(--white);color:var(--ink);border-color:var(--border);box-shadow:var(--shadow)}
+.stat .stat-icon,.quick-card .quick-icon,.quick-card:nth-child(3n) .quick-icon,.quick-card:nth-child(4n) .quick-icon,.item>span:first-child,.unum-detail-icon{background:var(--selected);color:var(--selected-ink)}
+.stat .stat-top>span,.stat small,.panel-head p,.item p,.subtext,.chipline,.placeholder,footer,.date,.breadcrumb{color:var(--muted)}
+.quick-card:first-child{border-color:var(--border);background:var(--white)}
+.quick-card:hover,table tbody tr:hover,html[data-theme=dark] .quick-card:hover,html[data-theme=dark] table tbody tr:hover{background:var(--hover);color:var(--ink)}
+th,html[data-theme=dark] th{background:var(--surface-soft);color:var(--muted)}td,td strong{color:var(--ink);border-color:var(--border)}
+label,input,select,textarea{color:var(--ink)}
+label input,label select,label textarea,.qp-auth input,.table-tools input,.table-tools select,.search-dialog input,.toolbar input,.toolbar select{background:var(--input-bg);color:var(--ink);border:1px solid var(--border)}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+.secondary,html[data-theme=dark] .secondary{background:var(--surface-soft);color:var(--ink);border-color:var(--border)}
+.secondary:hover,html[data-theme=dark] .secondary:hover,.iconbutton:hover{background:var(--hover);color:var(--ink)}
+.unum-detail-link,html[data-theme=dark] .unum-detail-link{color:var(--green)}
+.insight,.role-message,html[data-theme=dark] .insight,html[data-theme=dark] .role-message{background:var(--surface-soft);color:var(--ink);border-color:var(--border)}
+.insight strong,.insight p,html[data-theme=dark] .insight strong,html[data-theme=dark] .insight p{color:var(--ink)}
+.unum-notice.unread{background:var(--selected);border-left-color:var(--green)}.unum-chart-track,html[data-theme=dark] .unum-chart-track{background:var(--surface-soft)}
+html[data-theme=dark] .pill{background:#17352a;color:#a5edc7}html[data-theme=dark] .pill.grey{background:#252529;color:#d1d1d5}html[data-theme=dark] .pill.warn{background:#342918;color:#f1cc86}html[data-theme=dark] .pill.red{background:#3b1c20;color:#ffb0b6}
+html[data-theme=dark] .online{background:#17352a;color:#a5edc7}
+#login,html[data-theme=dark] #login{background:var(--base)}
+.qp-auth{border-color:var(--border);background:var(--white)}
+.qp-auth .login-brand,.qp-auth .login-brand b{color:var(--ink)}.qp-auth .login-brand small{color:var(--muted)}
+.qp-auth .login-art{background:var(--surface-soft);color:var(--ink);border-right:1px solid var(--border)}
+.qp-auth .login-art h2,.qp-auth .login-art p{color:var(--ink)}.qp-auth .login-art small{color:var(--muted)}
+.qp-auth-tag{color:var(--selected-ink);border-color:var(--border);background:var(--selected)}
+.qp-auth-features span{color:var(--ink);background:var(--white);border-color:var(--border)}
+.qp-auth form{background:var(--white)}
+.unum-login-theme{position:absolute;right:20px;top:20px;width:42px;height:42px;border:1px solid var(--border);border-radius:11px;background:var(--white);color:var(--ink);display:grid;place-items:center;z-index:3}
+@media(max-width:810px){.unum-login-theme{right:12px;top:12px}.qp-auth .login-brand{padding-right:60px}.qp-auth .login-art{border:0}.unum-sticky .mobile-nav button.active{background:var(--selected);color:var(--selected-ink)}}
+@media print{html,html[data-theme=dark]{color-scheme:light;--base:#fff;--white:#fff;--ink:#000;--border:#ddd;--muted:#444;--shadow:none}.unum-login-theme{display:none!important}}
