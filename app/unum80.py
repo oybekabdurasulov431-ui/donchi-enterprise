@@ -105,7 +105,7 @@ def install(app):
             conditions=[model.tenant_id==t,func.lower(field).contains(q.lower(),autoescape=True)]
             if extra is not None:conditions.append(extra)
             for r in db.scalars(select(model).where(*conditions).limit(8)):
-                out.append({"page":page,"label":getattr(r,field.key),"kind":label})
+                out.append({"page":page,"label":getattr(r,field.key),"kind":label,"id":r.id})
         if user.role in ("owner","manager","cashier","warehouse","baker","accountant"):
             match(m.Product,m.Product.name,"products","Mahsulot")
         if user.role in ("owner","manager","cashier","accountant"):
