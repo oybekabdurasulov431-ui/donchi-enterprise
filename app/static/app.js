@@ -126,11 +126,13 @@ function allowedPages(){
 }
 const qpGroups=[
  ['Bosh sahifa','layout-dashboard',['dashboard','shop50']],
- ['Savdo','wallet',['pos30','orders','calendar30','repeat90','receipts']],
+ ['Savdo','wallet',['pos30','receipts']],
+ ['Buyurtmalar','clipboard-list',['orders','calendar30','repeat90']],
  ['Ishlab chiqarish','factory',['batches','plan13','products','quality','waste13']],
  ['Ombor','package',['ingredients','stock30','inventory60','expiry60','suppliers13']],
  ['Do‘konlar','truck',['shops30','customers','dispatch13','deliveries','driver90']],
- ['Moliya','wallet',['finance','expenses','debts13','shifts13','daily30','profit13','reports13']],
+ ['Moliya','wallet',['finance','expenses','debts13','shifts13']],
+ ['Hisobotlar','receipt',['daily30','profit13','reports13']],
  ['Xodimlar','users',['staff','workday','salaries','mywork','advances60','tasks','piece13']],
  ['Sozlamalar','settings',['account81','admin','terminal102','receipt90','notices30','telegram','audit','cameras','insights','alerts13']]
 ];
@@ -141,7 +143,6 @@ function cakeGroups(pages){
 function subnav(page){const group=cakeGroups(allowedPages()).find(g=>g.entries.some(x=>x[0]===page));if(!group||group.entries.length<2)return '';return '<nav class="qp-subnav cake-simple-tabs" aria-label="'+esc(group.label)+' bo‘limlari">'+group.entries.map(x=>'<button type="button" class="'+(x[0]===page?'primary':'secondary')+'" '+(x[0]===page?'aria-current="page"':'')+' data-action="nav:'+x[0]+'">'+esc(x[2])+'</button>').join('')+'</nav>'}
 const roleLabels={shop_viewer:'Do‘kon egasi',owner:'Korxona egasi',manager:'Boshqaruvchi',baker:'Pishiruvchi',warehouse:'Omborchi',courier:'Haydovchi',cashier:'Kassir',accountant:'Hisobchi',superadmin:'Tizim boshqaruvchisi'};
 const roleHomes={shop_viewer:'shop50',owner:'dashboard',manager:'dashboard',baker:'plan13',warehouse:'ingredients',courier:'dispatch13',cashier:'pos30',accountant:'finance',superadmin:'admin'};
-const mobileSets={shop_viewer:['Bosh sahifa','Sozlamalar'],owner:['Bosh sahifa','Savdo','Ishlab chiqarish','Moliya'],manager:['Bosh sahifa','Savdo','Ishlab chiqarish','Xodimlar'],baker:['Bosh sahifa','Ishlab chiqarish','Ombor','Xodimlar'],warehouse:['Bosh sahifa','Ombor','Do‘konlar','Xodimlar'],courier:['Bosh sahifa','Do‘konlar','Savdo','Xodimlar'],cashier:['Bosh sahifa','Savdo','Moliya','Xodimlar'],accountant:['Bosh sahifa','Moliya','Do‘konlar','Xodimlar'],superadmin:['Sozlamalar']};
 function menu(){
  const groups=cakeGroups(allowedPages());
  const active=g=>g.entries.some(x=>x[0]===section);
@@ -149,10 +150,13 @@ function menu(){
  const btn=(g,mobile=false)=>'<button type="button" title="'+esc(g.label)+'" data-nav="'+entry(g)[0]+'" class="'+(active(g)?'active':'')+'" '+(active(g)?'aria-current="page"':'')+'>'+(mobile?ico(g.icon,19):'<i>'+ico(g.icon,20)+'</i>')+'<span>'+esc(g.label)+'</span></button>';
  $('nav').innerHTML=groups.map(g=>btn(g)).join('');
  const mobile=$('mobileNav');if(mobile){
- const preferred=(mobileSets[user.role]||[]).map(label=>groups.find(g=>g.label===label)).filter(Boolean);
- const rows=(preferred.length?preferred:groups).slice(0,4);
- mobile.innerHTML=rows.map(g=>btn(g,true)).join('')+(groups.length>rows.length?'<button type="button" data-more="1" class="'+(groups.some(g=>active(g)&&!rows.includes(g))?'active':'')+'" aria-label="Barcha bo‘limlar">'+ico('menu',19)+'<span>Barchasi</span></button>':'');
+ const previous=mobile.scrollLeft;
+ mobile.innerHTML=groups.map(g=>btn(g,true)).join('');
+ mobile.scrollLeft=previous;
+ const current=mobile.querySelector('.active');
+ if(current&&mobile.clientWidth){const outer=mobile.getBoundingClientRect(),inner=current.getBoundingClientRect();if(inner.left<outer.left+8)mobile.scrollLeft+=inner.left-outer.left-8;else if(inner.right>outer.right-8)mobile.scrollLeft+=inner.right-outer.right+8;}
  }
+ const title=$('cakeMobileTitle');if(title)title.textContent=names[section]||'';
 }
 let unumSearchTimer,unumSearchSeq=0;
 function searchPages(){
