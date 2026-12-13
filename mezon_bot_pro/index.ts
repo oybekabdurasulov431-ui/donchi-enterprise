@@ -23,6 +23,7 @@ async function storage(){
   await db.unsafe("CREATE TABLE IF NOT EXISTS mezon_bot_pro_preferences (telegram_user_id BIGINT PRIMARY KEY, language TEXT NOT NULL DEFAULT 'uz')");
   await db.unsafe("CREATE TABLE IF NOT EXISTS mezon_bot_pro_drafts (telegram_user_id BIGINT PRIMARY KEY, data TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
   await db.unsafe("CREATE TABLE IF NOT EXISTS mezon_bot_pro_support (id BIGSERIAL PRIMARY KEY, telegram_user_id BIGINT NOT NULL, question TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), update_id BIGINT UNIQUE)");
+  await db.unsafe("CREATE TABLE IF NOT EXISTS mezon_bot_pro_videos (topic TEXT NOT NULL, language TEXT NOT NULL, file_id TEXT NOT NULL, media_kind TEXT NOT NULL, uploaded_by BIGINT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY(topic,language))");
   return db;
  })().catch(e=>{dbPromise=null;throw e});
  return dbPromise;
@@ -329,10 +330,36 @@ async function proAdvance(id,lang,d,value){const fields=["full_name","shop_name"
 async function proStatus(id,lang){const db=await storage();const rows=await db.unsafe("SELECT id,shop_name,status,created_at FROM mezon_bot_leads_v2 WHERE telegram_user_id=$1 ORDER BY id DESC LIMIT 10",[id]);const txt=proT(lang,"<b>📋 Arizalarim</b>","<b>📋 Мои заявки</b>")+"\n\n"+(rows.length?rows.map(x=>"#"+x.id+" · "+esc(x.shop_name)+"\n"+esc(PRO_STATUS[x.status]?.[lang==="ru"?1:0]||x.status)).join("\n\n"):proT(lang,"Hali ariza yo‘q.","Заявок пока нет."));return send(id,txt,proKeys([proBack(lang)]))}
 async function proNotifyStatus(leadId,status){try{const db=await storage();const rows=await db.unsafe("SELECT telegram_user_id,shop_name FROM mezon_bot_leads_v2 WHERE id=$1",[leadId]);if(!rows[0])return;const id=Number(rows[0].telegram_user_id),lang=await proLang(id);await send(id,proT(lang,"🔔 <b>Ariza holati yangilandi</b>","🔔 <b>Статус заявки изменён</b>")+"\n#"+leadId+" · "+esc(rows[0].shop_name)+"\n"+esc(PRO_STATUS[status]?.[lang==="ru"?1:0]||status),proKeys([proBack(lang)]))}catch{console.warn("Lead status notification not delivered")}}
 async function proAdminSupport(id){const db=await storage();const rows=await db.unsafe("SELECT id,telegram_user_id,question FROM mezon_bot_pro_support ORDER BY id DESC LIMIT 8");return send(id,"<b>💬 Operator — so‘nggi murojaatlar</b>\n\n"+(rows.length?rows.map(x=>"#"+x.id+" · ID "+x.telegram_user_id+"\n"+esc(x.question.slice(0,300))).join("\n\n"):"Murojaat yo‘q."))}
+
+const PRO_VIDEO_TOPICS={pos:"Savdo va POS",stock:"Ombor",debts:"Qarzlar",staff:"Xodimlar"};
+async function proVideoAdmin(id,m,cmd){
+ if(!isAdmin(id))return false;
+ const caption=String(m?.caption||"").trim();
+ if(cmd==="/videos"){
+  const db=await storage(),rows=await db.unsafe("SELECT topic,language FROM mezon_bot_pro_videos ORDER BY topic,language");
+  await send(id,"<b>🎬 Video boshqaruvi</b>\n\n"+(rows.map(x=>esc(PRO_VIDEO_TOPICS[x.topic]||x.topic)+" · "+esc(x.language)).join("\n")||"Hali video yuklanmagan.")+"\n\nVideo izohiga yozing:\n<code>/video pos uz</code> — savdo\n<code>/video stock uz</code> — ombor\n<code>/video debts uz</code> — qarzlar\n<code>/video staff uz</code> — xodimlar\n\nRuscha video uchun uz o‘rniga ru yozing. Yangi video eski faylni almashtiradi. Faqat demo ma’lumotlarini ishlating.");return true
+ }
+ if(cmd==="/video"||caption.startsWith("/video")){
+  const match=/^\/video(?:@\w+)?\s+(pos|stock|debts|staff)\s+(uz|ru)$/.exec(caption);
+  const media=m?.video||(m?.document?.mime_type?.startsWith("video/")?m.document:null);
+  if(!match||!media?.file_id){await send(id,"Video faylini yuboring va izohiga <code>/video pos uz</code> kabi mavzu va tilni yozing. /videos — qo‘llanma.");return true}
+  const db=await storage(),kind=m.video?"video":"document";
+  await db.unsafe("INSERT INTO mezon_bot_pro_videos(topic,language,file_id,media_kind,uploaded_by) VALUES($1,$2,$3,$4,$5) ON CONFLICT(topic,language) DO UPDATE SET file_id=EXCLUDED.file_id,media_kind=EXCLUDED.media_kind,uploaded_by=EXCLUDED.uploaded_by,updated_at=NOW()",[match[1],match[2],media.file_id,kind,id]);
+  await send(id,"✅ Video saqlandi: "+esc(PRO_VIDEO_TOPICS[match[1]])+" · "+match[2]);return true
+ }
+ return false
+}
+async function proSendGuideVideo(id,lang,topic){
+ const db=await storage(),rows=await db.unsafe("SELECT file_id,media_kind FROM mezon_bot_pro_videos WHERE topic=$1 AND language=$2",[topic,lang]);
+ const row=rows[0];if(!row)return false;
+ try{const kind=row.media_kind==="document"?"document":"video";await api(kind==="video"?"sendVideo":"sendDocument",{chat_id:id,[kind]:row.file_id,caption:proT(lang,"🎬 MEZON video qo‘llanma","🎬 Видеоинструкция MEZON"),...(kind==="video"?{supports_streaming:true}:{}),reply_markup:proKeys([proBack(lang)])});return true}catch{console.warn("Guide video delivery failed");return false}
+}
+
 async function processUpdate(update){
  const q=update.callback_query,m=update.message,u=q?.from||m?.from;
  if(!u||u.is_bot||((q?.message?.chat?.type||m?.chat?.type)!=="private"))return;
  const id=u.id,raw=String(m?.text||"").trim(),cmd=raw.split(/\s+/)[0].split("@")[0];
+ if(m&&await proVideoAdmin(id,m,cmd))return;
  let key=q?.data||"";
  if(key.startsWith("admin:")||key.startsWith("lead:")||["/admin","/leads","/stats","/myid"].includes(cmd))return legacyProcessUpdate(update);
  if(cmd==="/support_admin"){if(isAdmin(id))return proAdminSupport(id);return}
@@ -350,7 +377,7 @@ async function processUpdate(update){
  if(key==="pro:features")return send(id,proT(lang,"<b>📊 MEZON imkoniyatlari</b>\n\n• POS va kassa\n• Ombor nazorati\n• Qarz va to‘lovlar\n• Xodimlar va davomat\n• Biznes hisobotlari","<b>📊 Возможности MEZON</b>\n\n• POS и касса\n• Контроль склада\n• Долги и платежи\n• Сотрудники и посещаемость\n• Бизнес-отчёты"),proKeys([proBack(lang)]));
  if(key==="pro:privacy")return send(id,proT(lang,"<b>🔒 Maxfiylik</b>\nBot Telegram ID va tilni saqlaydi. Demo ma’lumotlari va operator savollari MEZON jamoasiga uzatiladi. Parol, karta raqami yoki maxfiy ma’lumot yubormang. /delete bot bazasidagi ariza, profil va murojaatlarni o‘chiradi; Telegram chatidagi oldingi xabarlar qolishi mumkin.","<b>🔒 Конфиденциальность</b>\nБот хранит Telegram ID и язык. Заявки и вопросы передаются команде MEZON. Не отправляйте пароли, номера карт и секретные данные. /delete удаляет заявки, профиль и обращения из базы бота; прежние сообщения в Telegram могут остаться."),proKeys([proBack(lang)]));
  if(key==="pro:guides"){const rows=[["pos","Savdo va POS","Продажи и POS"],["stock","Ombor","Склад"],["debts","Qarzlar","Долги"],["staff","Xodimlar","Сотрудники"]].map(([k,uz,ru])=>[proBtn(proT(lang,uz,ru),"guide:"+k)]);return send(id,proT(lang,"<b>🎬 Qo‘llanmalar</b>","<b>🎬 Инструкции</b>"),proKeys([...rows,proBack(lang)]))}
- if(key.startsWith("pro:guide:")){const name=key.slice(10);const content={pos:["POS bo‘limida mahsulotni tanlang, miqdor va to‘lov usulini tekshiring, savdoni tasdiqlang.","В POS выберите товар, проверьте количество и способ оплаты, подтвердите продажу."],stock:["Omborda mahsulot kartasini oching, kirim va qoldiqni tekshiring.","На складе откройте карточку товара, проверьте приход и остаток."],debts:["Qarzlar bo‘limida mijozni tanlang, qarz qoldig‘i va to‘lov tarixini ko‘ring.","В разделе долгов выберите клиента и проверьте баланс и историю оплат."],staff:["Xodimlar bo‘limida ish jadvali, davomat va hisob-kitobni ko‘ring.","В разделе сотрудников проверьте график, посещаемость и расчёты."]};if(!content[name])return proHome(id,lang);const url=String(Bun.env["GUIDE_"+name.toUpperCase()+"_URL"]||"");const rows=[];if(/^https:\/\/[^\s]+$/.test(url))rows.push([{text:proT(lang,"▶️ Video","▶️ Видео"),url}]);else rows.push([{text:proT(lang,"MEZON’ni ochish","Открыть MEZON"),web_app:{url:PRO_SITE}}]);return send(id,proT(lang,...content[name])+(rows[0][0].url?"":"\n\n"+proT(lang,"Video hali joylanmagan.","Видео пока не добавлено.")),proKeys([...rows,proBack(lang)]))}
+ if(key.startsWith("pro:guide:")){const name=key.slice(10);const content={pos:["POS bo‘limida mahsulotni tanlang, miqdor va to‘lov usulini tekshiring, savdoni tasdiqlang.","В POS выберите товар, проверьте количество и способ оплаты, подтвердите продажу."],stock:["Omborda mahsulot kartasini oching, kirim va qoldiqni tekshiring.","На складе откройте карточку товара, проверьте приход и остаток."],debts:["Qarzlar bo‘limida mijozni tanlang, qarz qoldig‘i va to‘lov tarixini ko‘ring.","В разделе долгов выберите клиента и проверьте баланс и историю оплат."],staff:["Xodimlar bo‘limida ish jadvali, davomat va hisob-kitobni ko‘ring.","В разделе сотрудников проверьте график, посещаемость и расчёты."]};if(!content[name])return proHome(id,lang);if(await proSendGuideVideo(id,lang,name))return;const url=String(Bun.env["GUIDE_"+name.toUpperCase()+"_URL"]||"");const rows=[];if(/^https:\/\/[^\s]+$/.test(url))rows.push([{text:proT(lang,"▶️ Video","▶️ Видео"),url}]);else rows.push([{text:proT(lang,"MEZON’ni ochish","Открыть MEZON"),web_app:{url:PRO_SITE}}]);return send(id,proT(lang,...content[name])+(rows[0][0].url?"":"\n\n"+proT(lang,"Video hali joylanmagan.","Видео пока не добавлено.")),proKeys([...rows,proBack(lang)]))}
  if(key==="pro:support"){await proSave(id,{mode:"support"});return send(id,proT(lang,"Savolingizni yozing. U MEZON administratoriga yuboriladi. Parol yoki karta ma’lumotini yubormang.","Напишите вопрос. Он будет передан администратору MEZON. Не отправляйте пароли или данные карт."),proKeys([proCancel(lang)]))}
  const d=await proDraft(id);if(!d)return proHome(id,lang);
  if(d.mode==="support"&&m){if(raw.length<3||raw.length>1000)return send(id,proT(lang,"Savolni 3–1000 belgi orasida yozing.","Введите вопрос от 3 до 1000 символов."));const db=await storage();const rows=await db.unsafe("INSERT INTO mezon_bot_pro_support(telegram_user_id,question,update_id) VALUES($1,$2,$3) ON CONFLICT(update_id) DO NOTHING RETURNING id",[id,raw,update.update_id]);await proClear(id);if(rows[0])for(const admin of ADMIN_IDS){try{await send(Number(admin),"<b>💬 MEZON operator #"+rows[0].id+"</b>\nID: "+id+"\n"+esc(raw))}catch{console.warn("Support notify failed")}}return send(id,proT(lang,"✅ Murojaat saqlandi. Administrator ko‘rib chiqishi mumkin.","✅ Обращение сохранено. Администратор сможет его рассмотреть."),proKeys([proBack(lang)]))}
