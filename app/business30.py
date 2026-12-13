@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from uuid import UUID
 from fastapi import Depends
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, UniqueConstraint, select
+from sqlalchemy import String, Text, UniqueConstraint, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as m
@@ -102,7 +102,95 @@ def install(app):
     @app.get("/api/v30/pos/{rid}/receipt")
     def receipt(rid:str,user=Depends(tenant_user),db:Session=Depends(get_db)):
         allowed(user,"owner","manager","cashier","accountant")
-        return json.loads(own(db,PosReceipt,rid,user.tenant_id).receipt_json)
+        doc=json.loads(own(db,PosReceipt,rid,user.tenant_id).receipt_json)
+        if doc.get("order_ids"):
+            detail=sales_detail(db,user.tenant_id,receipt_orders(db,user.tenant_id,"pos",rid))
+            totals=detail["totals"]
+            doc["rows"] += [["Joriy holat",{"sold":"Sotilgan","partial":"Qisman qaytarilgan","returned":"To‘liq qaytarilgan"}[detail["state"]]],["Joriy qaytarish",str(totals["returned"])+" so‘m"],["Joriy pul qaytarilgan",str(totals["refunded"])+" so‘m"],["Qaytarilishi kerak bo‘lgan pul",str(totals["refundable"])+" so‘m"]]
+        return doc
+
+    def receipt_orders(db,t,kind,rid,lock=False):
+        if kind=="pos":
+            doc=json.loads(own(db,PosReceipt,rid,t).receipt_json)
+            ids=doc.get("order_ids",[])
+        elif kind=="order":
+            ids=[rid]
+        else:
+            fail(404,"Savdo topilmadi")
+        if not ids:fail(404,"Savdo topilmadi")
+        q=select(m.Order).where(m.Order.tenant_id==t,m.Order.id.in_(ids),m.Order.status=="delivered").order_by(m.Order.id)
+        if lock:q=q.with_for_update()
+        orders=list(db.scalars(q))
+        if len(orders)!=len(set(ids)):fail(409,"Savdo yozuvlari mos kelmadi")
+        return orders
+
+    def sales_detail(db,t,orders):
+        lines=[]
+        for o in orders:
+            b=order_balance(db,o)
+            returned=db.scalar(select(func.coalesce(func.sum(m.ReturnRecord.qty),0)).where(m.ReturnRecord.tenant_id==t,m.ReturnRecord.order_id==o.id)) or 0
+            product=own(db,m.Product,o.product_id,t)
+            lines.append(dict(id=o.id,product=product.name,qty=o.qty,returned_qty=int(returned),available=o.qty-int(returned),**b))
+        totals={k:sum(x[k] for x in lines) for k in ("total","paid","returned","refunded","remaining","refundable")}
+        state="returned" if all(x["available"]==0 for x in lines) else "partial" if any(x["returned_qty"] for x in lines) else "sold"
+        return dict(lines=lines,totals=totals,state=state)
+
+    def local_stamp(value):
+        if value.tzinfo is None:value=value.replace(tzinfo=timezone.utc)
+        return value.astimezone(TZ)
+
+    @app.get("/api/v111/sales")
+    def sales_history(start:datetime|None=None,end:datetime|None=None,user=Depends(tenant_user),db:Session=Depends(get_db)):
+        allowed(user,"owner","manager","cashier","accountant")
+        now=datetime.now(TZ)
+        start=start or now.replace(hour=0,minute=0,second=0,microsecond=0)
+        end=end or now
+        if start.tzinfo is None:start=start.replace(tzinfo=TZ)
+        if end.tzinfo is None:end=end.replace(tzinfo=TZ)
+        if end<start or end-start>timedelta(days=366):fail(422,"Sana oralig‘i 366 kundan oshmasligi kerak")
+        t=user.tenant_id
+        q=select(m.Order,m.Delivery.delivered_at).join(m.Delivery,m.Delivery.order_id==m.Order.id).where(m.Order.tenant_id==t,m.Delivery.tenant_id==t,m.Order.status=="delivered",m.Delivery.status=="delivered",m.Delivery.delivered_at>=start.astimezone(timezone.utc),m.Delivery.delivered_at<=end.astimezone(timezone.utc))
+        found={o.id:(o,stamp) for o,stamp in db.execute(q)}
+        customers={x.id:x.name for x in db.scalars(select(m.Customer).where(m.Customer.tenant_id==t))}
+        rows=[]
+        covered=set()
+        def add(kind,rid,stamp,orders):
+            d=sales_detail(db,t,orders)
+            rows.append(dict(kind=kind,id=rid,created_at=local_stamp(stamp).isoformat(),customer=customers.get(orders[0].customer_id,"—"),count=len(orders),state=d["state"],**d["totals"]))
+        if found:
+            for pos in db.scalars(select(PosReceipt).where(PosReceipt.tenant_id==t)):
+                doc=json.loads(pos.receipt_json)
+                ids=doc.get("order_ids",[])
+                if ids and all(i in found for i in ids):
+                    add("pos",pos.id,found[ids[0]][1],[found[i][0] for i in ids])
+                    covered.update(ids)
+        for oid,(o,stamp) in found.items():
+            if oid not in covered:add("order",oid,stamp,[o])
+        rows.sort(key=lambda x:x["created_at"],reverse=True)
+        return dict(rows=rows[:500],count=len(rows),totals={k:sum(x[k] for x in rows) for k in ("total","paid","returned","refunded","remaining","refundable")})
+
+    @app.get("/api/v111/sales/{kind}/{rid}")
+    def sale_details(kind:str,rid:str,user=Depends(tenant_user),db:Session=Depends(get_db)):
+        allowed(user,"owner","manager","cashier","accountant")
+        return sales_detail(db,user.tenant_id,receipt_orders(db,user.tenant_id,kind,rid))
+
+    class VoidSaleIn(BaseModel):
+        reason:str=Field(min_length=3,max_length=200)
+
+    @app.post("/api/v111/sales/{kind}/{rid}/void")
+    def void_sale(kind:str,rid:str,p:VoidSaleIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
+        allowed(user,"owner","manager")
+        t=user.tenant_id
+        orders=receipt_orders(db,t,kind,rid,True)
+        detail=sales_detail(db,t,orders)
+        if detail["state"]=="returned":fail(409,"Savdo to‘liq qaytarilgan")
+        for o,line in zip(orders,detail["lines"]):
+            qty=line["available"]
+            if qty>0:
+                db.add(m.ReturnRecord(id=uid(),tenant_id=t,order_id=o.id,qty=qty,amount=qty*o.unit_price,reason=p.reason))
+        make_audit(db,user,"SALE_VOID_RETURN",kind+":"+rid)
+        save(db)
+        return sales_detail(db,t,orders)
 
     @app.get("/api/v30/shops")
     def shops(user=Depends(tenant_user),db:Session=Depends(get_db)):
