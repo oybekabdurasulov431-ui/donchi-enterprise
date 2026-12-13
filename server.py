@@ -183,7 +183,7 @@ def store_from(request, user, db, allowed=None):
     if store_id != user['store_id']: http(403,'Boshqa do‘konni boshqarish mumkin emas')
     shop = onerow(db,'SELECT * FROM stores WHERE id=?',(store_id,))
     if not shop: http(404,'Do‘kon topilmadi')
-    if shop['status'] != 'active': http(403,'Do‘kon faol emas')
+    if shop['status'] != 'active': http(403,'Do‘kon vaqtincha to‘xtatilgan')
     return shop
 
 def audit(db, store_id, user, event, details):
@@ -461,6 +461,11 @@ def login(payload:Login, request:Request, response:Response):
                 wdb.execute('INSERT INTO login_guards(login_key,failed,locked_until,last_failed) VALUES(?,?,?,?) ON CONFLICT(login_key) DO UPDATE SET failed=excluded.failed,locked_until=excluded.locked_until,last_failed=excluded.last_failed',(key,failed,until,now()))
             http(401,'2FA kodi noto‘g‘ri yoki kiritilmagan')
         with connection(write=True) as wdb:wdb.execute('DELETE FROM login_guards WHERE login_key=?',(key,))
+        # Check store status only after successful credentials / 2FA.
+        if u['role']!='superadmin':
+            shop=onerow(db,'SELECT status FROM stores WHERE id=?',(u['store_id'],))
+            if not shop or shop['status']!='active':
+                http(403,'Do‘kon vaqtincha to‘xtatilgan')
         safe={k:u[k] for k in ['id','username','full_name','role','store_id']}
         raw=save_browser_session(u)
         set_session_cookie(request,response,raw)
