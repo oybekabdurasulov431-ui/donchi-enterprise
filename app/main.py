@@ -252,7 +252,7 @@ def me(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.get('/api/health')
 def health(db:Session=Depends(get_db)):
     db.execute(select(func.count(m.User.id))).scalar()
-    return {'ok':True,'service':'CAKE','version':'11.4.0'}
+    return {'ok':True,'service':'CAKE','version':'12.0.0'}
 
 
 @app.post('/api/admin/tenants')
@@ -958,6 +958,8 @@ from .unum100 import install as install_unum100
 install_unum100(app)
 from .cake_terminals import install as install_cake_terminals
 install_cake_terminals(app)
+from .simple120 import install as install_simple120
+install_simple120(app)
 
 # Portable PNG icons for iOS, Android and desktop installation.
 from functools import lru_cache

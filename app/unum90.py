@@ -86,7 +86,10 @@ def install(app):
         for u in db.scalars(query):
             ds=list(db.scalars(select(m.ShopDispatch).where(m.ShopDispatch.tenant_id==t,m.ShopDispatch.driver_id==u.id)))
             cs=list(db.scalars(select(DriverCollection).where(DriverCollection.tenant_id==t,DriverCollection.driver_id==u.id)))
-            out.append(dict(id=u.id,name=u.full_name,issued=sum(d.qty for d in ds),sold=sum(d.sold_qty for d in ds),returned=sum(d.returned_qty for d in ds),remaining=sum(d.qty-d.sold_qty-d.returned_qty for d in ds),collected=sum(c.amount for c in cs),handed=sum(c.amount for c in cs if c.received_at),pending=[asdict(c) for c in cs if not c.received_at]))
+            shops={x.id:x.name for x in db.scalars(select(m.Customer).where(m.Customer.tenant_id==t))}
+            products={x.id:x.name for x in db.scalars(select(m.Product).where(m.Product.tenant_id==t))}
+            routes=[dict(shop=shops.get(x.customer_id,"—"),product=products.get(x.product_id,"—"),qty=x.qty,returned=x.returned_qty,paid=x.paid,created_at=x.created_at) for x in sorted(ds,key=lambda x:x.created_at,reverse=True)[:200]]
+            out.append(dict(routes=routes,id=u.id,name=u.full_name,issued=sum(d.qty for d in ds),sold=sum(d.sold_qty for d in ds),returned=sum(d.returned_qty for d in ds),remaining=sum(d.qty-d.sold_qty-d.returned_qty for d in ds),collected=sum(c.amount for c in cs),handed=sum(c.amount for c in cs if c.received_at),pending=[asdict(c) for c in cs if not c.received_at]))
         return out
     @app.post("/api/v90/drivers/receive/{event_id}")
     def receive(event_id:str,user=Depends(tenant_user),db:Session=Depends(get_db)):

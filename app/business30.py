@@ -25,6 +25,7 @@ class PosLine(BaseModel):
     product_id:str=Field(min_length=1,max_length=36)
     qty:int=Field(gt=0,le=100000)
     unit_price:int=Field(ge=0,le=100000000)
+    discount_per_unit:int|None=Field(None,ge=0,le=100000000)
     sale_unit:str|None=Field(None,pattern="^(dona|kg|quti|patnis)$")
     units_per_sale:int|None=Field(None,ge=1,le=100000)
 
@@ -70,6 +71,9 @@ def install(app):
         for x in p.lines:
             factor=x.units_per_sale or 1
             if x.qty % factor or (x.sale_unit in (None,"dona") and factor!=1):fail(422,"O‘lchov birligi yoki ombor birligi noto‘g‘ri")
+        for x in p.lines:
+            if (x.discount_per_unit or 0)>x.unit_price:fail(422,"Chegirma narxdan oshdi")
+        for x in p.lines:x.unit_price-=x.discount_per_unit or 0
         try:payments=allocate(p.lines,p.cash,p.card)
         except ValueError as exc:fail(422,str(exc))
         products={pid:own(db,m.Product,pid,t,True) for pid in sorted(x.product_id for x in p.lines)}
@@ -93,6 +97,8 @@ def install(app):
             unit=x.sale_unit or "dona"
             rows.append([prod.name,f"{x.qty//factor} {unit} × {x.unit_price*factor:,} = {x.qty*x.unit_price:,} so‘m".replace(","," ")])
         total=sum(x.qty*x.unit_price for x in p.lines)
+        discount=sum(x.qty*(x.discount_per_unit or 0) for x in p.lines)
+        if discount:rows.append(["Chegirma",str(discount)+" so‘m"])
         rows.extend([["Jami",str(total)+" so‘m"],["Naqd",str(p.cash)+" so‘m"],["Karta",str(p.card)+" so‘m"],["Nasiya",str(total-p.cash-p.card)+" so‘m"]])
         doc=dict(id=rid,title="Tezkor savdo",document_type="INTERNAL_RECEIPT_NOT_FISCAL",tenant=tenant.name,customer={"name":customer.name},created_at=stamp.isoformat(),rows=rows,order_ids=ids,total=total,message="Ichki hisob cheki. Fiskal chek emas. Savdo vaqtidagi qiymatlar.")
         db.add(PosReceipt(id=rid,tenant_id=t,request_key=key,request_json=request,receipt_json=json.dumps(doc,ensure_ascii=False)))
@@ -197,7 +203,7 @@ def install(app):
         allowed(user,"owner","manager","cashier","accountant")
         t=user.tenant_id
         customers=list(db.scalars(select(m.Customer).where(m.Customer.tenant_id==t)))
-        result={c.id:dict(id=c.id,name=c.name,kind=c.customer_type,issued=0,sold=0,returned=0,unsold=0,dispatch_debt=0,order_debt=0,dispatch_paid=0) for c in customers}
+        result={c.id:dict(id=c.id,name=c.name,kind=c.customer_type,phone=c.phone,address=c.address,issued=0,sold=0,returned=0,unsold=0,dispatch_debt=0,order_debt=0,dispatch_paid=0) for c in customers}
         for x in db.scalars(select(m.ShopDispatch).where(m.ShopDispatch.tenant_id==t)):
             r=result.get(x.customer_id)
             if not r:continue

@@ -66,15 +66,15 @@ def install(app):
                 items.append(dict(key="day:"+n.day,kind="daily",title=n.day+" · 20:00 hisobot",description=f"Savdo: {r['net_sales']:,} so‘m · Tushum: {r['cash']+r['card']+r['transfer']+r['dispatch_paid']:,} so‘m · Xarajat: {r['expenses']:,} so‘m · Pishirildi: {r['produced']} dona",created_at=n.created_at,day=n.day))
         if user.role in ORDER_ROLES:
             cutoff=datetime.now(timezone.utc)-timedelta(days=7)
-            for o in db.scalars(select(m.Order).where(m.Order.tenant_id==t,m.Order.status=="new",m.Order.created_at>=cutoff)):
-                items.append(dict(key="order:"+o.id,kind="order",title="Yangi buyurtma #"+o.id[:8],description=str(o.qty)+" dona",created_at=o.created_at))
+            for o in db.scalars(select(m.Order).where(m.Order.tenant_id==t,m.Order.status.in_(["new","ready"]))):
+                items.append(dict(key="order:"+o.id,kind="order",title="Bajarilmagan buyurtma #"+o.id[:8],description=str(o.qty)+" dona",created_at=o.created_at))
         if user.role in REPORT_ROLES:
             now=datetime.now(timezone.utc);day=now.astimezone(TZ).date()
             for i in db.scalars(select(m.Ingredient).where(m.Ingredient.tenant_id==t,m.Ingredient.stock<=m.Ingredient.min_stock)):
                 items.append(dict(key="stock:"+i.id+":"+day.isoformat(),kind="stock",title=i.name+" kam qoldi",description=f"{i.stock} {i.unit}",created_at=now))
-            for d in db.scalars(select(m.ShopDispatch).where(m.ShopDispatch.tenant_id==t,m.ShopDispatch.due_on<day.isoformat())):
+            for d in db.scalars(select(m.ShopDispatch).where(m.ShopDispatch.tenant_id==t)):
                 remaining=d.sold_qty*d.unit_price-d.paid
-                if remaining>0:items.append(dict(key="debt:"+d.id+":"+day.isoformat(),kind="debt",title="Tarqatish qarzi muddati o‘tgan",description=f"{remaining:,} so‘m",created_at=now))
+                if remaining>0:items.append(dict(key="debt:"+d.id+":"+day.isoformat(),kind="debt",title="Do‘kon qarzi",description=f"{remaining:,} so‘m",created_at=now))
             for b in db.scalars(select(m.Batch).where(m.Batch.tenant_id==t,m.Batch.status=="completed",m.Batch.expiry_at<=now+timedelta(days=2))):
                 product=db.get(m.Product,b.product_id)
                 if product and product.tenant_id==t and product.stock>0:items.append(dict(key="expiry:"+b.id+":"+day.isoformat(),kind="expiry",title=product.name+" — partiya muddatini tekshiring",description="Partiya qoldig‘i alohida yuritilmaydi; ombordagi mahsulotni tekshiring.",created_at=now))

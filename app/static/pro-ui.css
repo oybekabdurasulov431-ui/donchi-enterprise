@@ -333,3 +333,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 
 /* CAKE 11.4 staff form */
 .cake-staff-form h3{font-size:14px;font-weight:700;margin:18px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--border)}.cake-staff-form .form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cake-staff-form input,.cake-staff-form select{min-height:44px}.cake-staff-form .qp-weekdays input{min-height:0}.cake-staff-form fieldset{border:1px solid var(--border);border-radius:10px;padding:10px}@media(max-width:380px){.cake-staff-form .form-row{grid-template-columns:1fr}}
+
+/* CAKE 12 */
+.cake120-product{display:flex;gap:10px;align-items:center;min-width:0}.cake120-product img{width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--border)}.cake120-logo{display:block;max-width:160px;max-height:100px;object-fit:contain;margin:10px 0}.cake120-product strong{overflow-wrap:anywhere}
