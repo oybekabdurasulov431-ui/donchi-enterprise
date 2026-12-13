@@ -32,6 +32,13 @@ class WorkProfile(Base):
     weekdays:Mapped[str]=mapped_column(String(20),default="1,2,3,4,5,6")
     late_rate:Mapped[int]=mapped_column(Integer,default=10000)
     __table_args__=(UniqueConstraint("tenant_id","user_id"),)
+class StaffContact(Base):
+    __tablename__="cake_staff_contacts"
+    user_id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    phone:Mapped[str]=mapped_column(String(40),default="")
+    address:Mapped[str]=mapped_column(String(300),default="")
+
 class MarkIn(BaseModel):
     user_id:str
     work_date:date
@@ -47,7 +54,7 @@ class ProfileIn(BaseModel):
 def calculate_preview(salary,scheduled,unpaid,late_minutes,rate):
     daily=salary/scheduled if scheduled else 0
     gross=max(0,round(salary-unpaid*daily))
-    return {"daily_rate":round(daily),"salary":salary,"scheduled_days":scheduled,
+    return {"daily_rate":round(daily),"salary":salary,"scheduled_days":scheduled,"unpaid_amount":salary-gross,
             "unpaid_days":unpaid,"gross_preview":gross,"late_suggested":sum(x//60*rate for x in late_minutes)}
 
 def delay_minutes(stamp,start):
@@ -65,7 +72,7 @@ def install(app):
     @app.post("/api/workday")
     def mark(p:MarkIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
         t=user.tenant_id
-        if user.id!=p.user_id or p.action not in ("in","out"):allowed(user,"owner","manager")
+        allowed(user,"owner","manager")
         employee=own(db,m.User,p.user_id,t,lock=True)
         if not employee.active:fail(409,"Xodim faol emas")
         now=datetime.now(TZ)
@@ -131,5 +138,18 @@ def install(app):
             worked=sum(1 for d in past if (bool(lookup[d.isoformat()].entered) if d.isoformat() in lookup else previous.get(d.isoformat())=="present"))
             preview["earned_preview"]=round(worked*salaries.get(e.id,0)/len(scheduled)) if scheduled else 0
             preview["net_after_suggested"]=max(0,preview["gross_preview"]-preview["late_suggested"])
+            preview["remaining_salary"]=max(0,preview["gross_preview"]-paid)
+            preview["overpayment"]=max(0,paid-preview["gross_preview"])
             result.append({"id":e.id,"name":e.full_name,"role":e.role,"profile":asdict(p) if p else None,"preview":preview if mine or user.role in ("owner","accountant") else None,"paid":paid if mine or user.role in ("owner","accountant") else None,"unrecorded":pending,"today":asdict(lookup[today.isoformat()]) if today.isoformat() in lookup else None})
-        return {"month":month,"today":today.isoformat(),"employees":result,"logs":[asdict(x) for x in rows],"note":"Tasdiqlangan to‘lanmaydigan kunlar hisoblanadi. Qaydi yo‘q kunlarni rahbar tekshiradi. Kechikish summasi avtomatik ushlanmaydi."}
+        by_id={x["id"]:x for x in result}
+        logs=[]
+        for x in rows:
+            row=asdict(x); e=by_id.get(x.user_id); p=profiles.get(x.user_id)
+            row["worked_minutes"]=max(0,int((datetime.fromisoformat(x.exited)-datetime.fromisoformat(x.entered)).total_seconds()/60)) if x.entered and x.exited else 0
+            days=set(map(int,p.weekdays.split(","))) if p else {1,2,3,4,5,6}
+            scheduled_day=date.fromisoformat(x.work_date).isoweekday() in days
+            row["late_minutes"]=delay_minutes(x.entered,p.start if p else "08:00") if scheduled_day else 0
+            row["late_suggested"]=row["late_minutes"]//60*(p.late_rate if p else 10000) if mine or user.role in ("owner","accountant") else None
+            row["unpaid_amount"]=e["preview"]["daily_rate"] if scheduled_day and x.status in ("excused","absent") and e and e["preview"] else None
+            logs.append(row)
+        return {"month":month,"today":today.isoformat(),"employees":result,"logs":logs,"note":"Tasdiqlangan to‘lanmaydigan kunlar hisoblanadi. Qaydi yo‘q kunlarni rahbar tekshiradi. Kechikish summasi avtomatik ushlanmaydi."}
