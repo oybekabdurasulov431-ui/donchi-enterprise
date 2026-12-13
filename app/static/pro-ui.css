@@ -339,3 +339,94 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 
 /* CAKE clean sidebar brand */
 #sidebar .brand{align-items:center;padding-bottom:20px;border-bottom:1px solid var(--border);margin-bottom:8px}#sidebar .brand b{font-size:23px;letter-spacing:2px}#sidebar #nav{padding-top:6px}html.qp-compact-sidebar #sidebar .brand{padding-bottom:15px}
+
+/* CAKE 12.0 — mobile typography and touch layout */
+@media screen and (max-width:810px){
+ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ body,button,input,select,textarea{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+ body{font-size:14px;line-height:1.5}
+ .main{margin-left:0}
+ .unum-sticky header{display:flex;align-items:center;justify-content:flex-start;min-height:60px;height:auto;gap:6px;padding-block:8px}
+ .unum-header-title{flex:1 1 auto;min-width:0}
+ .unum-mobile-brand{gap:6px;font-size:17px;line-height:1.2;letter-spacing:1px;font-weight:800}
+ .unum-mobile-brand img{width:30px;height:30px;border-radius:8px}
+ .header-actions{flex:0 0 auto;display:flex;gap:5px;margin-left:auto;align-items:center}
+ .header-actions .search-trigger,.header-actions .iconbutton,.unum-mobile-logout{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;justify-content:center;align-items:center;border-radius:10px;flex:0 0 44px}
+ .header-actions .install-app{display:none}
+ .header-actions [hidden]{display:none!important}
+ .unum-sticky .mobile-nav{gap:8px;padding-block:7px 10px}
+ .unum-sticky .mobile-nav button{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 13px;font-size:13px;line-height:1.3;font-weight:600;flex:0 0 auto}
+ .unum-sticky .mobile-nav button svg{flex-shrink:0}
+ .unum-sticky .mobile-nav button span{font-size:13px;font-weight:600;line-height:1.35;white-space:nowrap;overflow:visible}
+ .unum-sticky .mobile-nav button.active:after{display:none}
+ .cake-mobile-title{font-family:inherit;font-size:22px;line-height:1.25;letter-spacing:-.5px;margin:15px 14px 3px;font-weight:750}
+ #view{padding-top:10px;padding-bottom:24px}
+ #view .toolbar{gap:10px;align-items:flex-start;margin-bottom:14px}
+ #view .toolbar h2{font-size:18px;line-height:1.35;font-weight:700;letter-spacing:-.3px}
+ #view .toolbar>div{gap:8px;max-width:100%}
+ #view .toolbar>div:last-child{flex:1 1 auto;justify-content:flex-start}
+ #view .toolbar>div:last-child:empty{display:none}
+ #view .primary,#view .secondary,.modal .primary,.modal .secondary,.unum-drawer .primary,.unum-drawer .secondary,.qp-receipt>.primary{font-size:14px;font-weight:650;line-height:1.35;min-height:46px;padding:11px 14px;border-radius:10px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ #view .smallbtn,.unum-drawer .smallbtn{font-size:13px;min-height:44px;padding:9px 12px}
+ #view .cake-simple-tabs button{font-size:13px;min-height:44px;padding:10px 13px;white-space:nowrap;overflow-wrap:normal}
+ .panel-head h2,.modal-head h2{font-family:inherit;font-size:17px;line-height:1.35;font-weight:700}
+ .panel-head p,.qp-info,.role-message{font-size:13px;line-height:1.5}
+ .stat .stat-top>span,.stat small{font-size:12px;line-height:1.4}
+ .stat strong{font-family:inherit;font-weight:750;font-size:clamp(19px,4.9vw,26px);letter-spacing:-.65px;font-variant-numeric:tabular-nums}
+ .stat .stat-top{gap:6px;align-items:flex-start}
+ .quick-card{padding:12px;gap:10px;min-height:94px;flex-direction:row;align-items:center}
+ .quick-card b{font-size:14px;line-height:1.4;font-weight:650}
+ .quick-card small{font-size:12px;line-height:1.4}
+ .quick-card .quick-copy{min-width:0;flex:1 1 68px}
+ .quick-card .quick-icon{width:34px;height:34px}
+ .qp-adaptive:not(.qp-force-table) td,.unum-drawer .qp-adaptive:not(.qp-force-table) td{font-size:14px;line-height:1.45;grid-template-columns:minmax(85px,37%) minmax(0,1fr);gap:9px;padding-block:10px}
+ .qp-adaptive:not(.qp-force-table) td:before,.unum-drawer .qp-adaptive:not(.qp-force-table) td:before{font-size:11px;line-height:1.4;font-weight:650;letter-spacing:.1px}
+ .qp-adaptive:not(.qp-force-table) td.qp-cell-actions,.unum-drawer .qp-adaptive:not(.qp-force-table) td.qp-cell-actions{display:flex;flex-wrap:wrap;gap:8px}
+ .qp-adaptive:not(.qp-force-table) td.qp-cell-actions button,.unum-drawer .qp-adaptive:not(.qp-force-table) td.qp-cell-actions button{flex:1 1 120px;min-height:44px;white-space:normal}
+ .qp-adaptive:not(.qp-force-table) td.qp-cell-actions:before{flex-basis:100%}
+ .table-tools{gap:8px;flex-wrap:wrap;padding:0 12px 12px}
+ .table-tools input{flex:1 1 100%;max-width:none;min-height:46px}
+ .table-tools select{flex:1 1 120px;max-width:100%;min-width:0;min-height:44px;font-size:16px}
+ label,.cake-staff-form label,.qp-pos-line label{font-size:13px;line-height:1.45;font-weight:600}
+ #view input:not([type=checkbox]):not([type=radio]),#view textarea,#view select,.modal input:not([type=checkbox]):not([type=radio]),.modal select,.modal textarea,.unum-drawer input:not([type=checkbox]):not([type=radio]),.unum-drawer select{font-size:16px;min-height:46px;border-radius:10px;line-height:1.4}
+ .qp-weekdays{gap:6px;padding:10px}
+ .qp-weekdays label{min-height:44px;padding:7px 9px}
+ .cake-staff-form .qp-weekdays input,.qp-weekdays label input{min-height:0;width:18px;height:18px}
+ .cake-person b{font-size:14px}.cake-person small,.cake-staff-status{font-size:12px}
+ .cake-staff-summary strong{font-variant-numeric:tabular-nums;font-size:23px}
+ .qp-pos-products .qp-pos-product{min-height:76px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+ .qp-pos-submit{width:100%}
+ .modal-backdrop{padding:10px;align-items:center}
+ .modal{width:100%;max-width:520px;border-radius:16px}
+ .modal-head{padding:18px 16px 10px}
+ .modal #fields{padding:0 16px}
+ .modal-actions{padding:12px 16px max(12px,env(safe-area-inset-bottom));gap:8px;flex-wrap:wrap}
+ .modal-actions button{flex:1 1 100px;min-height:46px}
+ .unum-drawer{padding: max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));max-height:100vh;max-height:100dvh}
+ .qp-auth form{font-size:14px}
+ .qp-auth .full{min-height:50px}
+}
+@media screen and (max-width:380px){
+ .unum-sticky header{gap:4px;padding-inline:8px}
+ .header-actions{gap:3px}
+ .unum-mobile-brand{font-size:15px;gap:4px}
+ .unum-mobile-brand b{font-size:15px}
+ .unum-mobile-brand img{width:25px;height:25px}
+ .header-actions .search-trigger,.header-actions .iconbutton,.unum-mobile-logout{width:44px;min-width:44px;flex-basis:44px}
+ #view .toolbar>div:last-child{flex-basis:100%}
+ #view .toolbar>div:last-child>button{flex:1 1 120px}
+ .quick-card{flex-direction:column;align-items:flex-start;gap:6px;min-height:100px;padding:10px}
+ .quick-card .quick-copy{flex:0 1 auto}
+ .stat strong{font-size:19px}
+ .cake-sales-filter,.cake-staff-form .form-row{grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (max-width:340px){
+ .unum-mobile-brand{letter-spacing:0}
+ .unum-mobile-brand img{width:23px;height:23px}
+ .unum-mobile-brand b{font-size:14px}
+ .stat-grid,.quick-grid{gap:8px}
+ .stat strong{font-size:18px}
+ .qp-pos-line{grid-template-columns: minmax(0,1fr)}
+ .qp-pos-line>button{justify-self:start}
+}
+@media (prefers-reduced-motion:reduce){.quick-card,.mobile-nav button,.primary,.secondary{transition:none!important;animation:none!important}}
