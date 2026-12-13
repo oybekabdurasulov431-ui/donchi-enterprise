@@ -1,14 +1,14 @@
 /* MEZON safe offline shell; no auth API responses or user data cached. */
-const CACHE='mezon-enterprise-suspended-login-20261213';
+const CACHE='mezon-enterprise-workforce-pro-20261213-v16';
 const SHELL=[
-  '/mezon4.js?v=workforce-theme-20261211-v14',
+  '/mezon4.js?v=workforce-pro-20261213-v16',
   '/sector-ui.js?v=workforce-theme-20261211-v14',
   '/superadmin6.js?v=workforce-theme-20261211-v14',
   '/app.js?v=mezon-suspended-login-20261213',
-  '/mezon-ui10.css?v=mezon-suspended-login-20261213',
+  '/mezon-ui10.css?v=workforce-pro-20261213-v16',
   '/icon.svg?v=mezon-icon-20261209',
   '/manifest.webmanifest?v=mezon-icon-20261209',
-  '/mezon4.js?v=workforce-theme-20261211-v14',
+  '/mezon4.js?v=workforce-pro-20261213-v16',
   '/superadmin6.js?v=workforce-theme-20261211-v14',
   '/ui8.js?v=8.0-20261203',
   '/app.js?v=mezon-suspended-login-20261213',

@@ -21,6 +21,27 @@ class EmployeeProfile(BaseModel):
     days: list[int] = Field(default_factory=lambda:[1,2,3,4,5])
     late_rate_per_hour: int = Field(default=10000, ge=0, le=1000000)
 
+class LedgerEntry(BaseModel):
+    client_id: str = Field(min_length=8,max_length=80)
+    kind: str = Field(pattern="^(advance|loan|advance_repayment|loan_repayment|salary_payment)$")
+    amount: int = Field(gt=0,le=1000000000,strict=True)
+    day: date
+    note: str = Field(min_length=1,max_length=500)
+
+def ledger_totals(rows):
+    totals={k:0 for k in ("advance","loan","advance_repayment","loan_repayment","salary_payment")}
+    for row in rows:totals[row["kind"]]+=row["amount"]
+    return {**totals,"advance_balance":totals["advance"]-totals["advance_repayment"],"loan_balance":totals["loan"]-totals["loan_repayment"]}
+
+def worked_minutes(entry):
+    if not entry or not entry.get("started_at") or not entry.get("ended_at"):return 0
+    try:
+        a,z=[datetime.fromisoformat(entry[k].replace("Z","+00:00")) for k in ("started_at","ended_at")]
+        if not a.tzinfo:a=a.replace(tzinfo=TZ)
+        if not z.tzinfo:z=z.replace(tzinfo=TZ)
+        return max(0,int((z-a).total_seconds()/60))
+    except (ValueError,TypeError):return 0
+
 class AttendanceException(BaseModel):
     day: str
     kind: str
@@ -50,6 +71,11 @@ def install(app):
           store_id TEXT NOT NULL, user_id TEXT NOT NULL,
           phone TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '',
           PRIMARY KEY(store_id,user_id));
+        CREATE TABLE IF NOT EXISTS workforce_ledger_entries(
+          id TEXT PRIMARY KEY,store_id TEXT NOT NULL,user_id TEXT NOT NULL,client_id TEXT NOT NULL,
+          kind TEXT NOT NULL,amount INTEGER NOT NULL,work_date TEXT NOT NULL,note TEXT NOT NULL,
+          actor_id TEXT NOT NULL,created_at TEXT NOT NULL,UNIQUE(store_id,client_id));
+        CREATE INDEX IF NOT EXISTS workforce_ledger_person ON workforce_ledger_entries(store_id,user_id);
         CREATE TABLE IF NOT EXISTS workforce_exceptions(
            store_id TEXT NOT NULL,user_id TEXT NOT NULL,work_date TEXT NOT NULL,
            kind TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,
@@ -188,6 +214,33 @@ def install(app):
             audit(db,shop["id"],user,"WORKFORCE_DAY",{"employee":user_id,"date":data.day,"kind":data.kind})
             return {"ok":True}
 
+    @app.get("/api/v21/workforce/{user_id}/ledger")
+    def ledger(user_id:str,request:Request,user=Depends(get_user)):
+        with connection() as db:
+            shop=store_from(request,user,db)
+            if user["role"]!="owner" and user["id"]!=user_id:http(403,"Hisob-kitob uchun ruxsat yo‘q")
+            employee(db,shop["id"],user_id)
+            rows=allrows(db,"SELECT id,kind,amount,work_date,note,created_at FROM workforce_ledger_entries WHERE store_id=? AND user_id=? ORDER BY work_date DESC,created_at DESC,id",(shop["id"],user_id))
+            return {"items":rows,"totals":ledger_totals(rows)}
+
+    @app.post("/api/v21/workforce/{user_id}/ledger")
+    def add_ledger(user_id:str,data:LedgerEntry,request:Request,user=Depends(get_user)):
+        with connection(write=True) as db:
+            shop=store_from(request,user,db,["owner"])
+            employee(db,shop["id"],user_id)
+            if data.day>datetime.now(TZ).date() or not data.note.strip():http(422,"Sana va izohni tekshiring")
+            db.execute("UPDATE users SET active=active WHERE store_id=? AND id=?",(shop["id"],user_id))
+            prior=onerow(db,"SELECT id,user_id,kind,amount,work_date,note FROM workforce_ledger_entries WHERE store_id=? AND client_id=?",(shop["id"],data.client_id))
+            if prior:
+                if (prior["user_id"],prior["kind"],prior["amount"],prior["work_date"],prior["note"])!=(user_id,data.kind,data.amount,data.day.isoformat(),data.note.strip()):http(409,"Qayd identifikatori takrorlangan")
+                return {"ok":True,"id":prior["id"]}
+            totals=ledger_totals(allrows(db,"SELECT kind,amount FROM workforce_ledger_entries WHERE store_id=? AND user_id=?",(shop["id"],user_id)))
+            if data.kind in ("advance_repayment","loan_repayment") and data.amount>totals[data.kind.replace("_repayment","_balance")]:http(422,"Qoldiqdan ortiq to‘lov yozib bo‘lmaydi")
+            entry=uid()
+            db.execute("INSERT INTO workforce_ledger_entries(id,store_id,user_id,client_id,kind,amount,work_date,note,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",(entry,shop["id"],user_id,data.client_id,data.kind,data.amount,data.day.isoformat(),data.note.strip(),user["id"],now()))
+            audit(db,shop["id"],user,"WORKFORCE_LEDGER",{"id":entry,"employee":user_id,"kind":data.kind,"amount":data.amount})
+            return {"ok":True,"id":entry}
+
     @app.get("/api/v21/workforce/{user_id}/payroll")
     def payroll(user_id:str,request:Request,month:str|None=None,user=Depends(get_user)):
         period=month or datetime.now(TZ).strftime("%Y-%m")
@@ -226,29 +279,31 @@ def install(app):
             unrecorded=0
             late_suggested=0
             worked=0
-            for day in scheduled:
+            for day in [date(year,mon,d) for d in range(1,last+1)]:
                 key=day.isoformat()
                 entry=attendance.get(key)
                 exc=reasons.get(key)
-                kind=exc["kind"] if exc else ("present" if entry else ("pending" if day>=today else "unrecorded"))
+                is_scheduled=day in scheduled
+                kind=exc["kind"] if exc else ("present" if entry else ("rest" if not is_scheduled else ("pending" if day>=today else "unrecorded")))
+                if not is_scheduled and not entry:kind="rest"
                 if kind=="unpaid_excused":unpaid+=1
                 if kind=="unexcused":unexcused+=1
                 if kind=="unrecorded":unrecorded+=1
                 delay=0
-                if entry and entry["started_at"] and kind not in ("unpaid_excused","paid_leave"):
+                if is_scheduled and entry and entry["started_at"] and not exc:
                     try:
                         arrived=datetime.fromisoformat(entry["started_at"].replace("Z","+00:00"))
                         if arrived.tzinfo is None:arrived=arrived.replace(tzinfo=TZ)
                         local=arrived.astimezone(TZ)
                         if local.date()==day:delay=max(0,local.hour*60+local.minute-start)
                     except (ValueError,TypeError):pass
-                if entry and kind=="present":worked+=1
+                if is_scheduled and entry and kind=="present":worked+=1
                 # Full 60-minute periods; no wage deduction without a lawful approval process.
                 suggested=(delay//60)*int(p["late_rate_per_hour"])
                 late_suggested+=suggested
                 summary.append({"day":key,"status":kind,"check_in":entry["started_at"] if entry else None,
                   "check_out":entry["ended_at"] if entry else None,"late_minutes":delay,
-                  "suggested_penalty":suggested,"note":exc["note"] if exc else ""})
+                  "suggested_penalty":suggested,"worked_minutes":worked_minutes(entry),"note":exc["note"] if exc else ""})
             unpaid_total=unpaid+unexcused
             gross=max(0,round(salary-unpaid_total*daily))
             return {"employee":emp["full_name"],"month":period,"salary_monthly":salary,
@@ -260,4 +315,4 @@ def install(app):
               "late_suggested_total":late_suggested,
               "net_preview":gross,"net_after_suggested_penalty":max(0,gross-late_suggested),
               "note":"Tasdiqlangan to‘lanmaydigan va sababsiz kunlar oylik hisobidan chiqariladi. Qayd yo‘q kunlarni rahbar tekshiradi. Kechikish summasi faqat taxminiy; ish haqidan avtomatik ushlanmaydi. Pullik ta’til saqlanadi.",
-              "days":summary}
+              "worked_minutes":sum(d["worked_minutes"] for d in summary),"days":summary}

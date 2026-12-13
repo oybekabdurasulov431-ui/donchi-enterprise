@@ -80,12 +80,30 @@ def install(app):
         with connection() as db:
             shop=store_from(request,user,db,['owner','manager'])
             rows=allrows(db,'''SELECT u.id AS user_id,u.full_name,u.role,a.id AS attendance_id,
-                  a.started_at,a.ended_at
+                  a.started_at,a.ended_at,p.start_time,p.days,p.late_rate_per_hour,e.kind AS exception_kind
                 FROM users u LEFT JOIN mezon4_attendance a
                   ON a.user_id=u.id AND a.store_id=u.store_id AND a.work_date=?
+                LEFT JOIN workforce_profiles p ON p.store_id=u.store_id AND p.user_id=u.id
+                LEFT JOIN workforce_exceptions e ON e.store_id=u.store_id AND e.user_id=u.id AND e.work_date=?
                 WHERE u.store_id=? AND u.active=1
-                ORDER BY u.full_name''',(selected,shop['id']))
+                ORDER BY u.full_name''',(selected,selected,shop['id']))
             for row in rows:
                 row['status']=('absent' if not row['attendance_id'] else
                     ('completed' if row['ended_at'] else 'working'))
-            return {'date':selected,'items':rows}
+            from mezon_workforce_pro import worked_minutes
+            day=date.fromisoformat(selected)
+            for row in rows:
+                row['scheduled']=bool(row['days'] and str(day.isoweekday()) in row['days'].split(','))
+                row['worked_minutes']=worked_minutes(row)
+                row['late_minutes']=0
+                row['suggested_penalty']=0
+                if row['scheduled'] and row['started_at'] and not row['exception_kind']:
+                    try:
+                        stamp=datetime.fromisoformat(row['started_at'].replace('Z','+00:00'))
+                        local=stamp.astimezone(TZ) if stamp.tzinfo else stamp.replace(tzinfo=TZ)
+                        hour,minute=map(int,row['start_time'].split(':'))
+                        if local.date()==day:
+                            row['late_minutes']=max(0,local.hour*60+local.minute-hour*60-minute)
+                            row['suggested_penalty']=(row['late_minutes']//60)*int(row['late_rate_per_hour'] or 0)
+                    except (ValueError,TypeError,AttributeError):pass
+            return {'date':selected,'items':rows,'late_total':sum(r['suggested_penalty'] for r in rows)}
