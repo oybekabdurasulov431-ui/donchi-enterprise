@@ -117,7 +117,15 @@ def install(app):
         allowed(user,'owner','manager','cashier','accountant')
         q=select(m.CashShift).where(m.CashShift.tenant_id==user.tenant_id)
         if user.role=='cashier':q=q.where(m.CashShift.cashier_id==user.id)
-        return [asdict(x) for x in db.scalars(q.order_by(m.CashShift.opened_at.desc()).limit(100))]
+        rows=[]
+        for x in db.scalars(q.order_by(m.CashShift.opened_at.desc()).limit(100)):
+            row=asdict(x)
+            if x.closed_at is None:
+                cash=db.scalar(select(func.coalesce(func.sum(m.ShiftCashEvent.amount),0)).where(m.ShiftCashEvent.shift_id==x.id,m.ShiftCashEvent.tenant_id==user.tenant_id)) or 0
+                row["expected_cash"]=x.opening_cash+int(cash)
+            row["variance"]=x.closing_cash-x.expected_cash if x.closed_at and x.closing_cash is not None and x.expected_cash is not None else None
+            rows.append(row)
+        return rows
     class ShiftClose(BaseModel):actual_cash:int=Field(ge=0);note:str=Field(default='',max_length=200)
     @app.post('/api/v13/shifts/{shift_id}/close')
     def shift_close(shift_id:str,p:ShiftClose,user=Depends(tenant_user),db:Session=Depends(get_db)):

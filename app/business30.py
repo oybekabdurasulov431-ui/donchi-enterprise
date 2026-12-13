@@ -25,6 +25,8 @@ class PosLine(BaseModel):
     product_id:str=Field(min_length=1,max_length=36)
     qty:int=Field(gt=0,le=100000)
     unit_price:int=Field(ge=0,le=100000000)
+    sale_unit:str|None=Field(None,pattern="^(dona|kg|quti|patnis)$")
+    units_per_sale:int|None=Field(None,ge=1,le=100000)
 
 class PosInput(BaseModel):
     request_key:UUID
@@ -58,13 +60,16 @@ def install(app):
         t=user.tenant_id
         # Serialize duplicate request keys for the same tenant; do not touch old data.
         tenant=db.scalar(select(m.Tenant).where(m.Tenant.id==t).with_for_update())
-        key=str(p.request_key); request=p.model_dump_json()
+        key=str(p.request_key); request=p.model_dump_json(exclude_none=True)
         previous=db.scalar(select(PosReceipt).where(PosReceipt.tenant_id==t,PosReceipt.request_key==key))
         if previous:
             if previous.request_json!=request:fail(409,"Savdo so‘rovi o‘zgargan")
             return json.loads(previous.receipt_json)
         customer=own(db,m.Customer,p.customer_id,t)
         if len({x.product_id for x in p.lines})!=len(p.lines):fail(422,"Bir mahsulotni bitta qatorda kiriting")
+        for x in p.lines:
+            factor=x.units_per_sale or 1
+            if x.qty % factor or (x.sale_unit in (None,"dona") and factor!=1):fail(422,"O‘lchov birligi yoki ombor birligi noto‘g‘ri")
         try:payments=allocate(p.lines,p.cash,p.card)
         except ValueError as exc:fail(422,str(exc))
         products={pid:own(db,m.Product,pid,t,True) for pid in sorted(x.product_id for x in p.lines)}
@@ -84,10 +89,12 @@ def install(app):
                     pay=m.Payment(id=uid(),tenant_id=t,order_id=o.id,amount=amount,method=method,actor_id=user.id,created_at=stamp)
                     db.add(pay)
                     if method=="cash":record_cash_movement(db,user,amount,"order_payment",pay.id)
-            rows.append([prod.name,f"{x.qty} × {x.unit_price:,} = {x.qty*x.unit_price:,} so‘m".replace(","," ")])
+            factor=x.units_per_sale or 1
+            unit=x.sale_unit or "dona"
+            rows.append([prod.name,f"{x.qty//factor} {unit} × {x.unit_price*factor:,} = {x.qty*x.unit_price:,} so‘m".replace(","," ")])
         total=sum(x.qty*x.unit_price for x in p.lines)
         rows.extend([["Jami",str(total)+" so‘m"],["Naqd",str(p.cash)+" so‘m"],["Karta",str(p.card)+" so‘m"],["Nasiya",str(total-p.cash-p.card)+" so‘m"]])
-        doc=dict(id=rid,title="Express POS savdo",document_type="INTERNAL_RECEIPT_NOT_FISCAL",tenant=tenant.name,customer={"name":customer.name},created_at=stamp.isoformat(),rows=rows,order_ids=ids,total=total,message="Ichki hisob cheki. Fiskal chek emas. Savdo vaqtidagi qiymatlar.")
+        doc=dict(id=rid,title="Tezkor savdo",document_type="INTERNAL_RECEIPT_NOT_FISCAL",tenant=tenant.name,customer={"name":customer.name},created_at=stamp.isoformat(),rows=rows,order_ids=ids,total=total,message="Ichki hisob cheki. Fiskal chek emas. Savdo vaqtidagi qiymatlar.")
         db.add(PosReceipt(id=rid,tenant_id=t,request_key=key,request_json=request,receipt_json=json.dumps(doc,ensure_ascii=False)))
         make_audit(db,user,"POS30_SALE",rid);save(db)
         return doc
@@ -110,6 +117,27 @@ def install(app):
         for o in db.scalars(select(m.Order).where(m.Order.tenant_id==t,m.Order.status=="delivered")):
             if o.customer_id in result:result[o.customer_id]["order_debt"]+=order_balance(db,o)["remaining"]
         return sorted(result.values(),key=lambda x:x["name"].lower())
+
+    @app.get("/api/v110/shops/{customer_id}/ledger")
+    def shop_ledger(customer_id:str,user=Depends(tenant_user),db:Session=Depends(get_db)):
+        allowed(user,"owner","manager","cashier","accountant")
+        t=user.tenant_id
+        c=own(db,m.Customer,customer_id,t)
+        products={p.id:p.name for p in db.scalars(select(m.Product).where(m.Product.tenant_id==t))}
+        dispatches=[]
+        orders=[]
+        totals=dict(order_debt=0,dispatch_debt=0,order_sales=0,order_paid=0,order_returns=0,order_refunds=0,dispatch_sales=0,dispatch_paid=0)
+        for o in db.scalars(select(m.Order).where(m.Order.tenant_id==t,m.Order.customer_id==c.id,m.Order.status=="delivered").order_by(m.Order.created_at.desc())):
+            b=order_balance(db,o)
+            for a,k in [("order_debt","remaining"),("order_sales","total"),("order_paid","paid"),("order_returns","returned"),("order_refunds","refunded")]:totals[a]+=b[k]
+            if len(orders)<200:orders.append(dict(id=o.id,product=products.get(o.product_id,"—"),created_at=o.created_at,**b))
+        for d in db.scalars(select(m.ShopDispatch).where(m.ShopDispatch.tenant_id==t,m.ShopDispatch.customer_id==c.id).order_by(m.ShopDispatch.created_at.desc())):
+            debt=d.sold_qty*d.unit_price-d.paid
+            totals["dispatch_debt"]+=debt
+            totals["dispatch_sales"]+=d.sold_qty*d.unit_price
+            totals["dispatch_paid"]+=d.paid
+            if len(dispatches)<200:dispatches.append(dict(id=d.id,product=products.get(d.product_id,"—"),created_at=d.created_at,issued=d.qty,sold=d.sold_qty,returned=d.returned_qty,unsold=d.qty-d.sold_qty-d.returned_qty,paid=d.paid,debt=debt))
+        return dict(customer=c.name,totals=totals,orders=orders,dispatches=dispatches)
 
     @app.get("/api/v30/calendar")
     def calendar(day:date|None=None,user=Depends(tenant_user),db:Session=Depends(get_db)):
