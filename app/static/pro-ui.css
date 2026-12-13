@@ -194,3 +194,13 @@ html[data-theme=dark] .online{background:#17352a;color:#a5edc7}
 
 /* CAKE wordmark and attendance connection dialog */
 .cake-endpoint{display:block;overflow-wrap:anywhere;font-size:12px;margin:8px 0;color:var(--green)}#cakeKeyDialog p{font-size:13px;line-height:1.6;color:var(--muted)}.brand b,.qp-auth .login-brand b{letter-spacing:2px;font-weight:850}
+
+/* CAKE 10.3: compact navigation */
+#nav .cake-extra-nav{margin-top:12px;border-top:1px solid var(--border);padding-top:8px}
+#nav .cake-extra-nav summary{display:flex;align-items:center;gap:10px;padding:12px;color:var(--ink);font-size:13px;font-weight:650;cursor:pointer;list-style:none;border-radius:10px;min-height:44px}
+#nav .cake-extra-nav summary::-webkit-details-marker{display:none}
+#nav .cake-extra-nav summary:hover{background:var(--hover)}
+#nav .cake-extra-nav summary::after{content:'⌄';margin-left:auto}
+#nav .cake-extra-nav[open] summary::after{content:'⌃'}
+html.qp-compact-sidebar #nav .cake-extra-nav summary span,html.qp-compact-sidebar #nav .cake-extra-nav summary::after{display:none}
+html.qp-compact-sidebar #nav .cake-extra-nav summary{justify-content:center}
