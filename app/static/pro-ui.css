@@ -204,3 +204,10 @@ html[data-theme=dark] .online{background:#17352a;color:#a5edc7}
 #nav .cake-extra-nav[open] summary::after{content:'⌃'}
 html.qp-compact-sidebar #nav .cake-extra-nav summary span,html.qp-compact-sidebar #nav .cake-extra-nav summary::after{display:none}
 html.qp-compact-sidebar #nav .cake-extra-nav summary{justify-content:center}
+
+/* CAKE 10.4: eight everyday work areas */
+#sidebar #nav{display:flex;flex-direction:column;gap:5px;padding-top:12px}
+#sidebar #nav button{min-height:48px;margin:0;width:100%;font-size:14px}
+.cake-simple-tabs{padding:0 0 10px;margin:0 0 14px;border-bottom:1px solid var(--border);gap:6px;display:flex;flex-wrap:wrap}
+.cake-simple-tabs button{min-height:42px;font-size:13px;padding:8px 12px}
+@media(max-width:760px){.cake-simple-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.unum-sticky .mobile-nav button{flex:1 0 auto;min-width:max-content}.unum-sticky .mobile-nav button span{font-size:11px}}
