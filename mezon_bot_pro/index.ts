@@ -309,15 +309,15 @@ async function proSave(id,d){const db=await storage();await db.unsafe("INSERT IN
 async function proClear(id){const db=await storage();await db.unsafe("DELETE FROM mezon_bot_pro_drafts WHERE telegram_user_id=$1",[id])}
 
 function proMenu(lang){return proKeys([
- [proBtn(proT(lang,"Bepul demo olish","Получить демо"),"demo")],
- [{text:proT(lang,"MEZON haqida","О MEZON"),url:PRO_SITE}],
- [proBtn(proT(lang,"Video qo‘llanma","Видеоинструкции"),"guides"),proBtn(proT(lang,"Bog‘lanish","Связаться"),"support")]
+ [proBtn(proT(lang,"🚀 Bepul demo olish","🚀 Получить демо"),"demo")],
+ [{text:proT(lang,"🌐 MEZON haqida","🌐 О MEZON"),url:PRO_SITE}],
+ [proBtn(proT(lang,"🎬 Video qo‘llanma","🎬 Видеоинструкции"),"guides"),proBtn(proT(lang,"💬 Bog‘lanish","💬 Связаться"),"support")]
 ])}
-async function proHome(id,lang,mid){const txt=proT(lang,"<b>MEZON — biznes boshqaruv tizimi.</b>\n\nSavdo, ombor, kassa, qarzlar va xodimlar yagona tizimda.\n\n7 kunlik bepul demo uchun ariza qoldiring.","<b>MEZON — управление бизнесом.</b>\n\nПродажи, склад, касса, долги и сотрудники в одной системе.\n\nОставьте заявку на бесплатное демо на 7 дней.");return mid?editText(id,mid,txt,proMenu(lang)):send(id,txt,proMenu(lang))}
+async function proHome(id,lang,mid){const txt=proT(lang,"<b>MEZON | Biznes boshqaruv tizimi</b>\n\n📊 Savdo, ombor, kassa va moliya — yagona tizimda.\n\n🎁 7 kunlik bepul demo uchun ariza qoldiring.","<b>MEZON | Управление бизнесом</b>\n\n📊 Продажи, склад, касса и финансы — в одной системе.\n\n🎁 Оставьте заявку на бесплатное демо на 7 дней.");return mid?editText(id,mid,txt,proMenu(lang)):send(id,txt,proMenu(lang))}
 
 async function proAsk(id,lang,d){
- const prompts=[["1/3 · Do‘kon nomi","1/3 · Название магазина"],["2/3 · Faoliyat turi","2/3 · Вид бизнеса"],["3/3 · Do‘kon hududi","3/3 · Регион магазина"]];
- if(d.step===3){const v=d.data;return send(id,proT(lang,"<b>Demo arizasi</b>","<b>Заявка на демо</b>")+"\n\n"+[v.full_name,v.phone,v.shop_name,v.shop_type,v.location].map(esc).join("\n"),proKeys([[proBtn(proT(lang,"Arizani yuborish","Отправить заявку"),"confirm")],[proBtn(proT(lang,"Qayta to‘ldirish","Заполнить заново"),"agree")],proCancel(lang)]))}
+ const prompts=[["🏪 1/3 · Do‘kon nomi","🏪 1/3 · Название магазина"],["📦 2/3 · Faoliyat turi","📦 2/3 · Вид бизнеса"],["📍 3/3 · Do‘kon hududi","📍 3/3 · Регион магазина"]];
+ if(d.step===3){const v=d.data;return send(id,proT(lang,"📋 <b>Demo arizasi</b>","📋 <b>Заявка на демо</b>")+"\n\n"+[["👤",v.full_name],["📱",v.phone],["🏪",v.shop_name],["📦",v.shop_type],["📍",v.location]].map(([icon,value])=>icon+" "+esc(value)).join("\n"),proKeys([[proBtn(proT(lang,"✅ Arizani yuborish","✅ Отправить заявку"),"confirm")],[proBtn(proT(lang,"✏️ Qayta to‘ldirish","✏️ Заполнить заново"),"agree")],proCancel(lang)]))}
  const rows=d.step===1?PRO_TYPES.map((x,i)=>[proBtn(x[lang==="ru"?1:0],"type:"+i)]):[];rows.push(proCancel(lang));return send(id,proT(lang,...prompts[d.step]),proKeys(rows))
 }
 async function proAdvance(id,lang,d,value){const fields=["shop_name","shop_type","location"];d.data[fields[d.step]]=value;d.step++;await proSave(id,d);return proAsk(id,lang,d)}
@@ -366,8 +366,8 @@ async function businessGroupAllowed(id){
  }catch{return false}
 }
 const BUSINESS_STATUSES={new:"Yangi ariza",contacted:"Aloqa qilindi",demo:"Demo belgilandi",won:"Mijoz bo‘ldi",closed:"Yopildi"};
-function businessButtons(id){return proKeys([[{text:"Aloqa qilindi",callback_data:"bizlead:"+id+":contacted"}],[{text:"Demo belgilandi",callback_data:"bizlead:"+id+":demo"},{text:"Mijoz bo‘ldi",callback_data:"bizlead:"+id+":won"}],[{text:"Arizani yopish",callback_data:"bizlead:"+id+":closed"}]])}
-function businessLeadText(x){const day=new Intl.DateTimeFormat("uz-Latn-UZ",{timeZone:"Asia/Tashkent",dateStyle:"medium",timeStyle:"short"}).format(new Date(x.created_at));return "<b>MEZON | DEMO ARIZASI #"+x.id+"</b>\n\n<b>Mijoz:</b> "+esc(x.full_name)+"\n<b>Do‘kon:</b> "+esc(x.shop_name)+"\n<b>Telefon:</b> "+esc(x.phone)+"\n<b>Faoliyat:</b> "+esc(x.shop_type)+"\n<b>Hudud:</b> "+esc(x.location)+"\n<b>Jami demo arizalari:</b> "+x.total+"\n<b>Manba:</b> Telegram bot\n<b>Sana:</b> "+esc(day)+"\n<b>Holati:</b> "+esc(BUSINESS_STATUSES[x.status]||x.status)}
+function businessButtons(id){return proKeys([[{text:"📞 Aloqa qilindi",callback_data:"bizlead:"+id+":contacted"}],[{text:"📅 Demo belgilandi",callback_data:"bizlead:"+id+":demo"},{text:"✅ Mijoz bo‘ldi",callback_data:"bizlead:"+id+":won"}],[{text:"✖️ Arizani yopish",callback_data:"bizlead:"+id+":closed"}]])}
+function businessLeadText(x){const day=new Intl.DateTimeFormat("uz-Latn-UZ",{timeZone:"Asia/Tashkent",dateStyle:"medium",timeStyle:"short"}).format(new Date(x.created_at));return "📋 <b>MEZON | DEMO ARIZASI #"+x.id+"</b>\n\n👤 <b>Mijoz:</b> "+esc(x.full_name)+"\n🏪 <b>Do‘kon:</b> "+esc(x.shop_name)+"\n📱 <b>Telefon:</b> "+esc(x.phone)+"\n📦 <b>Faoliyat:</b> "+esc(x.shop_type)+"\n📍 <b>Hudud:</b> "+esc(x.location)+"\n\n📊 <b>Jami demo arizalari:</b> "+x.total+"\n<b>Manba:</b> Telegram bot\n📅 <b>Sana:</b> "+esc(day)+"\n🔖 <b>Holati:</b> "+esc(BUSINESS_STATUSES[x.status]||x.status)}
 async function businessNotify(id){
  try{const chat=await businessGroup();if(!chat)return false;if(!await businessGroupAllowed(chat)){await businessCountNotice("Yangi demo arizasi",id);return false}
   const db=await storage(),x=(await db.unsafe("SELECT id,full_name,shop_name,shop_type,location,phone,status,created_at,(SELECT COUNT(*)::int FROM mezon_bot_leads_v2) AS total FROM mezon_bot_leads_v2 WHERE id=$1",[id]))[0];if(!x)return false;
@@ -404,19 +404,19 @@ async function businessProfile(id){const db=await storage();return (await db.uns
 async function businessCountNotice(kind,leadId=null){
  try{const chat=await businessGroup();if(!chat)return;const info=await api("getChat",{chat_id:chat});if(!["group","supergroup"].includes(info.type)||info.username||info.active_usernames?.length)return;
  const db=await storage(),count=(await db.unsafe("SELECT (SELECT COUNT(*)::int FROM mezon_bot_business_profiles) AS registered,(SELECT COUNT(*)::int FROM mezon_bot_leads_v2) AS demos"))[0];
- await api("sendMessage",{chat_id:chat,text:"MEZON | "+kind+(leadId?" #"+leadId:"")+"\n\nJami ro‘yxatdan o‘tganlar: "+count.registered+"\nJami demo arizalari: "+count.demos+"\n\nShaxsiy ma’lumotlar Super Admin panelida.",protect_content:true});
+ await api("sendMessage",{chat_id:chat,text:"📢 MEZON | "+kind+(leadId?" #"+leadId:"")+"\n\n👥 Jami ro‘yxatdan o‘tganlar: "+count.registered+"\n📊 Jami demo arizalari: "+count.demos+"\n\nShaxsiy ma’lumotlar Super Admin panelida.",protect_content:true});
  }catch{console.warn("Group count notification unavailable")}
 }
 async function businessRegistrationNotice(v){
  try{const chat=await businessGroup();if(!chat)return;if(!await businessGroupAllowed(chat))return businessCountNotice("Yangi foydalanuvchi");
  const db=await storage(),count=(await db.unsafe("SELECT COUNT(*)::int AS total FROM mezon_bot_business_profiles"))[0].total;
- await api("sendMessage",{chat_id:chat,text:"<b>MEZON | YANGI FOYDALANUVCHI</b>\n\n<b>Ism:</b> "+esc(v.full_name)+"\n<b>Hudud:</b> "+esc(v.region)+"\n<b>Telefon:</b> "+esc(v.phone)+"\n<b>Jami ro‘yxatdan o‘tganlar:</b> "+count,parse_mode:"HTML",protect_content:true});
+ await api("sendMessage",{chat_id:chat,text:"👤 <b>MEZON | YANGI FOYDALANUVCHI</b>\n\n👤 <b>Ism:</b> "+esc(v.full_name)+"\n📍 <b>Hudud:</b> "+esc(v.region)+"\n📱 <b>Telefon:</b> "+esc(v.phone)+"\n\n📊 <b>Jami ro‘yxatdan o‘tganlar:</b> "+count,parse_mode:"HTML",protect_content:true});
  }catch{console.warn("Registration notice unavailable")}
 }
 async function registerAsk(id,lang,d){
- const prompts=[["1/3 · Ism-familiyangiz","1/3 · Имя и фамилия"],["2/3 · Viloyat, tuman yoki shahar (uy manzili shart emas)","2/3 · Регион, район или город (без домашнего адреса)"],["3/3 · Telefon raqamingiz","3/3 · Номер телефона"]];
- if(d.step===3){const v=d.data;return send(id,proT(lang,"<b>Ma’lumotlaringizni tekshiring</b>","<b>Проверьте данные</b>")+"\n\n"+[v.full_name,v.region,v.phone].map(esc).join("\n"),proKeys([[proBtn(proT(lang,"Tasdiqlash","Подтвердить"),"reg:confirm")],[proBtn(proT(lang,"Qayta to‘ldirish","Заполнить заново"),"reg:agree")],proCancel(lang)]))}
- if(d.step===2)return send(id,proT(lang,...prompts[2]),{keyboard:[[{text:proT(lang,"Telefon raqamimni ulashish","Поделиться номером"),request_contact:true}],[{text:"/cancel"}]],resize_keyboard:true,one_time_keyboard:true});
+ const prompts=[["👤 1/3 · Ism-familiyangiz","👤 1/3 · Имя и фамилия"],["📍 2/3 · Viloyat, tuman yoki shahar (uy manzili shart emas)","📍 2/3 · Регион, район или город (без домашнего адреса)"],["📱 3/3 · Telefon raqamingiz","📱 3/3 · Номер телефона"]];
+ if(d.step===3){const v=d.data;return send(id,proT(lang,"📋 <b>Ma’lumotlaringizni tekshiring</b>","📋 <b>Проверьте данные</b>")+"\n\n"+[["👤",v.full_name],["📍",v.region],["📱",v.phone]].map(([icon,value])=>icon+" "+esc(value)).join("\n"),proKeys([[proBtn(proT(lang,"✅ Tasdiqlash","✅ Подтвердить"),"reg:confirm")],[proBtn(proT(lang,"✏️ Qayta to‘ldirish","✏️ Заполнить заново"),"reg:agree")],proCancel(lang)]))}
+ if(d.step===2)return send(id,proT(lang,...prompts[2]),{keyboard:[[{text:proT(lang,"📱 Telefon raqamimni ulashish","📱 Поделиться номером"),request_contact:true}],[{text:"/cancel"}]],resize_keyboard:true,one_time_keyboard:true});
  return send(id,proT(lang,...prompts[d.step]),proKeys([proCancel(lang)]))
 }
 async function registrationGate(id,u,lang,key,m,raw){
@@ -436,7 +436,7 @@ async function registrationGate(id,u,lang,key,m,raw){
   }
   await registerAsk(id,lang,d);return true
  }
- await send(id,proT(lang,"<b>MEZON</b>\n\nRo‘yxatdan o‘tish ixtiyoriy. Ism, hudud va telefon MEZON jamoasiga, ruxsatli yopiq CRM guruhiga yuborilishi mumkin. Uy manzili, parol yoki karta raqamini yozmang. /privacy va /delete mavjud.","<b>MEZON</b>\n\nРегистрация добровольна. Имя, регион и телефон могут передаваться команде MEZON и закрытой группе CRM. Не указывайте домашний адрес, пароль или данные карты. /privacy и /delete."),proKeys([[proBtn(proT(lang,"Roziman, ro‘yxatdan o‘tish","Согласен, зарегистрироваться"),"reg:agree")],[{text:proT(lang,"MEZON haqida","О MEZON"),url:PRO_SITE}],proCancel(lang)]));return true
+ await send(id,proT(lang,"<b>MEZON</b>\n\nRo‘yxatdan o‘tish ixtiyoriy. Ism, hudud va telefon MEZON jamoasiga, ruxsatli yopiq CRM guruhiga yuborilishi mumkin. Uy manzili, parol yoki karta raqamini yozmang. /privacy va /delete mavjud.","<b>MEZON</b>\n\nРегистрация добровольна. Имя, регион и телефон могут передаваться команде MEZON и закрытой группе CRM. Не указывайте домашний адрес, пароль или данные карты. /privacy и /delete."),proKeys([[proBtn(proT(lang,"✅ Ro‘yxatdan o‘tish","✅ Зарегистрироваться"),"reg:agree")],[{text:proT(lang,"🌐 MEZON haqida","🌐 О MEZON"),url:PRO_SITE}],proCancel(lang)]));return true
 }
 
 async function processUpdate(update){
@@ -457,7 +457,7 @@ async function processUpdate(update){
  if(key==="pro:home"||key==="pro:cancel"){await proClear(id);if(!q)await send(id,proT(lang,"Bosh menyu","Главное меню"),{remove_keyboard:true});return proHome(id,lang,q?.message?.message_id)}
  if(key==="pro:language")return send(id,"Tilni tanlang / Выберите язык",proKeys([[proBtn("🇺🇿 O‘zbekcha","lang:uz"),proBtn("🇷🇺 Русский","lang:ru")]]));
  if(key==="pro:lang:uz"||key==="pro:lang:ru"){const l=key.slice(-2);await proSetLang(id,l);return proHome(id,l)}
- if(key==="pro:demo"){await proClear(id);return send(id,proT(lang,"<b>7 kunlik demo</b>\n\nIsm, do‘kon nomi va telefon raqamingiz MEZON administratorlari hamda ularning yopiq CRM guruhiga yuboriladi. Demo administrator tomonidan faollashtiriladi. Davom etasizmi?","<b>Демо на 7 дней</b>\n\nИмя, магазин и телефон будут переданы администраторам MEZON и их закрытой CRM-группе. Демо активирует администратор. Продолжить?"),proKeys([[proBtn(proT(lang,"Roziman, boshlash","Согласен, начать"),"agree")],proCancel(lang)]))}
+ if(key==="pro:demo"){await proClear(id);return send(id,proT(lang,"<b>7 kunlik demo</b>\n\nIsm, do‘kon nomi va telefon raqamingiz MEZON administratorlari hamda ularning yopiq CRM guruhiga yuboriladi. Demo administrator tomonidan faollashtiriladi. Davom etasizmi?","<b>Демо на 7 дней</b>\n\nИмя, магазин и телефон будут переданы администраторам MEZON и их закрытой CRM-группе. Демо активирует администратор. Продолжить?"),proKeys([[proBtn(proT(lang,"✅ Roziman, boshlash","✅ Согласен, начать"),"agree")],proCancel(lang)]))}
  if(key==="pro:agree"){const p=await businessProfile(id);if(!p)return;const d={mode:"demo",version:4,step:0,key:crypto.randomUUID(),data:{full_name:p.full_name,phone:p.phone}};await proSave(id,d);return proAsk(id,lang,d)}
  if(key==="pro:status")return proStatus(id,lang);
  if(key==="pro:features")return send(id,proT(lang,"<b>📊 MEZON imkoniyatlari</b>\n\n• POS va kassa\n• Ombor nazorati\n• Qarz va to‘lovlar\n• Xodimlar va davomat\n• Biznes hisobotlari","<b>📊 Возможности MEZON</b>\n\n• POS и касса\n• Контроль склада\n• Долги и платежи\n• Сотрудники и посещаемость\n• Бизнес-отчёты"),proKeys([proBack(lang)]));
@@ -478,7 +478,7 @@ async function processUpdate(update){
   const saved=rows[0]||(await db.unsafe("SELECT id FROM mezon_bot_leads_v2 WHERE pro_request_key=$1 AND telegram_user_id=$2",[d.key,id]))[0];if(!saved)throw Error("Lead not saved");
   await proClear(id);try{await recordPhone(u,v.phone)}catch{console.warn("Phone statistics update failed")}
   if(rows[0]){const delivered=await businessNotify(Number(saved.id));if(!delivered)await notifyAdmins(saved.id,v)}
-  return send(id,proT(lang,"Arizangiz qabul qilindi. Raqami: #","Заявка принята. Номер: #")+saved.id+"\n"+proT(lang,"MEZON jamoasi siz bilan bog‘lanadi.","Команда MEZON свяжется с вами."),proMenu(lang))
+  return send(id,proT(lang,"✅ Arizangiz qabul qilindi. Raqami: #","✅ Заявка принята. Номер: #")+saved.id+"\n"+proT(lang,"MEZON jamoasi siz bilan bog‘lanadi.","Команда MEZON свяжется с вами."),proMenu(lang))
  }
 
  if(d.step===1&&key.startsWith("pro:type:")){const i=Number(key.slice(9));if(Number.isInteger(i)&&PRO_TYPES[i])return proAdvance(id,lang,d,PRO_TYPES[i][0])}
@@ -489,7 +489,7 @@ async function processUpdate(update){
 
 Bun.serve({port:PORT,hostname:"0.0.0.0",fetch:async req=>{
  const url=new URL(req.url);
- if(url.pathname==="/"||url.pathname==="/health")return Response.json({service:"MEZON BOT BUSINESS",version:"3.1",status:"running",telegram:webhook,hasToken:Boolean(TOKEN),configured:Boolean(SECRET&&PUBLIC),landing:Boolean(LANDING)});
+ if(url.pathname==="/"||url.pathname==="/health")return Response.json({service:"MEZON BOT BUSINESS",version:"3.2",status:"running",telegram:webhook,hasToken:Boolean(TOKEN),configured:Boolean(SECRET&&PUBLIC),landing:Boolean(LANDING)});
 
  // Server-to-server sync for MEZON Super Admin. Never expose this API key in browser code.
  if(url.pathname==="/internal/superadmin/requests" || url.pathname==="/internal/superadmin/users" || /^\/internal\/superadmin\/requests\/[0-9]+\/status$/.test(url.pathname)){
