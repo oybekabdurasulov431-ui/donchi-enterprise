@@ -233,3 +233,91 @@ html.qp-compact-sidebar #nav .cake-extra-nav summary{justify-content:center}
 
 /* CAKE 11.1 finance */
 .cake-sales-filter{display:flex;align-items:end;gap:12px;padding:14px;flex-wrap:wrap;margin:0 0 14px}.cake-sales-filter label{flex:1 1 180px;min-width:0}.cake-sales-filter input{width:100%;min-width:0;min-height:44px}.cake-sales-filter button{min-height:44px}.cake-void-btn{color:#b91c1c;border-color:#b91c1c;min-height:44px}.unum-drawer .table-scroll{overflow:auto}
+
+/* CAKE 11.2 — fluid layout, touch targets and narrow-screen resilience. */
+:root{--cake-header-offset:150px}
+.shell[hidden]{display:none!important}
+.main,#view,.unum-sticky,.panel,.panel-body,.toolbar,.quick-panel,.qp-pos-layout,.qp-pos-products,.qp-pos-line{min-width:0}
+#view{width:100%;max-width:1600px;container-type:inline-size}
+#view .grid2,#view .hero-grid{min-width:0}
+#view .grid2>*,#view .hero-grid>*,.stat-grid>*,.quick-grid>*{min-width:0;max-width:100%}
+.stat strong{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;font-size:clamp(17px,2.2vw,27px);line-height:1.18}
+.stat small,.stat .stat-top>span,.quick-card b,.quick-card small{overflow-wrap:anywhere;line-height:1.4}
+.stat .stat-icon,.quick-icon{flex-shrink:0}
+.toolbar>div{min-width:0;flex-wrap:wrap}
+.toolbar button,.toolbar a,.toolbar select,.toolbar input{max-width:100%}
+.table-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
+.table-scroll table{width:100%}
+.table-scroll th,.table-scroll td{overflow-wrap:anywhere}
+.table-scroll td button,.table-scroll td a{white-space:normal;max-width:100%}
+input,select,textarea{max-width:100%;min-width:0}
+.form-row>*{min-width:0}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.qp-pos-layout>section{min-width:0}
+.qp-pos-products .quick-card{min-width:0;height:auto;white-space:normal}
+.qp-pos-line>strong{overflow-wrap:anywhere;align-self:center}
+.qp-pos-line>button{width:auto;min-height:44px}
+.qp-pos-line label{font-size:12px;overflow-wrap:anywhere}
+#cakePosBasket{scroll-margin-top:var(--cake-header-offset)}
+.cake-basket-jump{display:none}
+.unum-drawer{overflow-y:auto;overscroll-behavior:contain;max-width:100vw}
+.unum-drawer .panel-body,.unum-drawer .table-scroll{min-width:0}
+.unum-drawer .qp-adaptive:not(.qp-force-table){overflow:visible;padding:0 8px 8px}
+.unum-drawer .qp-adaptive:not(.qp-force-table) table,.unum-drawer .qp-adaptive:not(.qp-force-table) tbody{display:block;min-width:0;width:100%}
+.unum-drawer .qp-adaptive:not(.qp-force-table) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.unum-drawer .qp-adaptive:not(.qp-force-table) tr{display:block;margin-bottom:8px;padding:8px;border:1px solid var(--border);border-radius:10px}
+.unum-drawer .qp-adaptive:not(.qp-force-table) td{display:grid;grid-template-columns:minmax(72px,38%) minmax(0,1fr);gap:8px;padding:8px 0;white-space:normal;overflow-wrap:anywhere}
+.unum-drawer .qp-adaptive:not(.qp-force-table) td:before{content:attr(data-label);font-size:11px;color:var(--muted);font-weight:650}
+.unum-drawer .qp-adaptive:not(.qp-force-table) .qp-cell-actions{display:flex;flex-wrap:wrap;gap:6px}
+.unum-drawer .qp-adaptive:not(.qp-force-table) .qp-cell-actions:before{width:100%}
+@media(min-width:811px) and (max-width:1199px){
+ .header-actions{gap:7px}.header-actions .date,.header-actions .online,.search-trigger kbd{display:none}
+ .stat-grid,.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .grid2,.hero-grid,.qp-pos-layout{grid-template-columns:minmax(0,1fr)}
+ #view{padding:18px 20px}
+}
+@media(max-width:810px){
+ :root{--cake-header-offset:145px}
+ .shell,.main{width:100%;max-width:100%;min-width:0}
+ .unum-sticky header{padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));gap:6px}
+ .unum-sticky .mobile-nav{flex:0 0 auto;flex-wrap:nowrap;touch-action:pan-x;overflow-x:auto;max-width:100%;scrollbar-width:thin}
+ .unum-sticky .mobile-nav button{flex:0 0 auto;min-height:46px;min-width:max-content}
+ .header-actions{gap:5px;min-width:0}
+ .header-actions .iconbutton,.header-actions .search-trigger,.unum-mobile-logout{width:40px;min-width:40px;height:44px;min-height:44px}
+ .unum-mobile-brand{white-space:nowrap;font-size:16px;letter-spacing:.5px}
+ .unum-mobile-brand img{flex-shrink:0;width:28px;height:28px}
+ #view{padding:12px max(12px,env(safe-area-inset-right)) 24px max(12px,env(safe-area-inset-left))}
+ .stat-grid,.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .stat{padding:12px}.stat strong{font-size:clamp(17px,4.7vw,25px);margin-top:9px}
+ .grid2,.hero-grid,.qp-pos-layout{grid-template-columns:minmax(0,1fr);gap:10px}
+ .panel-head{padding:14px 12px}.panel-body{padding:0 12px 14px}
+ .quick-card{min-height:86px;padding:10px;gap:8px;flex-wrap:wrap}
+ .quick-card b{font-size:13px}.quick-card small{font-size:11px}
+ .cake-simple-tabs{width:100%;max-width:100%;overflow-x:auto;flex-wrap:nowrap;touch-action:pan-x}
+ .cake-simple-tabs button{flex:0 0 auto;width:auto;white-space:nowrap}
+ #view input:not([type=checkbox]):not([type=radio]),#view select,#view textarea,.modal input,.modal select,.modal textarea,.search-dialog input{font-size:16px;min-height:44px}
+ .cake-sales-filter{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .cake-sales-filter label{min-width:0}.cake-sales-filter input{width:100%}
+ .qp-pos-products{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;overflow:visible}
+ .qp-pos-line{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .cake-basket-jump{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;bottom:max(10px,env(safe-area-inset-bottom));z-index:21;width:100%;min-height:48px;box-shadow:0 5px 20px #0002}
+ .cake-basket-jump strong{margin-left:auto}
+ .modal,.unum-drawer,.search-dialog,.qp-receipt{max-height:94vh;max-height:94dvh;overflow-y:auto;overscroll-behavior:contain}
+ .modal-actions{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+ .qp-receipt iframe{height:55vh;height:55dvh}
+ .qp-adaptive:not(.qp-force-table) td.qp-cell-actions button{flex:0 1 auto;min-height:44px}
+}
+@media(max-width:380px){
+ .unum-sticky header{gap:4px;padding-inline:7px}
+ .header-actions{gap:3px}.header-actions .iconbutton,.header-actions .search-trigger,.unum-mobile-logout{width:36px;min-width:36px}
+ .unum-mobile-brand{font-size:14px;gap:4px}.unum-mobile-brand img{width:24px;height:24px}
+ .header-actions .install-app{display:none}
+ .stat .stat-icon{width:28px;height:28px}
+ .stat-grid,.quick-grid{gap:8px}.stat{padding:10px}
+ .cake-sales-filter{grid-template-columns:minmax(0,1fr)}
+ .qp-pos-line{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .qp-auth .login-brand{padding-right:52px}
+}
+@media(max-width:340px){.unum-mobile-brand b{font-size:12px}.quick-card .quick-icon{width:30px;height:30px}.quick-card{padding:8px}.stat strong{font-size:17px}}
+@container (min-width:1050px){.stat-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.quick-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media print{.cake-basket-jump{display:none!important}#view{container-type:normal}}
