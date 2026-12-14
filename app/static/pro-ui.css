@@ -484,3 +484,6 @@ body,button,input,select,textarea{font-family:system-ui,-apple-system,BlinkMacSy
 
 /* CAKE 14: existing horizontal layout retained */
 #cake140Pending:empty{display:none}#cake140Pending{padding:10px 12px;border:1px solid var(--border);border-radius:8px;overflow-wrap:anywhere}#inventory140Day{min-height:44px;max-width:100%}
+
+/* CAKE 15 — simple horizontal navigation, no decorative dashboard banners */
+#view .cake150-overview{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:0}#view .cake150-overview .stat{min-height:112px;padding:16px}#view .cake150-overview .stat strong{overflow-wrap:anywhere;line-height:1.25}#view .panel-head p:empty,#view .stat small:empty{display:none}#view .toolbar{margin-bottom:12px}#view .panel-head h2{line-height:1.35}#view .cake-simple-tabs{margin-bottom:12px}#view .stat-icon{flex-shrink:0}@media(max-width:810px){#view .cake150-overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#view .cake150-overview .stat{padding:12px;min-height:96px}#view .cake150-overview .stat strong{font-size:clamp(16px,4.8vw,24px)}.shell #mobileNav button{min-height:44px;white-space:nowrap}#view .cake-simple-tabs .cake-tab{min-height:44px;white-space:nowrap}}@media(max-width:340px){#view .cake150-overview .stat{padding:10px}#view .cake150-overview .stat-icon{display:none}}

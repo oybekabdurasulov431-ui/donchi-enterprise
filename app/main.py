@@ -259,7 +259,7 @@ def me(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.get('/api/health')
 def health(db:Session=Depends(get_db)):
     db.execute(select(func.count(m.User.id))).scalar()
-    return {'ok':True,'service':'CAKE','version':'14.0.0'}
+    return {'ok':True,'service':'CAKE','version':'15.0.0'}
 
 
 @app.post('/api/admin/tenants')
