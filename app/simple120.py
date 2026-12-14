@@ -74,6 +74,8 @@ def install(app):
     def catalog(user=Depends(tenant_user),db:Session=Depends(get_db)):
         allowed(user,"owner","manager","baker","warehouse","cashier","accountant")
         t=user.tenant_id
+        from .stock163 import minimums,availability,DEFAULT_MIN
+        mins=minimums(db,t)
         from .barcode162 import ProductBarcode
         codes={x.product_id:x.code for x in db.scalars(select(ProductBarcode).where(ProductBarcode.tenant_id==t))}
         extras={x.product_id:x for x in db.scalars(select(ProductExtra).where(ProductExtra.tenant_id==t))}
@@ -81,7 +83,7 @@ def install(app):
         costs={}
         for x in db.scalars(select(m.RecipeLine).where(m.RecipeLine.tenant_id==t)):
             if x.ingredient_id in prices:costs[x.product_id]=costs.get(x.product_id,0)+round(prices[x.ingredient_id]*x.qty_per_product)
-        return [dict(**asdict(p),barcode=codes.get(p.id),unit=extras[p.id].unit if p.id in extras else "dona",image=extras[p.id].image if p.id in extras else "",unit_cost=costs.get(p.id)) for p in db.scalars(select(m.Product).where(m.Product.tenant_id==t).order_by(m.Product.name))]
+        return [dict(**asdict(p),barcode=codes.get(p.id),minimum=mins.get(p.id,DEFAULT_MIN),availability=availability(p.stock,mins.get(p.id,DEFAULT_MIN)),unit=extras[p.id].unit if p.id in extras else "dona",image=extras[p.id].image if p.id in extras else "",unit_cost=costs.get(p.id)) for p in db.scalars(select(m.Product).where(m.Product.tenant_id==t).order_by(m.Product.name))]
     @app.post("/api/v120/products/{pid}")
     def product_extra(pid:str,p:ProductIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
         allowed(user,"owner","manager","baker")
