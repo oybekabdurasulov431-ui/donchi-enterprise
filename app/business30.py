@@ -86,6 +86,8 @@ def install(app):
             prod.stock=round(prod.stock-x.qty,4)
             o=m.Order(id=uid(),tenant_id=t,customer_id=customer.id,product_id=prod.id,qty=x.qty,unit_price=x.unit_price,status="delivered",created_at=stamp)
             db.add(o);db.flush();ids.append(o.id)
+            from .smart130 import snapshot_cost
+            snapshot_cost(db,t,o.id,'order',prod.id,x.qty)
             db.add(m.Delivery(id=uid(),tenant_id=t,order_id=o.id,address="POS — joyida savdo",status="delivered",delivered_at=stamp))
             db.add(m.StockMovement(id=uid(),tenant_id=t,kind="product",item_id=prod.id,delta=-x.qty,reason="order:"+o.id,actor_id=user.id))
             for method,amount in (("cash",cash),("card",card)):

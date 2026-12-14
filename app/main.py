@@ -259,7 +259,7 @@ def me(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.get('/api/health')
 def health(db:Session=Depends(get_db)):
     db.execute(select(func.count(m.User.id))).scalar()
-    return {'ok':True,'service':'CAKE','version':'12.0.1'}
+    return {'ok':True,'service':'CAKE','version':'13.0.0'}
 
 
 @app.post('/api/admin/tenants')
@@ -526,6 +526,8 @@ def complete_delivery(delivery_id:str,user=Depends(tenant_user),db:Session=Depen
     # by NOT claiming lot-level quarantine: MVP requires manual hold policy.
     product.stock=round(product.stock-order.qty,4)
     db.add(m.StockMovement(id=uid(),tenant_id=user.tenant_id,kind='product',item_id=product.id,delta=-order.qty,reason=f'order:{order.id}',actor_id=user.id))
+    from .smart130 import snapshot_cost
+    snapshot_cost(db,user.tenant_id,order.id,'order',product.id,order.qty)
     order.status='delivered';delivery.status='delivered';delivery.delivered_at=datetime.now(timezone.utc)
     make_audit(db,user,'DELIVERY_COMPLETED',delivery.id);save(db)
     return asdict(delivery)
@@ -967,6 +969,8 @@ from .cake_terminals import install as install_cake_terminals
 install_cake_terminals(app)
 from .simple120 import install as install_simple120
 install_simple120(app)
+from .smart130 import install as install_smart130
+install_smart130(app)
 
 # Portable PNG icons for iOS, Android and desktop installation.
 from functools import lru_cache

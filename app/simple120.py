@@ -145,7 +145,13 @@ def install(app):
         debt+=sum(max(0,d.sold_qty*d.unit_price-d.paid) for d in db.scalars(select(m.ShopDispatch).where(m.ShopDispatch.tenant_id==t)))
         incoming=sum(x.amount for x in payments)+collected
         outgoing=sum(x.amount for x in refunds)+sum(x.amount for x in expenses)+wages
-        return dict(first=first.isoformat(),last=last.isoformat(),net_sales=sales+dispatch_sales-returns,returns=returns,cash=sum(x.amount for x in payments if x.method=="cash"),card=sum(x.amount for x in payments if x.method=="card"),transfer=sum(x.amount for x in payments if x.method=="transfer"),dispatch_paid=collected,driver_handed=handed,incoming=incoming,outgoing=outgoing,refunds=sum(x.amount for x in refunds),expenses=sum(x.amount for x in expenses),salary_paid=wages,debt=debt,cashflow=incoming-outgoing,net_profit=None,note="Qarz — joriy qoldiq. Haydovchi topshirgan pul qayta hisoblanmaydi. Tarixiy sotuv tannarxi va to‘liq hisob yetishmagani uchun sof foyda aniqlanmagan.")
+        from .smart130 import SaleCost
+        cost_rows=list(db.scalars(select(SaleCost).where(SaleCost.tenant_id==t,SaleCost.created_at>=start,SaleCost.created_at<end)))
+        sale_count=sum(1 for d in records(m.Delivery,m.Delivery.delivered_at) if d.status=='delivered')+sum(e.kind=='sold' for e in events)
+        missing=max(0,sale_count-len(cost_rows))+sum(x.cost is None for x in cost_rows)
+        estimated_cost=sum(x.cost or 0 for x in cost_rows)
+        estimate=None if missing or returns else sales+dispatch_sales-estimated_cost-sum(x.amount for x in expenses)-wages
+        return dict(first=first.isoformat(),last=last.isoformat(),net_sales=sales+dispatch_sales-returns,returns=returns,cash=sum(x.amount for x in payments if x.method=="cash"),card=sum(x.amount for x in payments if x.method=="card"),transfer=sum(x.amount for x in payments if x.method=="transfer"),dispatch_paid=collected,driver_handed=handed,incoming=incoming,outgoing=outgoing,refunds=sum(x.amount for x in refunds),expenses=sum(x.amount for x in expenses),salary_paid=wages,debt=debt,cashflow=incoming-outgoing,net_profit=None,estimated_cost=estimated_cost,missing_cost=missing,estimated_profit=estimate,note="Qarz — joriy qoldiq. Haydovchi topshirgan pul qayta hisoblanmaydi. Tarixiy sotuv tannarxi va to‘liq hisob yetishmagani uchun sof foyda aniqlanmagan.")
     @app.get("/api/v120/staff/{eid}/ledger")
     def staff_ledger(eid:str,period:str,user=Depends(tenant_user),db:Session=Depends(get_db)):
         allowed(user,"owner","accountant")

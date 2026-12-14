@@ -92,6 +92,9 @@ def install(app):
             if user.role in ('owner','manager','cashier'):cash_event(db,user,p.amount,'dispatch_payment',x.id)
         event=m.DispatchEvent(id=uid(),tenant_id=user.tenant_id,dispatch_id=x.id,kind=p.kind,qty=p.qty if p.kind!='paid' else 0,amount=p.amount if p.kind=='paid' else p.qty*x.unit_price,note=p.note)
         db.add(event)
+        if p.kind=='sold':
+            from .smart130 import snapshot_cost
+            snapshot_cost(db,user.tenant_id,event.id,'dispatch',x.product_id,p.qty)
         if p.kind=='paid' and user.role=='courier':
             from .unum90 import DriverCollection
             db.add(DriverCollection(event_id=event.id,tenant_id=user.tenant_id,driver_id=user.id,amount=p.amount))
