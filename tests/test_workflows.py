@@ -132,3 +132,24 @@ def test_product_barcode(client):
     log_in(client,'owner-b@example.com','long-owner-password-bbb')
     post(client,'/api/v162/barcodes/'+pid,{},404)
     assert client.get('/api/v162/barcodes/'+pid+'/svg').status_code==404
+
+def test_finished_receipt163(client):
+    from uuid import uuid4
+    log_in(client,'owner-a@example.com','long-owner-password-aaa')
+    p=post(client,'/api/products',{'name':'Kirim sinov','sku':'KIRIM163','price':10000,'shelf_life_days':3})
+    pid=p['id']
+    def stock():
+        return next(x for x in get(client,'/api/v163/stock')['products'] if x['id']==pid)
+    assert stock()['availability']=='empty'
+    req={'product_id':pid,'qty':25,'reason':'opening','note':'Boshlangich qoldiq','request_key':str(uuid4())}
+    r=post(client,'/api/v163/receipts',req)
+    assert r['before_qty']==0 and r['after_qty']==25
+    assert post(client,'/api/v163/receipts',req)['id']==r['id']
+    post(client,'/api/v163/receipts',dict(req,request_key=str(uuid4())),409)
+    assert stock()['stock']==25
+    r2=post(client,'/api/v163/receipts',dict(req,reason='external',qty=10,request_key=str(uuid4())))
+    assert r2['after_qty']==35 and stock()['stock']==35
+    assert post(client,'/api/v163/products/'+pid+'/minimum',{'minimum':40})['minimum']==40
+    assert stock()['availability']=='low'
+    log_in(client,'owner-b@example.com','long-owner-password-bbb')
+    post(client,'/api/v163/receipts',dict(req,request_key=str(uuid4())),404)
