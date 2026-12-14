@@ -977,6 +977,8 @@ from .smart130 import install as install_smart130
 install_smart130(app)
 from .control140 import install as install_control140
 install_control140(app)
+from .barcode162 import install as install_barcode162
+install_barcode162(app)
 
 # Portable PNG icons for iOS, Android and desktop installation.
 from functools import lru_cache
