@@ -430,3 +430,51 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
  .qp-pos-line>button{justify-self:start}
 }
 @media (prefers-reduced-motion:reduce){.quick-card,.mobile-nav button,.primary,.secondary{transition:none!important;animation:none!important}}
+
+/* CAKE 12.1 — unified horizontal navigation, clean overview. */
+@media screen{
+ .shell #sidebar,.shell #backdrop{display:none!important}
+ .shell .main,html.qp-compact-sidebar .shell .main{margin-left:0;width:100%;max-width:100%;min-width:0}
+ .shell .unum-sticky{width:100%;max-width:100%;min-width:0;border-bottom:1px solid var(--border);box-shadow:none}
+ .shell .unum-sticky header{display:flex;align-items:center;gap:12px;height:auto;min-height:64px;padding:10px clamp(12px,2vw,28px)}
+ .shell #menuBtn{display:none!important}
+ .shell .unum-header-title{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:18px}
+ .shell .unum-mobile-brand{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:19px;font-weight:750;letter-spacing:1px}
+ .shell .unum-mobile-brand img{width:32px;height:32px;border-radius:8px;flex-shrink:0}
+ .shell .unum-header-title .breadcrumb{display:none}
+ .shell .unum-header-title h1{margin:0;font-size:18px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+ .shell .header-actions{display:flex;flex:0 0 auto;align-items:center;gap:8px;margin-left:auto}
+ .shell .header-actions [hidden]{display:none!important}
+ .shell .unum-mobile-logout{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:1px solid var(--border);border-radius:9px;background:var(--white);color:var(--ink)}
+ .shell .unum-sticky #mobileNav{display:flex;position:relative;inset:auto;flex:none;flex-direction:row;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:5px;width:100%;max-width:100%;min-width:0;padding:0 clamp(12px,2vw,28px) 8px;margin:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;scrollbar-width:thin;touch-action:pan-x;box-shadow:none;border:0}
+ .shell #mobileNav button{display:inline-flex;position:relative;flex:0 0 auto;flex-direction:row;align-items:center;justify-content:center;width:auto;min-width:max-content;min-height:44px;margin:0;padding:10px 13px;gap:7px;white-space:nowrap;border:1px solid transparent;border-radius:8px;box-shadow:none;background:transparent;color:var(--muted);font:600 14px/1.35 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+ .shell #mobileNav button span{font:inherit;max-width:none;overflow:visible;white-space:nowrap}
+ .shell #mobileNav button svg{flex:none}
+ .shell #mobileNav button.active{background:var(--selected);color:var(--selected-ink);border:1px solid var(--selected-ink)}
+ .shell #mobileNav button.active:after{display:none}
+ .shell #mobileNav button:not(.active):hover{background:var(--hover);color:var(--ink)}
+ #view{width:100%;max-width:1600px;margin:0 auto;padding-top:16px}
+ #view .cake-simple-tabs{display:flex;flex:none;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:6px;width:100%;max-width:100%;min-width:0;margin:0 0 18px;padding:0 0 10px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;scrollbar-width:thin;touch-action:pan-x;border-bottom:1px solid var(--border)}
+ #view .cake-simple-tabs .cake-tab{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:auto;min-width:max-content;max-width:none;min-height:40px;margin:0;padding:9px 13px;white-space:nowrap;overflow-wrap:normal;border:1px solid var(--border);border-radius:8px;background:var(--white);color:var(--ink);font:600 13px/1.35 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:none}
+ #view .cake-simple-tabs .cake-tab.is-active{background:var(--selected);color:var(--selected-ink);border-color:var(--selected-ink)}
+ #view .cake-simple-tabs .cake-tab:not(.is-active):hover{background:var(--hover)}
+ #view .stat-grid:first-child{margin-top:0}
+ #view .cake-simple-tabs+.toolbar{margin-top:0}
+}
+@media screen and (max-width:1050px){
+ .shell .header-actions .date,.shell .header-actions .online,.shell .header-actions .install-app{display:none}
+ .shell .header-actions .search-trigger span,.shell .header-actions .search-trigger kbd{display:none}
+}
+@media screen and (max-width:810px){
+ .shell .unum-sticky header{gap:5px;padding:8px max(8px,env(safe-area-inset-right)) 8px max(8px,env(safe-area-inset-left));padding-top:max(8px,env(safe-area-inset-top));min-height:58px}
+ .shell .unum-header-title{gap:0}
+ .shell .unum-mobile-brand{font-size:15px;gap:5px;letter-spacing:.5px}
+ .shell .unum-mobile-brand img{width:27px;height:27px}
+ .shell .header-actions{gap:4px}
+ .shell .unum-sticky #mobileNav{gap:5px;padding:0 10px 8px}
+ .shell #mobileNav button{font-size:13px;min-height:44px;padding:9px 11px}
+ #view{padding-top:10px}
+ #view .cake-simple-tabs{margin-bottom:12px;padding-bottom:8px;gap:6px}
+ #view .cake-simple-tabs .cake-tab{min-height:44px;padding:9px 12px;font-size:13px}
+}
+@media screen and (max-width:340px){.shell .unum-mobile-brand{font-size:14px;gap:4px}.shell .unum-mobile-brand img{width:23px;height:23px}.shell .header-actions{gap:3px}}
