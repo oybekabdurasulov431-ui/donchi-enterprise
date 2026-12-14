@@ -114,4 +114,10 @@ def install(app):
             match(m.User,m.User.full_name,"staff","Xodim",m.User.role!="shop_viewer")
         if user.role in ("owner","manager","warehouse","baker"):
             match(m.Ingredient,m.Ingredient.name,"ingredients","Xomashyo")
+        if user.role in ("owner","manager","cashier","accountant","baker","warehouse","courier"):
+            customers=select(m.Customer.id).where(m.Customer.tenant_id==t,func.lower(m.Customer.name).contains(q.lower(),autoescape=True))
+            from sqlalchemy import or_
+            for o in db.scalars(select(m.Order).where(m.Order.tenant_id==t,or_(func.lower(m.Order.id).contains(q.lower(),autoescape=True),m.Order.customer_id.in_(customers))).order_by(m.Order.created_at.desc()).limit(8)):
+                c=db.get(m.Customer,o.customer_id)
+                out.append({"page":"orders","label":"#"+o.id[:8]+" · "+(c.name if c and c.tenant_id==t else "—"),"kind":"Buyurtma","id":o.id})
         return out
