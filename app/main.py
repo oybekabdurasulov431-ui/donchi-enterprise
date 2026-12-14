@@ -887,7 +887,10 @@ def dashboard(user=Depends(tenant_user),db:Session=Depends(get_db)):
     orders=db.scalars(select(m.Order).where(m.Order.tenant_id==t)).all()
     deliveries=db.scalars(select(m.Delivery).where(m.Delivery.tenant_id==t)).all()
     low=[{'name':i.name,'stock':i.stock,'unit':i.unit} for i in db.scalars(select(m.Ingredient).where(m.Ingredient.tenant_id==t)) if i.stock <= i.min_stock]
-    return {'products':count(m.Product),'ingredients':count(m.Ingredient),'customers':count(m.Customer),
+    from .stock163 import minimums,availability,DEFAULT_MIN
+    mins=minimums(db,t)
+    states=[availability(p.stock,mins.get(p.id,DEFAULT_MIN)) for p in db.scalars(select(m.Product).where(m.Product.tenant_id==t))]
+    return {'stock_available':states.count('available')+states.count('low'),'stock_low':states.count('low'),'stock_empty':states.count('empty'),'stock_negative':states.count('negative'),'products':count(m.Product),'ingredients':count(m.Ingredient),'customers':count(m.Customer),
             'orders':count(m.Order),'pending_orders':sum(o.status!='delivered' for o in orders),
             'deliveries_completed':sum(d.status=='delivered' for d in deliveries),
             'batches':count(m.Batch),'low_stock':low,

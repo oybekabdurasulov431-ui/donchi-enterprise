@@ -153,3 +153,19 @@ def test_finished_receipt163(client):
     assert stock()['availability']=='low'
     log_in(client,'owner-b@example.com','long-owner-password-bbb')
     post(client,'/api/v163/receipts',dict(req,request_key=str(uuid4())),404)
+
+def test_stock_writeoff164(client):
+    from uuid import uuid4
+    log_in(client,'owner-a@example.com','long-owner-password-aaa')
+    p=post(client,'/api/products',{'name':'Brak sinov','sku':'OUT164','price':12000,'shelf_life_days':3})
+    pid=p['id']
+    post(client,'/api/v163/receipts',{'product_id':pid,'qty':10,'reason':'opening','note':'Sinov','request_key':str(uuid4())})
+    req={'product_id':pid,'qty':3,'reason':'damaged','note':'Qadoq nuqsoni','request_key':str(uuid4())}
+    result=post(client,'/api/v163/writeoffs',req)
+    assert result['before_qty']==10 and result['after_qty']==7 and result['qty']==-3
+    assert post(client,'/api/v163/writeoffs',req)['id']==result['id']
+    post(client,'/api/v163/writeoffs',dict(req,qty=8,request_key=str(uuid4())),409)
+    assert next(x for x in get(client,'/api/v163/stock')['products'] if x['id']==pid)['stock']==7
+    assert get(client,'/api/dashboard')['stock_available']>=1
+    log_in(client,'owner-b@example.com','long-owner-password-bbb')
+    post(client,'/api/v163/writeoffs',dict(req,request_key=str(uuid4())),404)

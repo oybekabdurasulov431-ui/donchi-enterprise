@@ -37,6 +37,13 @@ class ReceiptIn(BaseModel):
     note:str=Field(min_length=2,max_length=240)
     request_key:UUID
 
+class WriteoffIn(BaseModel):
+    product_id:str=Field(min_length=1,max_length=36)
+    qty:int=Field(gt=0,le=1000000)
+    reason:str=Field(pattern="^(damaged|expired|lost|other)$")
+    note:str=Field(min_length=3,max_length=240)
+    request_key:UUID
+
 class MinimumIn(BaseModel):
     minimum:int=Field(ge=0,le=1000000)
 
@@ -85,6 +92,24 @@ def install(app):
         product.stock=after;db.add(r)
         db.add(m.StockMovement(id=uid(),tenant_id=t,kind="product",item_id=product.id,delta=p.qty,reason="receipt163:"+r.id,actor_id=user.id))
         make_audit(db,user,"FINISHED_STOCK_RECEIPT",r.id);save(db)
+        return asdict(r)
+    @app.post("/api/v163/writeoffs")
+    def writeoff(p:WriteoffIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
+        allowed(user,"owner","manager")
+        t=user.tenant_id;product=own(db,m.Product,p.product_id,t,True)
+        note=p.note.strip()
+        if len(note)<3:fail(422,"Chiqim sababini yozing")
+        old=db.scalar(select(FinishedReceipt).where(FinishedReceipt.tenant_id==t,FinishedReceipt.request_key==str(p.request_key)))
+        reason="out_"+p.reason
+        if old:
+            if (old.product_id,old.qty,old.reason,old.note)!=(p.product_id,-p.qty,reason,note):fail(409,"Takroriy so‘rov mos emas")
+            return asdict(old)
+        if product.stock<p.qty:fail(409,"Omborda yetarli mahsulot yo‘q")
+        before=product.stock;after=round(before-p.qty,4)
+        r=FinishedReceipt(id=uid(),tenant_id=t,request_key=str(p.request_key),product_id=product.id,qty=-p.qty,reason=reason,note=note,before_qty=before,after_qty=after,actor_id=user.id)
+        product.stock=after;db.add(r)
+        db.add(m.StockMovement(id=uid(),tenant_id=t,kind="product",item_id=product.id,delta=-p.qty,reason="writeoff163:"+r.id,actor_id=user.id))
+        make_audit(db,user,"FINISHED_STOCK_WRITEOFF",r.id);save(db)
         return asdict(r)
     @app.post("/api/v163/products/{pid}/minimum")
     def set_minimum(pid:str,p:MinimumIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
