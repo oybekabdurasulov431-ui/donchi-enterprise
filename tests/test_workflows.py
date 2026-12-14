@@ -114,3 +114,21 @@ def test_no_self_attendance_and_payroll(client):
     post(client,'/api/attendance',{'user_id':me['id'],'work_date':'2026-12-07','status':'present'},403)
     post(client,'/api/workday',{'user_id':me['id'],'work_date':'2026-12-07','action':'absent'},403)
     post(client,'/api/staff/'+me['id']+'/salary-payments',{'period':'2026-12','amount':1000,'method':'cash'},403)
+
+def test_product_barcode(client):
+    log_in(client,'owner-a@example.com','long-owner-password-aaa')
+    pid=get(client,'/api/products')[0]['id']
+    first=post(client,'/api/v162/barcodes/'+pid,{})
+    assert len(first['code'])==14 and first['code'].isdigit()
+    assert post(client,'/api/v162/barcodes/'+pid,{})==first
+    product=next(x for x in get(client,'/api/v120/products') if x['id']==pid)
+    assert product['barcode']==first['code']
+    svg=client.get('/api/v162/barcodes/'+pid+'/svg')
+    assert svg.status_code==200 and b'<svg' in svg.content
+    label=client.get('/api/v162/barcodes/'+pid+'/label?copies=2&size=50x30')
+    assert label.status_code==200 and label.text.count('class="label"')==2
+    assert product['name'] in label.text and first['code'] in label.text
+    assert client.get('/api/v162/barcodes/'+pid+'/label?copies=101').status_code==422
+    log_in(client,'owner-b@example.com','long-owner-password-bbb')
+    post(client,'/api/v162/barcodes/'+pid,{},404)
+    assert client.get('/api/v162/barcodes/'+pid+'/svg').status_code==404

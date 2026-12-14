@@ -48,7 +48,7 @@ async def lifespan(_app):
         with suppress(asyncio.CancelledError):
             await task
 
-app = FastAPI(title='CAKE Premium', version='16.0.1', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
+app = FastAPI(title='CAKE Premium', version='16.0.2', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
 STATIC = Path(__file__).parent / 'static'
 COOKIE = 'qandolat_session'
 ROLES = {'owner','manager','baker','warehouse','cashier','courier','accountant'}
@@ -259,7 +259,7 @@ def me(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.get('/api/health')
 def health(db:Session=Depends(get_db)):
     db.execute(select(func.count(m.User.id))).scalar()
-    return {'ok':True,'service':'CAKE','version':'16.0.1'}
+    return {'ok':True,'service':'CAKE','version':'16.0.2'}
 
 
 @app.post('/api/admin/tenants')
