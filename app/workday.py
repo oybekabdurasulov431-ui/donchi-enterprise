@@ -74,6 +74,7 @@ def install(app):
         t=user.tenant_id
         allowed(user,"owner","manager")
         employee=own(db,m.User,p.user_id,t,lock=True)
+        if employee.id==user.id or employee.role in ('owner','shop_viewer'):fail(403,"O‘ziga yoki korxona egasiga davomat yozilmaydi")
         if not employee.active:fail(409,"Xodim faol emas")
         now=datetime.now(TZ)
         if p.work_date>now.date():fail(422,"Kelajak kunini belgilab bo‘lmaydi")
@@ -99,7 +100,8 @@ def install(app):
         save(db);return asdict(row)
     @app.put("/api/workday/profile/{employee_id}")
     def profile(employee_id:str,p:ProfileIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
-        allowed(user,"owner","manager");own(db,m.User,employee_id,user.tenant_id,lock=True)
+        allowed(user,"owner","manager");employee=own(db,m.User,employee_id,user.tenant_id,lock=True)
+        if employee.id==user.id or employee.role in ("owner","shop_viewer"):fail(403,"O‘ziga ish jadvali belgilanmaydi")
         if p.start>=p.end or len(set(p.weekdays))!=len(p.weekdays) or any(x not in range(1,8) for x in p.weekdays):fail(422,"Ish jadvalini tekshiring")
         r=get_profile(db,user.tenant_id,employee_id)
         if not r:r=WorkProfile(id=uid(),tenant_id=user.tenant_id,user_id=employee_id);db.add(r)
@@ -113,12 +115,13 @@ def install(app):
             first=date.fromisoformat(month+"-01")
             if first.strftime("%Y-%m")!=month:raise ValueError()
         except ValueError:fail(422,"Oy YYYY-MM formatida bo‘lsin")
-        employees=list(db.scalars(select(m.User).where(m.User.tenant_id==t,m.User.active==True,m.User.role!='shop_viewer', *([m.User.id==user.id] if mine else []))))
+        employees=list(db.scalars(select(m.User).where(m.User.tenant_id==t,m.User.active==True,m.User.role.notin_(['owner','shop_viewer']), *([m.User.id==user.id] if mine else [m.User.id!=user.id]))))
         rows=list(db.scalars(select(ShiftLog).where(ShiftLog.tenant_id==t,ShiftLog.work_date.like(month+"%"))))
         profiles={x.user_id:x for x in db.scalars(select(WorkProfile).where(WorkProfile.tenant_id==t))}
         salaries={x.user_id:x.monthly_amount for x in db.scalars(select(m.SalarySetting).where(m.SalarySetting.tenant_id==t))}
         legacy=list(db.scalars(select(m.Attendance).where(m.Attendance.tenant_id==t,m.Attendance.work_date.like(month+"%"))))
-        if mine:rows=[x for x in rows if x.user_id==user.id]
+        eligible_ids={e.id for e in employees}
+        rows=[x for x in rows if x.user_id in eligible_ids]
         result=[]
         for e in employees:
             p=profiles.get(e.id)

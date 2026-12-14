@@ -90,7 +90,7 @@ def install(app):
     def link(did:str,p:LinkIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
         allowed(user,"owner","manager");d=own(db,Terminal,did,user.tenant_id,True)
         u=own(db,m.User,p.user_id,user.tenant_id)
-        if not u.active or u.role=="shop_viewer":fail(422,"Faol xodim tanlang")
+        if not u.active or u.id==user.id or u.role in ("owner","shop_viewer"):fail(422,"Boshqa faol xodim tanlang")
         if db.get(TerminalMember,(did,p.code)):fail(409,"Kod allaqachon biriktirilgan")
         db.add(TerminalMember(terminal_id=did,code=p.code,tenant_id=user.tenant_id,user_id=u.id))
         make_audit(db,user,"TERMINAL_MEMBER_LINK",did);save(db);return {"ok":True}
@@ -106,7 +106,7 @@ def install(app):
         link=db.get(TerminalMember,(did,p.employee_code))
         if not link or link.tenant_id!=d.tenant_id:fail(422,"Xodim kodi biriktirilmagan")
         u=own(db,m.User,link.user_id,d.tenant_id)
-        if not u.active or u.role=="shop_viewer":fail(403,"Xodim faol emas")
+        if not u.active or u.role in ("owner","shop_viewer"):fail(403,"Xodim faol emas yoki davomatga kirmaydi")
         now=datetime.now(timezone.utc)
         try:stamp=normalized_stamp(p.timestamp,now)
         except ValueError as e:fail(422,str(e))
@@ -123,6 +123,7 @@ def install(app):
         if p.decision=="reject":e.status="rejected"
         else:
             employee=own(db,m.User,e.user_id,user.tenant_id,True)
+            if employee.id==user.id or employee.role in ("owner","shop_viewer"):fail(403,"O‘ziga yoki korxona egasiga davomat yozilmaydi")
             if not employee.active:fail(409,"Xodim faol emas")
             stamp=(e.stamp if e.stamp.tzinfo else e.stamp.replace(tzinfo=timezone.utc)).astimezone(TZ)
             day=stamp.date().isoformat()

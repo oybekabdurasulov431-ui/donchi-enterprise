@@ -72,7 +72,7 @@ def install(app):
         return rows
     @app.post("/api/v60/advances")
     def request(p:AdvanceIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
-        if user.role not in ("baker","warehouse","cashier","courier","accountant","manager"):fail(403,"Xodimlar uchun")
+        if user.role not in ("baker","warehouse","cashier","courier"):fail(403,"Boshqaruv hisobida o‘ziga avans so‘ralmaydi")
         r=AdvanceRequest(id=uid(),tenant_id=user.tenant_id,user_id=user.id,amount=p.amount,note=p.note,status="pending",created_at=datetime.now(timezone.utc))
         db.add(r);make_audit(db,user,"ADVANCE_REQUEST",r.id);save(db);return asdict(r)
     @app.get("/api/v60/advances")

@@ -48,7 +48,7 @@ async def lifespan(_app):
         with suppress(asyncio.CancelledError):
             await task
 
-app = FastAPI(title='CAKE Premium', version='16.0.0', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
+app = FastAPI(title='CAKE Premium', version='16.0.1', docs_url='/api/docs', openapi_url='/api/openapi.json', lifespan=lifespan)
 STATIC = Path(__file__).parent / 'static'
 COOKIE = 'qandolat_session'
 ROLES = {'owner','manager','baker','warehouse','cashier','courier','accountant'}
@@ -259,7 +259,7 @@ def me(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.get('/api/health')
 def health(db:Session=Depends(get_db)):
     db.execute(select(func.count(m.User.id))).scalar()
-    return {'ok':True,'service':'CAKE','version':'16.0.0'}
+    return {'ok':True,'service':'CAKE','version':'16.0.1'}
 
 
 @app.post('/api/admin/tenants')
@@ -306,7 +306,8 @@ def list_staff(user=Depends(tenant_user),db:Session=Depends(get_db)):
 @app.post('/api/attendance')
 def mark_attendance(payload:AttendanceIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
     allowed(user,'owner','manager')
-    own(db,m.User,payload.user_id,user.tenant_id)
+    employee=own(db,m.User,payload.user_id,user.tenant_id)
+    if employee.id==user.id or employee.role in ('owner','shop_viewer'):fail(403,'O‘ziga yoki korxona egasiga davomat yozilmaydi')
     existing=db.scalar(select(m.Attendance).where(m.Attendance.tenant_id==user.tenant_id,m.Attendance.user_id==payload.user_id,m.Attendance.work_date==payload.work_date.isoformat()))
     if existing: existing.status=payload.status;obj=existing
     else:
@@ -816,7 +817,7 @@ def task_update(task_id:str,payload:TaskStatusIn,user=Depends(tenant_user),db:Se
 def set_salary(staff_id:str,payload:SalarySettingIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
     allowed(user,'owner')
     staff=own(db,m.User,staff_id,user.tenant_id,lock=True)
-    if staff.role=='owner':fail(403,'Ega maoshi bu modulda belgilanmaydi')
+    if staff.id==user.id or staff.role in ('owner','shop_viewer'):fail(403,'O‘ziga yoki korxona egasiga oylik belgilanmaydi')
     obj=db.scalar(select(m.SalarySetting).where(m.SalarySetting.tenant_id==user.tenant_id,m.SalarySetting.user_id==staff_id))
     if not obj:obj=m.SalarySetting(id=uid(),tenant_id=user.tenant_id,user_id=staff_id);db.add(obj)
     obj.monthly_amount=payload.monthly_amount
@@ -837,7 +838,7 @@ def salary_list(user=Depends(tenant_user),db:Session=Depends(get_db)):
 def salary_pay(staff_id:str,payload:SalaryPaymentIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
     allowed(user,'owner','accountant')
     staff=own(db,m.User,staff_id,user.tenant_id)
-    if staff.role=='owner':fail(403,'Ega uchun maosh yozilmaydi')
+    if staff.id==user.id or staff.role in ('owner','shop_viewer'):fail(403,'O‘ziga yoki korxona egasiga oylik to‘lanmaydi')
     obj=m.SalaryPayment(id=uid(),tenant_id=user.tenant_id,user_id=staff_id,period=payload.period,amount=payload.amount,
                         method=payload.method,note=payload.note,created_by=user.id)
     db.add(obj)

@@ -106,3 +106,11 @@ def test_auth_access_and_roles(client):
     assert post(client,'/api/auth/logout',{})['ok']
     get(client,'/api/health')
     get(client,'/api/products',401)
+
+def test_no_self_attendance_and_payroll(client):
+    log_in(client,'owner-b@example.com','long-owner-password-bbb')
+    me=get(client,'/api/auth/me')
+    assert all(x['id']!=me['id'] for x in get(client,'/api/workday')['employees'])
+    post(client,'/api/attendance',{'user_id':me['id'],'work_date':'2026-12-07','status':'present'},403)
+    post(client,'/api/workday',{'user_id':me['id'],'work_date':'2026-12-07','action':'absent'},403)
+    post(client,'/api/staff/'+me['id']+'/salary-payments',{'period':'2026-12','amount':1000,'method':'cash'},403)
