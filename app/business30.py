@@ -70,7 +70,7 @@ def install(app):
         if len({x.product_id for x in p.lines})!=len(p.lines):fail(422,"Bir mahsulotni bitta qatorda kiriting")
         for x in p.lines:
             factor=x.units_per_sale or 1
-            if x.qty % factor or (x.sale_unit in (None,"dona") and factor!=1):fail(422,"O‘lchov birligi yoki ombor birligi noto‘g‘ri")
+            if (x.sale_unit!="kg" and x.qty % factor) or (x.sale_unit in (None,"dona") and factor!=1):fail(422,"O‘lchov birligi yoki ombor birligi noto‘g‘ri")
         for x in p.lines:
             if (x.discount_per_unit or 0)>x.unit_price:fail(422,"Chegirma narxdan oshdi")
         for x in p.lines:x.unit_price-=x.discount_per_unit or 0
@@ -97,7 +97,8 @@ def install(app):
                     if method=="cash":record_cash_movement(db,user,amount,"order_payment",pay.id)
             factor=x.units_per_sale or 1
             unit=x.sale_unit or "dona"
-            rows.append([prod.name,f"{x.qty//factor} {unit} × {x.unit_price*factor:,} = {x.qty*x.unit_price:,} so‘m".replace(","," ")])
+            displayed_qty=format(x.qty/factor,".8f").rstrip("0").rstrip(".") if unit=="kg" else str(x.qty//factor)
+            rows.append([prod.name,f"{displayed_qty} {unit} × {x.unit_price*factor:,} = {x.qty*x.unit_price:,} so‘m".replace(","," ")])
         total=sum(x.qty*x.unit_price for x in p.lines)
         discount=sum(x.qty*(x.discount_per_unit or 0) for x in p.lines)
         if discount:rows.append(["Chegirma",str(discount)+" so‘m"])

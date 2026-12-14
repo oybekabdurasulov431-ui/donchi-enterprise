@@ -481,3 +481,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 
 /* CAKE 13.0 */
 body,button,input,select,textarea{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}#view h2,#view h3,.stat strong,header h1{font-family:inherit}#cake130Route,#cake130Import{display:grid;gap:12px}#cake130Route select,#cake130Import input{max-width:100%;min-height:44px}
+
+/* CAKE 14: existing horizontal layout retained */
+#cake140Pending:empty{display:none}#cake140Pending{padding:10px 12px;border:1px solid var(--border);border-radius:8px;overflow-wrap:anywhere}#inventory140Day{min-height:44px;max-width:100%}

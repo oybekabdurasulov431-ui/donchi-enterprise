@@ -1,5 +1,5 @@
 """Non-destructive operational controls. Counts and requests do not post money or stock."""
-from datetime import datetime,timezone,timedelta
+from datetime import date,datetime,timezone,timedelta
 from zoneinfo import ZoneInfo
 from fastapi import Depends
 from pydantic import BaseModel,Field
@@ -52,9 +52,15 @@ def install(app):
         r=InventoryCount(id=uid(),tenant_id=user.tenant_id,product_id=prod.id,expected=prod.stock,counted=p.counted,note=p.note,actor_id=user.id,created_at=datetime.now(timezone.utc))
         db.add(r);make_audit(db,user,"INVENTORY_COUNT",r.id);save(db);return asdict(r)
     @app.get("/api/v60/inventory")
-    def counts(user=Depends(tenant_user),db:Session=Depends(get_db)):
+    def counts(day:date|None=None,user=Depends(tenant_user),db:Session=Depends(get_db)):
         allowed(user,"owner","manager","warehouse")
-        return [{**asdict(r),"product":own(db,m.Product,r.product_id,user.tenant_id).name,"difference":r.counted-r.expected} for r in db.scalars(select(InventoryCount).where(InventoryCount.tenant_id==user.tenant_id).order_by(InventoryCount.created_at.desc()).limit(300))]
+        from .smart130 import bounds
+        t=user.tenant_id
+        q=select(InventoryCount).where(InventoryCount.tenant_id==t)
+        if day:
+            start,end=bounds(day);q=q.where(InventoryCount.created_at>=start,InventoryCount.created_at<end)
+        actors={x.id:x.full_name for x in db.scalars(select(m.User).where(m.User.tenant_id==t))}
+        return [{**asdict(r),"product":own(db,m.Product,r.product_id,t).name,"difference":round(r.counted-r.expected,4),"actor":actors.get(r.actor_id,"—")} for r in db.scalars(q.order_by(InventoryCount.created_at.desc()).limit(300))]
     @app.get("/api/v60/expiry")
     def expiry(user=Depends(tenant_user),db:Session=Depends(get_db)):
         allowed(user,"owner","manager","warehouse","baker")

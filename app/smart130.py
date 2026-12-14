@@ -80,9 +80,13 @@ def install(app):
         row=RoutePlan(id=uid(),tenant_id=t,day=p.day.isoformat(),driver_id=p.driver_id,customer_id=p.customer_id,product_id=p.product_id,qty=p.qty)
         db.add(row);make_audit(db,user,"ROUTE_PLAN_CREATED",row.id);save(db);return asdict(row)
     @app.get("/api/v130/shop-balance/{cid}")
-    def shop_balance(cid:str,day:date|None=None,user=Depends(tenant_user),db:Session=Depends(get_db)):
+    def shop_balance(cid:str,day:date|None=None,period:str='day',user=Depends(tenant_user),db:Session=Depends(get_db)):
         allowed(user,"owner","manager","cashier","accountant")
-        t=user.tenant_id;c=own(db,m.Customer,cid,t);day=day or datetime.now(TZ).date();start,end=bounds(day)
+        t=user.tenant_id;c=own(db,m.Customer,cid,t);day=day or datetime.now(TZ).date()
+        from .simple120 import period_bounds
+        try:first,last=period_bounds(day,period)
+        except ValueError:fail(422,'Davr noto‘g‘ri')
+        start,_=bounds(first);_,end=bounds(last)
         opening=0;new=0;paid=0;returns=0;refunds=0
         def add(stamp,kind,value):
             nonlocal opening,new,paid,returns,refunds
@@ -103,7 +107,7 @@ def install(app):
         ids=select(m.ShopDispatch.id).where(m.ShopDispatch.tenant_id==t,m.ShopDispatch.customer_id==cid)
         for e in db.scalars(select(m.DispatchEvent).where(m.DispatchEvent.tenant_id==t,m.DispatchEvent.dispatch_id.in_(ids))):
             if e.kind in ("sold","paid"):add(e.created_at,"sale" if e.kind=="sold" else "paid",e.amount)
-        return dict(name=c.name,day=day.isoformat(),opening=opening,new=new,paid=paid,returns=returns,refunds=refunds,closing=opening+new-paid-returns+refunds,note="Faqat qayd etilgan operatsiyalar; kiritilmagan eski qarzlar va topshirilmagan buyurtma avanslari kirmaydi.")
+        return dict(name=c.name,day=day.isoformat(),first=first.isoformat(),last=last.isoformat(),opening=opening,new=new,paid=paid,returns=returns,refunds=refunds,closing=opening+new-paid-returns+refunds,note="Faqat qayd etilgan operatsiyalar; kiritilmagan eski qarzlar va topshirilmagan buyurtma avanslari kirmaydi.")
     @app.post("/api/v130/products/{pid}/price")
     def price(pid:str,p:PriceIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
         allowed(user,"owner","manager")

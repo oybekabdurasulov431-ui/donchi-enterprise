@@ -193,7 +193,7 @@ def install(app):
         t=user.tenant_id;items=[]
         for s in records(db,m.Supplier,t):
             rows=db.scalars(select(m.SupplierTransaction).where(m.SupplierTransaction.tenant_id==t,m.SupplierTransaction.supplier_id==s.id)).all()
-            items.append({**asdict(s),'balance':sum(x.amount*(1 if x.kind=='bill' else -1) for x in rows)})
+            items.append({**asdict(s),'balance':sum(x.amount*(1 if x.kind=='bill' else -1) for x in rows),'billed':sum(x.amount for x in rows if x.kind=='bill'),'paid':sum(x.amount for x in rows if x.kind=='payment')})
         return items
     class SupplierTxIn(BaseModel):kind:str=Field(pattern='^(bill|payment)$');amount:int=Field(gt=0);note:str=Field(default='',max_length=180)
     @app.post('/api/v13/suppliers/{supplier_id}/transactions')

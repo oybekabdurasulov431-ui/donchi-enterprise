@@ -259,7 +259,7 @@ def me(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.get('/api/health')
 def health(db:Session=Depends(get_db)):
     db.execute(select(func.count(m.User.id))).scalar()
-    return {'ok':True,'service':'CAKE','version':'13.0.0'}
+    return {'ok':True,'service':'CAKE','version':'14.0.0'}
 
 
 @app.post('/api/admin/tenants')
@@ -419,6 +419,9 @@ def complete_batch(batch_id:str,user=Depends(tenant_user),db:Session=Depends(get
         db.add(m.StockMovement(id=uid(),tenant_id=user.tenant_id,kind='ingredient',item_id=ing.id,delta=-amount,reason=f'batch:{batch.id}',actor_id=user.id))
     product.stock=round(product.stock+batch.qty,4)
     db.add(m.StockMovement(id=uid(),tenant_id=user.tenant_id,kind='product',item_id=product.id,delta=batch.qty,reason=f'batch:{batch.id}',actor_id=user.id))
+    from .control140 import extra_cost
+    cost+=extra_cost(db,user.tenant_id,batch.id)
+    if cost>2147483647:fail(422,'Partiya tannarxi juda katta')
     batch.cost_total=cost;batch.status='completed';batch.completed_at=datetime.now(timezone.utc)
     batch.expiry_at=batch.completed_at+timedelta(days=product.shelf_life_days)
     make_audit(db,user,'BATCH_COMPLETED',f'{batch.id}:{cost}');save(db)
@@ -971,6 +974,8 @@ from .simple120 import install as install_simple120
 install_simple120(app)
 from .smart130 import install as install_smart130
 install_smart130(app)
+from .control140 import install as install_control140
+install_control140(app)
 
 # Portable PNG icons for iOS, Android and desktop installation.
 from functools import lru_cache
