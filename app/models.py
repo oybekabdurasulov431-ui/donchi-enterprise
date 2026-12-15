@@ -287,6 +287,13 @@ class DispatchEvent(Base):
     note:Mapped[str]=mapped_column(String(200),default='')
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
 
+class DispatchPaymentSplit(Base):
+    __tablename__='cake_dispatch_payment_split'
+    event_id:Mapped[str]=mapped_column(String(36),ForeignKey('dispatch_events.id'),primary_key=True)
+    tenant_id:Mapped[str]=mapped_column(String(36),index=True)
+    cash:Mapped[int]=mapped_column(Integer,default=0)
+    card:Mapped[int]=mapped_column(Integer,default=0)
+
 class CashShift(Base):
     __tablename__='cash_shifts'
     id:Mapped[str]=mapped_column(String(36),primary_key=True)

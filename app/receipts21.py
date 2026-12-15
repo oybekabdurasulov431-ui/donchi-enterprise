@@ -60,6 +60,12 @@ def install(app):
             rows.extend([["Amal summasi",str(e.amount)+" so‘m"],["Izoh",e.note or "—"]])
         else:
             rows.extend([["Berilgan",str(d.qty)+" dona"],["Mahsulot qiymati",str(d.qty*d.unit_price)+" so‘m"]])
+        paid_events=list(db.scalars(select(m.DispatchEvent).where(m.DispatchEvent.tenant_id==user.tenant_id,m.DispatchEvent.dispatch_id==d.id,m.DispatchEvent.kind=="paid")))
+        if event_id and e.kind=="paid":paid_events=[e]
+        elif event_id:paid_events=[]
+        if paid_events:
+            splits=[db.get(m.DispatchPaymentSplit,x.id) for x in paid_events]
+            rows.extend([["Naqd (qayd etilgan)",str(sum(x.cash for x in splits if x and x.tenant_id==user.tenant_id))+" so‘m"],["Karta (qayd etilgan)",str(sum(x.card for x in splits if x and x.tenant_id==user.tenant_id))+" so‘m"],["Avvalgi turi aniqlanmagan to‘lov",str(sum(x.amount for x,y in zip(paid_events,splits) if y is None))+" so‘m"]])
         rows.extend([["Joriy sotilgan",str(d.sold_qty)+" dona"],["Joriy qaytgan",str(d.returned_qty)+" dona"],["Joriy to‘langan",str(d.paid)+" so‘m"],["Joriy qarz",str(d.sold_qty*d.unit_price-d.paid)+" so‘m"]])
         return dict(document_type="INTERNAL_RECEIPT_NOT_FISCAL",title=title,id=rid,created_at=stamp,tenant=tenant.name,customer={"name":customer.name},rows=rows,message="Ichki hisob hujjati. Fiskal chek emas. Joriy qoldiqlar qayta chop etilganda yangilanadi.")
     @app.get("/api/v21/dispatches/{dispatch_id}/receipt")

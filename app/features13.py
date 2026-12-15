@@ -46,6 +46,9 @@ def install(app):
         customer_id:str; product_id:str; driver_id:str|None=None
         qty:int=Field(gt=0,le=100000);unit_price:int=Field(ge=0,le=100000000)
         due_on:date|None=None
+        settlement:str=Field(default='consignment',pattern='^(consignment|sale)$')
+        cash:int=Field(default=0,ge=0,le=2147483647)
+        card:int=Field(default=0,ge=0,le=2147483647)
     @app.post('/api/v13/dispatches')
     def create_dispatch(p:DispatchIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
         allowed(user,'owner','manager','warehouse')
@@ -56,10 +59,28 @@ def install(app):
             driver=own(db,m.User,p.driver_id,user.tenant_id)
             if driver.role not in ('courier','manager','owner'):fail(422,'Haydovchi rolini tanlang')
         if prod.stock+0.00001<p.qty:fail(409,'Tayyor mahsulot yetarli emas')
+        total=p.qty*p.unit_price
+        if total>2147483647:fail(422,'Tarqatish summasi juda katta')
+        if p.settlement=='sale':
+            allowed(user,'owner','manager')
+            if p.cash+p.card>total:fail(422,'To‘lov jami summadan oshdi')
+        elif p.cash or p.card:fail(422,'Realizatsiyada avval sotilgan miqdorni qayd eting')
         prod.stock-=p.qty
         obj=m.ShopDispatch(id=uid(),tenant_id=user.tenant_id,customer_id=p.customer_id,product_id=p.product_id,driver_id=p.driver_id,qty=p.qty,unit_price=p.unit_price,due_on=p.due_on.isoformat() if p.due_on else None)
         db.add(obj)
         db.add(m.StockMovement(id=uid(),tenant_id=user.tenant_id,kind='product',item_id=p.product_id,delta=-p.qty,reason='dispatch:'+obj.id,actor_id=user.id))
+        if p.settlement=='sale':
+            obj.sold_qty=p.qty;obj.paid=p.cash+p.card
+            db.flush()
+            sold=m.DispatchEvent(id=uid(),tenant_id=user.tenant_id,dispatch_id=obj.id,kind='sold',qty=p.qty,amount=total,note='Do‘konga bevosita savdo')
+            db.add(sold)
+            from .smart130 import snapshot_cost
+            snapshot_cost(db,user.tenant_id,sold.id,'dispatch',obj.product_id,p.qty)
+            if obj.paid:
+                event=m.DispatchEvent(id=uid(),tenant_id=user.tenant_id,dispatch_id=obj.id,kind='paid',qty=0,amount=obj.paid,note='Aralash to‘lov')
+                db.add(event);db.flush()
+                db.add(m.DispatchPaymentSplit(event_id=event.id,tenant_id=user.tenant_id,cash=p.cash,card=p.card))
+                if p.cash:cash_event(db,user,p.cash,'dispatch_payment',obj.id)
         make_audit(db,user,'DISPATCH_CREATED',obj.id);save(db)
         return dispatch_summary(obj)
     @app.get('/api/v13/dispatches')
@@ -71,11 +92,16 @@ def install(app):
     class DispatchUpdate(BaseModel):
         kind:str=Field(pattern='^(sold|return|paid)$')
         qty:int=Field(default=0,ge=0);amount:int=Field(default=0,ge=0);note:str=Field(default='',max_length=200)
+        cash:int|None=Field(default=None,ge=0,le=2147483647);card:int|None=Field(default=None,ge=0,le=2147483647)
     @app.post('/api/v13/dispatches/{dispatch_id}/events')
     def dispatch_event(dispatch_id:str,p:DispatchUpdate,user=Depends(tenant_user),db:Session=Depends(get_db)):
         allowed(user,'owner','manager','cashier','courier')
         x=own(db,m.ShopDispatch,dispatch_id,user.tenant_id,True)
         if user.role=='courier' and x.driver_id!=user.id:fail(403,'Boshqa haydovchining tarqatishi')
+        if p.kind!='paid' and (p.cash or p.card):fail(422,'To‘lovni alohida qayd eting')
+        cash=p.amount if p.cash is None and p.card is None else (p.cash or 0)
+        card=p.card or 0
+        if p.kind=='paid' and (cash+card!=p.amount or (user.role=='courier' and card)):fail(422,'To‘lov summasi yoki turi noto‘g‘ri')
         available=x.qty-x.sold_qty-x.returned_qty
         if p.kind in ('sold','return'):
             if p.qty<=0 or p.qty>available:fail(422,'Miqdor tarqatilgan qoldiqdan oshdi')
@@ -89,9 +115,12 @@ def install(app):
             due=x.sold_qty*x.unit_price-x.paid
             if p.amount<=0 or p.amount>due:fail(422,'To‘lov qarz qoldig‘idan oshdi')
             x.paid+=p.amount
-            if user.role in ('owner','manager','cashier'):cash_event(db,user,p.amount,'dispatch_payment',x.id)
+            if cash and user.role in ('owner','manager','cashier'):cash_event(db,user,cash,'dispatch_payment',x.id)
         event=m.DispatchEvent(id=uid(),tenant_id=user.tenant_id,dispatch_id=x.id,kind=p.kind,qty=p.qty if p.kind!='paid' else 0,amount=p.amount if p.kind=='paid' else p.qty*x.unit_price,note=p.note)
         db.add(event)
+        if p.kind=='paid':
+            db.flush()
+            db.add(m.DispatchPaymentSplit(event_id=event.id,tenant_id=user.tenant_id,cash=cash,card=card))
         if p.kind=='sold':
             from .smart130 import snapshot_cost
             snapshot_cost(db,user.tenant_id,event.id,'dispatch',x.product_id,p.qty)

@@ -144,6 +144,9 @@ def install(app):
         expenses=list(db.scalars(select(m.Expense).where(m.Expense.tenant_id==t,m.Expense.spent_on>=first.isoformat(),m.Expense.spent_on<=last.isoformat())))
         wages=sum(x.amount for x in records(m.SalaryPayment,m.SalaryPayment.created_at))
         collected=sum(e.amount for e in events if e.kind=="paid")
+        splits=[db.get(m.DispatchPaymentSplit,e.id) for e in events if e.kind=="paid"]
+        dispatch_cash=sum(x.cash for x in splits if x and x.tenant_id==t)
+        dispatch_card=sum(x.card for x in splits if x and x.tenant_id==t)
         handed=sum(x.amount for x in records(DriverCollection,DriverCollection.received_at))
         debt=sum(max(0,order_balance(db,o)["remaining"]) for o in db.scalars(select(m.Order).where(m.Order.tenant_id==t,m.Order.status=="delivered")))
         debt+=sum(max(0,d.sold_qty*d.unit_price-d.paid) for d in db.scalars(select(m.ShopDispatch).where(m.ShopDispatch.tenant_id==t)))
@@ -155,7 +158,7 @@ def install(app):
         missing=max(0,sale_count-len(cost_rows))+sum(x.cost is None for x in cost_rows)
         estimated_cost=sum(x.cost or 0 for x in cost_rows)
         estimate=None if missing or returns else sales+dispatch_sales-estimated_cost-sum(x.amount for x in expenses)-wages
-        return dict(first=first.isoformat(),last=last.isoformat(),net_sales=sales+dispatch_sales-returns,returns=returns,cash=sum(x.amount for x in payments if x.method=="cash"),card=sum(x.amount for x in payments if x.method=="card"),transfer=sum(x.amount for x in payments if x.method=="transfer"),dispatch_paid=collected,driver_handed=handed,incoming=incoming,outgoing=outgoing,refunds=sum(x.amount for x in refunds),expenses=sum(x.amount for x in expenses),salary_paid=wages,debt=debt,cashflow=incoming-outgoing,net_profit=None,estimated_cost=estimated_cost,missing_cost=missing,estimated_profit=estimate,note="Qarz — joriy qoldiq. Haydovchi topshirgan pul qayta hisoblanmaydi. Tarixiy sotuv tannarxi va to‘liq hisob yetishmagani uchun sof foyda aniqlanmagan.")
+        return dict(first=first.isoformat(),last=last.isoformat(),net_sales=sales+dispatch_sales-returns,returns=returns,cash=sum(x.amount for x in payments if x.method=="cash"),card=sum(x.amount for x in payments if x.method=="card"),transfer=sum(x.amount for x in payments if x.method=="transfer"),dispatch_paid=collected,dispatch_cash=dispatch_cash,dispatch_card=dispatch_card,dispatch_unknown=collected-dispatch_cash-dispatch_card,driver_handed=handed,incoming=incoming,outgoing=outgoing,refunds=sum(x.amount for x in refunds),expenses=sum(x.amount for x in expenses),salary_paid=wages,debt=debt,cashflow=incoming-outgoing,net_profit=None,estimated_cost=estimated_cost,missing_cost=missing,estimated_profit=estimate,note="Qarz — joriy qoldiq. Haydovchi topshirgan pul qayta hisoblanmaydi. Tarixiy sotuv tannarxi va to‘liq hisob yetishmagani uchun sof foyda aniqlanmagan.")
     @app.get("/api/v120/staff/{eid}/ledger")
     def staff_ledger(eid:str,period:str,user=Depends(tenant_user),db:Session=Depends(get_db)):
         allowed(user,"owner","accountant")
