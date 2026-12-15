@@ -2,7 +2,7 @@
 import json
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from uuid import UUID
+from uuid import UUID, uuid5, NAMESPACE_URL
 from fastapi import Depends
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Text, UniqueConstraint, select, func
@@ -29,9 +29,12 @@ class PosLine(BaseModel):
     sale_unit:str|None=Field(None,pattern="^(dona|kg|quti|patnis)$")
     units_per_sale:int|None=Field(None,ge=1,le=100000)
 
+def walkin_id(tenant_id):
+    return str(uuid5(NAMESPACE_URL,'cake:walkin:'+tenant_id))
+
 class PosInput(BaseModel):
     request_key:UUID
-    customer_id:str=Field(min_length=1,max_length=36)
+    customer_id:str|None=Field(default=None,min_length=1,max_length=36)
     lines:list[PosLine]=Field(min_length=1,max_length=100)
     cash:int=Field(0,ge=0,le=1000000000000)
     card:int=Field(0,ge=0,le=1000000000000)
@@ -66,7 +69,6 @@ def install(app):
         if previous:
             if previous.request_json!=request:fail(409,"Savdo so‘rovi o‘zgargan")
             return json.loads(previous.receipt_json)
-        customer=own(db,m.Customer,p.customer_id,t)
         if len({x.product_id for x in p.lines})!=len(p.lines):fail(422,"Bir mahsulotni bitta qatorda kiriting")
         for x in p.lines:
             factor=x.units_per_sale or 1
@@ -76,6 +78,17 @@ def install(app):
         for x in p.lines:x.unit_price-=x.discount_per_unit or 0
         try:payments=allocate(p.lines,p.cash,p.card)
         except ValueError as exc:fail(422,str(exc))
+        total=sum(x.qty*x.unit_price for x in p.lines)
+        anonymous_id=walkin_id(t)
+        if p.customer_id and p.customer_id!=anonymous_id:
+            customer=own(db,m.Customer,p.customer_id,t)
+        else:
+            if p.cash+p.card!=total:fail(422,"Nasiya uchun mijoz yoki do‘konni tanlang")
+            customer=db.get(m.Customer,anonymous_id)
+            if customer is None:
+                customer=m.Customer(id=anonymous_id,tenant_id=t,name="Oddiy xaridor",customer_type="person",phone="",address="")
+                db.add(customer);db.flush()
+            elif customer.tenant_id!=t:fail(409,"Mijoz hisobi mos emas")
         products={pid:own(db,m.Product,pid,t,True) for pid in sorted(x.product_id for x in p.lines)}
         for x in p.lines:
             if products[x.product_id].stock+0.00001<x.qty:fail(409,products[x.product_id].name+": qoldiq yetarli emas")

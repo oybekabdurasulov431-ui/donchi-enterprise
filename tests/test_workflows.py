@@ -210,3 +210,20 @@ def test_dispatch_mixed_payment(client):
     r=get(client,'/api/v21/dispatches/'+d['id']+'/receipt')
     assert ['Karta (qayd etilgan)','60000 so‘m'] in r['rows']
     assert ['Naqd (qayd etilgan)','5000 so‘m'] in r['rows']
+
+def test_pos_walkin_and_named_credit(client):
+    from uuid import uuid4
+    log_in(client,'owner-a@example.com','long-owner-password-aaa')
+    p=post(client,'/api/products',{'name':'Tez savdo sinov','sku':'WALK1705','price':10000,'shelf_life_days':3})
+    post(client,'/api/v163/receipts',{'product_id':p['id'],'qty':10,'reason':'prepared','note':'Sinov kirimi','request_key':str(uuid4())})
+    req={'lines':[{'product_id':p['id'],'qty':1,'unit_price':10000}],'cash':10000,'card':0,'request_key':str(uuid4())}
+    a=post(client,'/api/v30/pos',req)
+    assert a['customer']['name']=='Oddiy xaridor'
+    assert post(client,'/api/v30/pos',req)['id']==a['id']
+    post(client,'/api/v30/pos',dict(req,cash=0,card=10000,request_key=str(uuid4())))
+    post(client,'/api/v30/pos',dict(req,cash=0,card=5000,request_key=str(uuid4())),422)
+    anon=next(x for x in get(client,'/api/customers') if x['anonymous'])
+    post(client,'/api/v30/pos',dict(req,customer_id=anon['id'],cash=0,request_key=str(uuid4())),422)
+    c=post(client,'/api/customers',{'name':'Do‘kon sinov 1705','customer_type':'shop'})
+    post(client,'/api/v30/pos',dict(req,customer_id=c['id'],cash=0,card=5000,request_key=str(uuid4())))
+    assert next(x for x in get(client,'/api/v163/stock')['products'] if x['id']==p['id'])['stock']==7

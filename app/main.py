@@ -454,12 +454,15 @@ def add_customer(payload:CustomerIn,user=Depends(tenant_user),db:Session=Depends
 
 @app.get('/api/customers')
 def customers(user=Depends(tenant_user),db:Session=Depends(get_db)):
-    return [asdict(x) for x in db.scalars(select(m.Customer).where(m.Customer.tenant_id==user.tenant_id).order_by(m.Customer.name))]
+    from .business30 import walkin_id
+    return [dict(asdict(x),anonymous=x.id==walkin_id(user.tenant_id)) for x in db.scalars(select(m.Customer).where(m.Customer.tenant_id==user.tenant_id).order_by(m.Customer.name))]
 
 
 @app.post('/api/orders')
 def create_order(payload:OrderIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
     allowed(user,'owner','manager','cashier')
+    from .business30 import walkin_id
+    if payload.customer_id==walkin_id(user.tenant_id):fail(422,'Buyurtma uchun haqiqiy mijozni tanlang')
     own(db,m.Customer,payload.customer_id,user.tenant_id)
     product=own(db,m.Product,payload.product_id,user.tenant_id)
     obj=m.Order(id=uid(),tenant_id=user.tenant_id,customer_id=payload.customer_id,product_id=product.id,qty=payload.qty,unit_price=payload.unit_price if payload.unit_price is not None else product.price,requested_for=payload.requested_for)
