@@ -1,12 +1,12 @@
 /* MEZON safe offline shell; no auth API responses or user data cached. */
-const CACHE='mezon-enterprise-smart9-20261214-v1';
+const CACHE='mezon-enterprise-recovery-20261215-v2';
 const SHELL=[
   '/mezon-smart9.js?v=1','/mezon-smart9.css?v=1',
   '/mezon-barcode.css?v=1.0',
   '/mezon4.js?v=workforce-pro-20261213-v16',
   '/sector-ui.js?v=workforce-theme-20261211-v14',
   '/superadmin6.js?v=workforce-theme-20261211-v14',
-  '/app.js?v=mezon-smart9-20261214',
+  '/app.js?v=mezon-recovery-20261215-v2','/app.js?v=mezon-suspended-login-20261213','/app.js?v=mezon-smart9-20261214',
   '/mezon-ui10.css?v=workforce-pro-20261213-v16',
   '/icon.svg?v=mezon-icon-20261209',
   '/manifest.webmanifest?v=mezon-icon-20261209',
@@ -32,30 +32,36 @@ const SHELL=[
   '/ui8.js?v=8.0','/ui8.css?v=8.0','/platform/settings.js?v=1.3.0','/icon.svg','/mezon-logo.svg','/mezon-brand.css?v=classic-green-20261129','/manifest.webmanifest'
 ];
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(CACHE)
-    .then(cache=>cache.addAll(SHELL))
-    .then(()=>self.skipWaiting()));
+  event.waitUntil((async()=>{
+    try {
+      const cache=await caches.open(CACHE);
+      await Promise.allSettled([...new Set(SHELL)].map(path=>cache.add(new Request(path,{cache:'reload'}))));
+    } catch(error){console.warn('MEZON shell cache unavailable',error)}
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate',event=>{
-  event.waitUntil(caches.keys().then(keys=>Promise.all(
-    keys.filter(key=>(key.startsWith('donchi-enterprise-')||key.startsWith('mezon-enterprise-'))&&key!==CACHE)
-      .map(key=>caches.delete(key))
-  )).then(()=>self.clients.claim()));
+  event.waitUntil(self.clients.claim());
 });
 self.addEventListener('fetch',event=>{
   const req=event.request,url=new URL(req.url);
   if(url.origin!==self.location.origin || req.method!=='GET' ||
      url.pathname.startsWith('/api/') || req.headers.has('Authorization'))return;
-  // HTML and code must try the network first to avoid a stale application.
-  const networkFirst=req.mode==='navigate'||/\.(js|css)$/.test(url.pathname);
-  if(networkFirst){
-    event.respondWith(fetch(req,{cache:'no-cache'}).catch(async()=>{
-      const cached=await caches.match(req,{ignoreSearch:false});
-      return cached||Response.error();
-    }));
-  } else if(SHELL.some(path=>new URL(path,self.location.origin).pathname===url.pathname)){
-    event.respondWith(caches.match(req,{ignoreSearch:false}).then(
-      cached=>cached||fetch(req)
-    ));
-  }
+  if(!(req.mode==='navigate'||/\.(js|css)$/.test(url.pathname)||SHELL.includes(url.pathname+url.search)))return;
+  event.respondWith((async()=>{
+    try{
+      const response=await fetch(req);
+      if(response.ok && !response.redirected && SHELL.includes(url.pathname+url.search)){
+        try{const cache=await caches.open(CACHE);await cache.put(req,response.clone())}catch(error){console.warn('MEZON cache write skipped',error)}
+      }
+      return response;
+    }catch(error){
+      try{
+        const current=await caches.open(CACHE);
+        const cached=await current.match(req)||await caches.match(req);
+        if(cached)return cached;
+      }catch(cacheError){console.warn('MEZON cache read skipped',cacheError)}
+      return new Response('MEZON: Network unavailable. Retry when connected.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+    }
+  })());
 });
