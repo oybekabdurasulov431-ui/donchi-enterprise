@@ -178,3 +178,18 @@ def test_simple_business_retired_routes(client):
         post(client,url,{},404)
     for url in ('/api/v163/stock','/api/v120/products','/api/v90/receipt-settings','/api/v13/dispatches','/api/expenses','/api/workday'):
         get(client,url)
+
+def test_prepared_stock_without_recipe(client):
+    from uuid import uuid4
+    log_in(client,'owner-a@example.com','long-owner-password-aaa')
+    p=post(client,'/api/products',{'name':'Tayyor sinov','sku':'READY1703','price':1000,'shelf_life_days':3})
+    c=post(client,'/api/customers',{'name':'Tayyor mijoz','customer_type':'person'})
+    req={'product_id':p['id'],'qty':20,'reason':'prepared','note':'Yangi tayyorlandi','request_key':str(uuid4())}
+    first=post(client,'/api/v163/receipts',req)
+    assert first['after_qty']==20
+    assert post(client,'/api/v163/receipts',req)['id']==first['id']
+    second=post(client,'/api/v163/receipts',dict(req,qty=10,request_key=str(uuid4())))
+    assert second['after_qty']==30
+    sale=post(client,'/api/v30/pos',{'customer_id':c['id'],'request_key':str(uuid4()),'lines':[{'product_id':p['id'],'qty':5,'unit_price':1000}],'cash':5000,'card':0})
+    assert sale['total']==5000
+    assert next(x for x in get(client,'/api/v163/stock')['products'] if x['id']==p['id'])['stock']==25

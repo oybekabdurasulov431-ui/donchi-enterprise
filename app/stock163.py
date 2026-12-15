@@ -33,7 +33,7 @@ class FinishedReceipt(Base):
 class ReceiptIn(BaseModel):
     product_id:str=Field(min_length=1,max_length=36)
     qty:int=Field(gt=0,le=1000000)
-    reason:str=Field(pattern="^(opening|external)$")
+    reason:str=Field(pattern="^(opening|external|prepared)$")
     note:str=Field(min_length=2,max_length=240)
     request_key:UUID
 
