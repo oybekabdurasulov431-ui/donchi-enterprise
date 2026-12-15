@@ -39,7 +39,7 @@ const icons={phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 
 function ico(name,size=18){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${icons[name]||icons.grid}</svg>`}
 
 let dbPromise=null;
-function dbOpen(){if(!dbPromise){dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('donchi-offline-clean-1.1',1);r.onupgradeneeded=()=>{r.result.createObjectStore('snapshots');r.result.createObjectStore('outbox',{keyPath:'id'})};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}return dbPromise}
+function dbOpen(){if(!dbPromise){dbPromise=new Promise((resolve,reject)=>{let r;try{r=indexedDB.open('donchi-offline-clean-1.1',1)}catch(e){reject(e);return}const timer=setTimeout(()=>reject(new Error('Offline database open timeout')),5000);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('snapshots'))r.result.createObjectStore('snapshots');if(!r.result.objectStoreNames.contains('outbox'))r.result.createObjectStore('outbox',{keyPath:'id'})};r.onsuccess=()=>{clearTimeout(timer);resolve(r.result)};r.onerror=()=>{clearTimeout(timer);reject(r.error)};r.onblocked=()=>{clearTimeout(timer);reject(new Error('Offline database blocked'))}}).catch(e=>{dbPromise=null;throw e})}return dbPromise}
 async function idb(store,mode,fn){const d=await dbOpen();return new Promise((resolve,reject)=>{const t=d.transaction(store,mode),s=t.objectStore(store);let result;try{result=fn(s)}catch(e){reject(e);return}t.oncomplete=()=>resolve(result?.result);t.onerror=()=>reject(t.error)})}
 const cacheGet=k=>idb('snapshots','readonly',s=>s.get(k));
 const cacheSet=(k,x)=>idb('snapshots','readwrite',s=>s.put(x,k));
@@ -127,7 +127,7 @@ async function load(){
     if(e.status===401){logout('Sessiya muddati tugadi. Qayta kiring.');return}
     if(!looksNetwork(e)){toast(e.message,true);render();return}
     state.online=false;
-    const cached=await cacheGet(snapshotKey());
+    let cached=null;try{cached=await cacheGet(snapshotKey())}catch(cacheError){console.warn('Offline snapshot unavailable',cacheError)}
     if(cached){state.data=cached.data;state.stores=cached.stores;state.usingCache=true}
     else {toast('Internet yo‘q. Bu do‘kon bir marta online ochilgan bo‘lishi kerak.',true)}
   }
@@ -892,7 +892,7 @@ window.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.repeat&&e.target?.i
 (async()=>{
  if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('/sw.js').catch(console.warn);
  try{
-   await dbOpen();
+   // Online startup must not depend on browser storage availability.
    try{
      if(previousSession?.token){
        session=previousSession; const changed=await request('/session/upgrade',{method:'POST',storeId:null});
