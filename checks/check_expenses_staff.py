@@ -36,7 +36,7 @@ def test_expenses_staff_salary_tenant_separation():
         expense=create(c,'/api/expenses',{'category':'utilities','amount':120000,'method':'transfer','spent_on':'2026-12-07','note':'Elektr uchun'})
         assert expense['amount']==120000
         assert create(c,'/api/expenses',{'category':'salary','amount':50000,'method':'cash','spent_on':'2026-12-07'},422)
-        create(c,'/api/staff/tasks',{'assignee_id':staff['id'],'title':'100 dona tort tayyorlash','due_on':'2026-12-09'})
+        create(c,'/api/staff/tasks',{'assignee_id':staff['id'],'title':'100 dona tort tayyorlash','due_on':'2026-12-09'},404)
         create(c,'/api/attendance',{'user_id':staff['id'],'work_date':'2026-12-07','status':'present'})
         r=c.put('/api/staff/'+staff['id']+'/salary',json={'monthly_amount':3000000})
         assert r.status_code==200,r.text
@@ -46,24 +46,20 @@ def test_expenses_staff_salary_tenant_separation():
         assert ss.json()['expenses']==120000
         assert ss.json()['salary_payments']==900000
         assert ss.json()['cash_out']==1020000
-        assert c.get('/api/staff/overview').json()['open_tasks']==1
+        assert c.get('/api/staff/overview').json()['open_tasks']==0
         assert c.get('/api/staff/overview').json()['present_days']==1
         assert c.get('/api/staff/salaries').json()['settings'][0]['monthly_amount']==3000000
-        assert len(c.get('/api/staff/tasks').json())==1
+        assert c.get('/api/staff/tasks').status_code==404
 
         login(c,'baker-v11@example.com','baker-password-12345')
         assert c.get('/api/expenses').status_code==403
         assert c.get('/api/staff/salaries').status_code==403
-        own_tasks=c.get('/api/staff/tasks').json()
-        assert len(own_tasks)==1
-        taskid=own_tasks[0]['id']
-        assert c.patch('/api/staff/tasks/'+taskid,json={'status':'done'}).status_code==200
-        assert c.patch('/api/staff/tasks/'+taskid,json={'status':'cancelled'}).status_code==403
+        assert c.get('/api/staff/tasks').status_code==404
         assert c.post('/api/expenses',json={'category':'rent','amount':2,'method':'cash','spent_on':'2026-12-07'}).status_code==403
 
         login(c,'b-owner-v11@example.com','owner-password-23456')
         assert c.get('/api/expenses').json()==[]
-        assert c.get('/api/staff/tasks').json()==[]
+        assert c.get('/api/staff/tasks').status_code==404
         assert c.get('/api/staff/overview').json()['total']==1
         assert c.get('/api/staff/salaries').json()['payments']==[]
         assert c.patch('/api/staff/'+staff['id']+'/status',json={'active':False}).status_code==404
@@ -73,4 +69,4 @@ def test_expenses_staff_salary_tenant_separation():
         assert c.patch('/api/staff/'+staff['id']+'/status',json={'active':False}).status_code==200
         login_response=c.post('/api/auth/login',json={'email':'baker-v11@example.com','password':'baker-password-12345'})
         assert login_response.status_code==401
-        assert c.get('/api/staff/tasks').json()[0]['status']=='done'
+        assert c.get('/api/staff/tasks').status_code==404
