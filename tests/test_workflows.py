@@ -193,3 +193,20 @@ def test_prepared_stock_without_recipe(client):
     sale=post(client,'/api/v30/pos',{'customer_id':c['id'],'request_key':str(uuid4()),'lines':[{'product_id':p['id'],'qty':5,'unit_price':1000}],'cash':5000,'card':0})
     assert sale['total']==5000
     assert next(x for x in get(client,'/api/v163/stock')['products'] if x['id']==p['id'])['stock']==25
+
+def test_dispatch_mixed_payment(client):
+    from uuid import uuid4
+    log_in(client,'owner-a@example.com','long-owner-password-aaa')
+    p=post(client,'/api/products',{'name':'Aralash sinov','sku':'MIX1704','price':10000,'shelf_life_days':3})
+    c=post(client,'/api/customers',{'name':'Aralash do‘kon','customer_type':'shop'})
+    post(client,'/api/v163/receipts',{'product_id':p['id'],'qty':20,'reason':'prepared','note':'Sinov kirimi','request_key':str(uuid4())})
+    req={'customer_id':c['id'],'product_id':p['id'],'qty':8,'unit_price':10000,'settlement':'sale','cash':0,'card':50000}
+    post(client,'/api/v13/dispatches',dict(req,card=90000),422)
+    d=post(client,'/api/v13/dispatches',req)
+    assert d['debt']==30000 and d['sold_qty']==8 and d['paid']==50000
+    assert next(x for x in get(client,'/api/v163/stock')['products'] if x['id']==p['id'])['stock']==12
+    e=post(client,'/api/v13/dispatches/'+d['id']+'/events',{'kind':'paid','amount':15000,'cash':5000,'card':10000})
+    assert e['debt']==15000
+    r=get(client,'/api/v21/dispatches/'+d['id']+'/receipt')
+    assert ['Karta (qayd etilgan)','60000 so‘m'] in r['rows']
+    assert ['Naqd (qayd etilgan)','5000 so‘m'] in r['rows']
