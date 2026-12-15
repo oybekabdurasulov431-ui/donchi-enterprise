@@ -281,7 +281,7 @@ def tenants(user=Depends(required_user),db:Session=Depends(get_db)):
 @app.post('/api/staff')
 def add_staff(payload:StaffIn,user=Depends(tenant_user),db:Session=Depends(get_db)):
     allowed(user,'owner','manager')
-    if payload.role not in ROLES or payload.role=='owner':fail(422,'Lavozim noto‘g‘ri')
+    if payload.role not in ROLES or payload.role in ('owner','shop_viewer'):fail(422,'Lavozim noto‘g‘ri')
     if db.scalar(select(m.User).where(m.User.email==payload.email.lower())):fail(409,'Email band')
     obj=m.User(id=uid(),tenant_id=user.tenant_id,email=payload.email.lower(),full_name=payload.full_name,role=payload.role,password_hash=password_hash(payload.password))
     if payload.start>=payload.end or len(set(payload.weekdays))!=len(payload.weekdays) or any(x not in range(1,8) for x in payload.weekdays):fail(422,'Ish jadvalini tekshiring')
@@ -984,6 +984,14 @@ from .barcode162 import install as install_barcode162
 install_barcode162(app)
 from .stock163 import install as install_stock163
 install_stock163(app)
+
+# Simple Business: retain models/history, retire unused public endpoints.
+_RETIRED_PREFIXES=('/api/insights','/api/cameras','/api/quality','/api/staff/tasks',
+    '/api/telegram','/api/v13/telegram','/api/cake/terminal','/api/v90/repeats',
+    '/api/v130/routes','/api/v50/shop','/api/v30/daily','/api/v13/profit')
+app.router.routes[:]=[r for r in app.router.routes if not any(
+    getattr(r,'path','').startswith(prefix) for prefix in _RETIRED_PREFIXES)]
+
 
 # Portable PNG icons for iOS, Android and desktop installation.
 from functools import lru_cache

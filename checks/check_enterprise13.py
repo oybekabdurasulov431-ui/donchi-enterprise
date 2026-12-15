@@ -58,7 +58,7 @@ def test_enterprise13_workflows():
         post(c,'/api/v13/piecework',{'staff_id':staff['id'],'product_id':p['id'],'qty':10,'rate':200,'work_date':'2026-12-07'})
         assert get(c,'/api/v13/piecework')['total_accrued']==2000
         assert get(c,'/api/v13/production/plan')['products']==[]
-        assert 'illustrative_margin' in get(c,'/api/v13/profit')
+        get(c,'/api/v13/profit',404)
         assert 'items' in get(c,'/api/v13/alerts')
         for fmt in ['csv','xlsx','pdf']:
             r=c.get('/api/v13/reports/export/dispatches?format='+fmt);assert r.status_code==200 and len(r.content)>20

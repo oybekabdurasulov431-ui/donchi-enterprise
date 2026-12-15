@@ -65,7 +65,7 @@ def test_multi_tenant_workflow(client):
     post(client,'/api/batches/'+batch['id']+'/complete',{},409)
     assert get(client,'/api/ingredients')[0]['stock']==4 or len(get(client,'/api/ingredients'))==2
     assert get(client,'/api/products')[0]['stock']==20
-    post(client,'/api/quality',{'batch_id':batch['id'],'status':'passed','note':'Tekshirildi'})
+    post(client,'/api/quality',{'batch_id':batch['id'],'status':'passed','note':'Tekshirildi'},404)
     customer=post(client,'/api/customers',{'name':'Do‘kon-1','customer_type':'shop','phone':'998901010101'})
     order=post(client,'/api/orders',{'customer_id':customer['id'],'product_id':cake['id'],'qty':6})
     post(client,'/api/orders/'+order['id']+'/payments',{'amount':30000,'method':'cash'})
@@ -79,7 +79,7 @@ def test_multi_tenant_workflow(client):
     post(client,'/api/orders/'+order['id']+'/returns',{'qty':2,'reason':'Qadoq nuqsoni'})
     post(client,'/api/orders/'+order['id']+'/returns',{'qty':5,'reason':'Ortiqcha'},422)
     assert get(client,'/api/finance')['receivable']==26000
-    assert get(client,'/api/insights')['engine']=='explainable_rules_v1'
+    get(client,'/api/insights',404)
     assert any(x['action']=='RETURN_ACCEPTED' for x in get(client,'/api/audit'))
 
     log_in(client,'owner-b@example.com','long-owner-password-bbb')
@@ -169,3 +169,12 @@ def test_stock_writeoff164(client):
     assert get(client,'/api/dashboard')['stock_available']>=1
     log_in(client,'owner-b@example.com','long-owner-password-bbb')
     post(client,'/api/v163/writeoffs',dict(req,request_key=str(uuid4())),404)
+
+def test_simple_business_retired_routes(client):
+    log_in(client,'owner-a@example.com','long-owner-password-aaa')
+    for url in ('/api/cameras','/api/quality','/api/staff/tasks','/api/v90/repeats','/api/v130/routes','/api/cake/terminals','/api/v50/shop','/api/v30/daily','/api/v13/profit'):
+        get(client,url,404)
+    for url in ('/api/telegram/send-summary','/api/v13/telegram/send-alerts','/api/v50/shop-accounts'):
+        post(client,url,{},404)
+    for url in ('/api/v163/stock','/api/v120/products','/api/v90/receipt-settings','/api/v13/dispatches','/api/expenses','/api/workday'):
+        get(client,url)
