@@ -34,7 +34,8 @@ def main():
                         page.locator('#loginForm input[name=email]').fill('ux-owner@example.com')
                         page.locator('#loginSubmit').click()
                         page.locator('.cake150-overview').wait_for()
-                        assert page.locator('#mobileNav button').count()==8
+                        assert page.locator('#mobileNav button').count()==9
+                        assert page.locator('#mobileNav button').nth(1).inner_text()=='Savdo'
                         assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth+2')
                         page.locator('#themeToggle').click()
                         assert page.locator('html').get_attribute('data-theme')=='dark'
@@ -43,8 +44,7 @@ def main():
                         assert page.locator('#searchResults').is_visible()
                         page.locator('#closeSearch').click()
                         page.locator('#themeToggle').click()
-                        page.locator('#mobileNav button').filter(has_text='Moliya').click()
-                        page.locator('.qp-subnav button').filter(has_text='Tezkor savdo').click()
+                        page.locator('#mobileNav button').filter(has_text='Savdo').click()
                         page.locator('#pos30-form').wait_for()
                         assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth+2')
                         ctx.close()

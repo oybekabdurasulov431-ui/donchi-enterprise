@@ -4,7 +4,7 @@ import re
 def test_simple_navigation():
     js=(Path(__file__).resolve().parents[1]/'app/static/app.js').read_text()
     groups=js.split('const qpGroups=[',1)[1].split('function cakeGroups',1)[0]
-    assert re.findall(r"^\s*\['([^']+)'",groups,re.M)==['Asosiy','Xodimlar','Do‘konlar','Moliya','Xarajatlar','Tarqatish','Tayyor','Buyurtmalar']
+    assert re.findall(r"^\s*\['([^']+)'",groups,re.M)==['Asosiy','Savdo','Xodimlar','Do‘konlar','Moliya','Xarajatlar','Tarqatish','Tayyor','Buyurtmalar']
     for page in ('telegram','cameras','insights','advances60','daily30','profit13','routes130','terminal102','repeat90','driver90','shop50'):
         assert "'"+page+"'" not in groups
     for page in ('sales111','orders','reports13','suppliers13','salaries'):
