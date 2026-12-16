@@ -2,7 +2,9 @@
 from io import BytesIO
 from fastapi import Request, Depends, HTTPException
 from fastapi.responses import Response
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
+import hashlib, hmac, json, os, zipfile, base64, uuid
+from fastapi import Body
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 
@@ -48,6 +50,70 @@ def write_sheet(wb,title,rows):
     return ws
 
 def install(app, connection, store_from, get_user, allrows, now):
+    def owner(request,user,db):
+        store=store_from(request,user,db,['owner'])
+        if 'qumqishloq' not in store['name'].lower().replace(' ','').replace('-',''):
+            raise HTTPException(403,'Faqat Qumqishloq Yem')
+        return store['id']
+    def history_table(db):
+        db.execute('CREATE TABLE IF NOT EXISTS mezon_excel_history (id TEXT PRIMARY KEY, store_id TEXT NOT NULL, section TEXT NOT NULL, created_at TEXT NOT NULL, action TEXT NOT NULL)')
+    @app.get('/api/excel/history')
+    def history(request:Request,user=Depends(get_user)):
+        with connection(write=True) as db:
+            sid=owner(request,user,db)
+            history_table(db)
+            return {'items':allrows(db,'SELECT section,created_at,action FROM mezon_excel_history WHERE store_id=? ORDER BY created_at DESC LIMIT 100',(sid,))}
+    @app.post('/api/excel/preview')
+    def preview(request:Request,payload:dict=Body(...),user=Depends(get_user)):
+        with connection() as db:
+            sid=owner(request,user,db)
+            encoded=payload.get('file','')
+            if not isinstance(encoded,str) or len(encoded)>14000000:
+                raise HTTPException(413,'Fayl juda katta')
+            try:
+                raw=base64.b64decode(encoded,validate=True)
+                with zipfile.ZipFile(BytesIO(raw)) as z:
+                    if sum(i.file_size for i in z.infolist())>50000000:
+                        raise ValueError('large')
+                wb=load_workbook(BytesIO(raw),read_only=True,data_only=False)
+                results=[]
+                for table,title in TABLES:
+                    if title not in wb.sheetnames: continue
+                    ws=wb[title]
+                    if ws.max_row and ws.max_row>50000: raise ValueError('large')
+                    if ws.max_column and ws.max_column>100: raise ValueError('large')
+                    rows=iter(ws.values)
+                    headers=next(rows,())
+                    if 'ID' not in headers:
+                        continue
+                    idx=headers.index('ID')
+                    store_idx=headers.index('Dokon ID') if 'Dokon ID' in headers else None
+                    if table=='sale_items':
+                        sql='SELECT t.id FROM sale_items t JOIN sales s ON s.id=t.sale_id WHERE s.store_id=?'
+                    elif table=='return_items':
+                        sql='SELECT t.id FROM return_items t JOIN sale_returns s ON s.id=t.return_id WHERE s.store_id=?'
+                    elif store_idx is not None:
+                        sql='SELECT id FROM '+table+' WHERE store_id=?'
+                    else: continue
+                    existing={str(x['id']) for x in allrows(db,sql,(sid,))}
+                    seen=set(); duplicate=0; new=0
+                    for row in rows:
+                        if not any(v is not None for v in row): continue
+                        if store_idx is not None and str(row[store_idx])!=str(sid):
+                            raise HTTPException(400,'Boshqa dokon fayli')
+                        key=str(row[idx] or '')
+                        if not key: raise ValueError('missing id')
+                        if key in existing or key in seen: duplicate+=1
+                        else: new+=1
+                        seen.add(key)
+                    results.append({'section':title,'existing_or_duplicate':duplicate,'missing':new})
+                wb.close()
+                if not results: raise ValueError('empty')
+                return {'items':results,'restore_enabled':False}
+            except HTTPException: raise
+            except Exception:
+                raise HTTPException(400,'Excel fayl formati notogri yoki hajmi katta')
+
     @app.get('/api/excel/export')
     def excel_export(request:Request, section:str='all', user=Depends(get_user)):
         with connection(write=True) as db:
@@ -79,4 +145,6 @@ def install(app, connection, store_from, get_user, allrows, now):
             wb.active=0
             out=BytesIO()
             wb.save(out)
+            history_table(db)
+            db.execute('INSERT INTO mezon_excel_history(id,store_id,section,created_at,action) VALUES(?,?,?,?,?)',(str(uuid.uuid4()),sid,section,now(),'export'))
         return Response(out.getvalue(),media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',headers={'Content-Disposition':'attachment; filename="QUMQISHLOQ-YEM-'+section+'.xlsx"','Cache-Control':'no-store'})
