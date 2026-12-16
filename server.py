@@ -1032,4 +1032,7 @@ from platform_admin import totp_required, verify_login_totp
 import mezon_debt_receipts  # debt statements and payment receipt endpoints
 __import__('mezon_customer360').install(app)  # tenant-safe Customer & Debt 360 reporting
 
+from mezon_excel import install as install_excel
+install_excel(app, connection, store_from, get_user, allrows, now)
+
 app.mount('/',StaticFiles(directory=BASE/'web',html=True),name='web')
