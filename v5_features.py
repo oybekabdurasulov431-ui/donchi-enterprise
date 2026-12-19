@@ -11,7 +11,7 @@ from fastapi import Request, Depends
 def install(app):
     # Loaded late, after server's helpers exist; no side effects during import.
     from server import (connection, onerow, allrows, now, uid, audit, money, clean_name,
-                        http, get_user, store_from, role, require_feature, sql_conn)
+                        http, get_user, store_from, role, require_feature, sql_conn, payment_split)
     schema='''
     CREATE TABLE IF NOT EXISTS branches(id TEXT PRIMARY KEY,store_id TEXT NOT NULL REFERENCES stores(id),name TEXT NOT NULL,address TEXT DEFAULT '',is_default INTEGER NOT NULL DEFAULT 0,created_at TEXT);
     CREATE INDEX IF NOT EXISTS branches_by_store ON branches(store_id);
@@ -32,7 +32,8 @@ def install(app):
             'customers':{'tag':"TEXT DEFAULT 'Oddiy'",'notes':"TEXT DEFAULT ''",'credit_limit':'REAL DEFAULT 0','loyalty_points':'INTEGER DEFAULT 0'},
             'sales':{'branch_id':'TEXT REFERENCES branches(id)'},
             'movements':{'branch_id':'TEXT REFERENCES branches(id)'},
-            'users':{'session_version':'INTEGER NOT NULL DEFAULT 0'}
+            'users':{'session_version':'INTEGER NOT NULL DEFAULT 0'},
+            'supplier_payments':{'cash_paid':'REAL','card_paid':'REAL','payment_group':'TEXT'}
         }.items():
             existing=({col for col in defs if db.has_column(table,col)} if hasattr(db,'has_column')
                       else {row[1] for row in db.execute(f'PRAGMA table_info({table})')})
@@ -100,7 +101,7 @@ def install(app):
     class DeliveryIn(BaseModel): sale_id:Optional[str]=None; customer_id:Optional[str]=None; destination:str; driver:str=''; phone:str=''; fee:float=0; note:str=''
     class DeliveryStatus(BaseModel): status:str
     class SupplierBillIn(BaseModel): supplier:str; reference:str=''; amount:float; due_on:Optional[str]=None
-    class SupplierPayIn(BaseModel): amount:float
+    class SupplierPayIn(BaseModel): amount:float; cash_paid:Optional[float]=None; card_paid:Optional[float]=None
     class CRMIn(BaseModel): tag:str='Oddiy'; notes:str=''; credit_limit:float=0; loyalty_points:int=0
     class TelegramIn(BaseModel): chat_id:str; enabled:bool=True
     class ReleaseIn(BaseModel): version:str; title:str; body:str; active:bool=True
@@ -119,7 +120,7 @@ def install(app):
         lots=allrows(db,'SELECT l.*,p.name AS product_name,b.name AS branch_name FROM inventory_lots l JOIN products p ON p.id=l.product_id JOIN branches b ON b.id=l.branch_id WHERE l.store_id=? ORDER BY l.created_at DESC LIMIT 160',(sid,))
         transfers=allrows(db,'SELECT t.*,p.name AS product_name,fb.name AS from_name,tb.name AS to_name FROM branch_transfers t JOIN products p ON p.id=t.product_id JOIN branches fb ON fb.id=t.from_branch JOIN branches tb ON tb.id=t.to_branch WHERE t.store_id=? ORDER BY t.created_at DESC LIMIT 80',(sid,))
         deliveries=allrows(db,'SELECT d.*,c.name AS customer_name FROM deliveries d LEFT JOIN customers c ON c.id=d.customer_id WHERE d.store_id=? ORDER BY d.created_at DESC LIMIT 130',(sid,))
-        bills=allrows(db,'SELECT * FROM supplier_bills WHERE store_id=? ORDER BY created_at DESC LIMIT 150',(sid,))
+        bills=allrows(db,'SELECT b.*,COALESCE((SELECT SUM(p.cash_paid) FROM supplier_payments p WHERE p.bill_id=b.id AND p.store_id=b.store_id),0) AS cash_paid,COALESCE((SELECT SUM(p.card_paid) FROM supplier_payments p WHERE p.bill_id=b.id AND p.store_id=b.store_id),0) AS card_paid FROM supplier_bills b WHERE b.store_id=? ORDER BY b.created_at DESC LIMIT 150',(sid,))
         notices=allrows(db,'SELECT id,version,title,body,created_at FROM releases WHERE active=1 ORDER BY created_at DESC LIMIT 15')
         tg=onerow(db,'SELECT chat_id,enabled FROM telegram_settings WHERE store_id=?',(sid,)) or {'chat_id':'','enabled':0}
         return {'branches':branches,'branch_id':branch_id,'branch_stock':{x['product_id']:x['qty'] for x in branchqty},'lots':lots,'transfers':transfers,'deliveries':deliveries,'supplier_bills':bills,'releases':notices,'telegram':tg,'telegram_configured':bool((os.environ.get('DONCHI_TELEGRAM_BOT_TOKEN') or os.environ.get('YEMPRO_TELEGRAM_BOT_TOKEN')))}
@@ -235,7 +236,8 @@ def install(app):
             if not b:http(404,'To‘lov hujjati topilmadi')
             if amt<=0 or amt>b['amount']-b['paid']+.001:http(422,'To‘lov qoldiqdan oshmasin')
             db.execute('UPDATE supplier_bills SET paid=paid+? WHERE id=?',(amt,bill_id))
-            db.execute('INSERT INTO supplier_payments VALUES(?,?,?,?,?,?)',(uid(),bill_id,shop['id'],amt,now(),user['id']))
+            cash,card=payment_split(amt,payload.cash_paid,payload.card_paid)
+            db.execute('INSERT INTO supplier_payments(id,bill_id,store_id,amount,created_at,user_id,cash_paid,card_paid) VALUES(?,?,?,?,?,?,?,?)',(uid(),bill_id,shop['id'],amt,now(),user['id'],cash,card))
             audit(db,shop['id'],user,'BILL_PAID',{'id':bill_id,'amount':amt})
         return {'ok':True}
 

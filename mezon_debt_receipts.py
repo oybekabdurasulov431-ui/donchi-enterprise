@@ -36,10 +36,10 @@ def get_debt_payment_receipt(payment_id:str,request:Request,user=Depends(get_use
     with connection() as db:
         store=store_from(request,user,db,allowed=["owner","manager","seller"])
         require_feature(db,store,"debts")
-        pay=onerow(db, """SELECT id,customer_id,amount,method,created_at
+        pay=onerow(db, """SELECT id,customer_id,amount,method,cash_paid,card_paid,created_at
             FROM debt_payments WHERE id=? AND store_id=?""",(payment_id,store["id"]))
         if not pay: http(404,"To‘lov topilmadi")
         return {"payment":{"id":pay["id"],"amount":round(float(pay["amount"]),2),
-              "method":pay["method"],"created_at":pay["created_at"]},
+              "method":pay["method"],"cash_paid":pay["cash_paid"],"card_paid":pay["card_paid"],"created_at":pay["created_at"]},
             "store_name":store["name"],
             "summary":debt_statement(db,store["id"],pay["customer_id"])}

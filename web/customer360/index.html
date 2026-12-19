@@ -63,7 +63,7 @@ async function load(){
 }
 function renderEvents(items,append=false){
 const labels={sale:"Nasiya sotuv",payment:"Qarz to‘lovi",return:"Qaytarish"};
-const html=items.map(x=>'<div class="event"><div><strong>'+esc(labels[x.kind]||x.kind)+'</strong><br><small>'+esc(date(x.created_at))+' · '+esc(x.method||'')+'</small></div><strong class="'+(Number(x.amount)<0?'green':'red')+'">'+(Number(x.amount)>0?'+':'')+money(x.amount)+'</strong></div>').join("");
+const html=items.map(x=>'<div class="event"><div><strong>'+esc(labels[x.kind]||x.kind)+'</strong><br><small>'+esc(date(x.created_at))+' · '+esc(({cash:'Naqd',card:'Karta',mixed:'Aralash',debt:'Nasiya'})[x.method]||'')+(x.kind==='return'?'':'<br>Naqd: '+money(x.cash_paid||0)+' · Karta: '+money(x.card_paid||0)+(x.kind==='sale'?' · Qarz: '+money(x.debt||0):''))+'</small></div><strong class="'+(Number(x.amount)<0?'green':'red')+'">'+(Number(x.amount)>0?'+':'')+money(x.amount)+'</strong></div>').join("");
 $("events").innerHTML=append?$("events").innerHTML+html:(html||'<p class="sub">Hozircha yozuv yo‘q.</p>');$("more").disabled=items.length<100;
 }
 async function detail(id,append=false){

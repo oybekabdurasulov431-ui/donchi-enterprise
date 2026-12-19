@@ -248,6 +248,9 @@ def seed():
                 'shift_id' in [r[1] for r in schema_db.execute(f'PRAGMA table_info({table})')])
             if not exists:
                 schema_db.execute(f'ALTER TABLE {table} ADD COLUMN shift_id TEXT REFERENCES cash_shifts(id)')
+        for col in ('cash_paid','card_paid'):
+            exists = schema_db.has_column('debt_payments',col) if DB_ENGINE == 'postgres' else any(row[1]==col for row in schema_db.execute('PRAGMA table_info(debt_payments)'))
+            if not exists: schema_db.execute(f'ALTER TABLE debt_payments ADD COLUMN {col} REAL')
     # Clean start: no sample stores, employees, products, customers or sales.
     # The platform owner is initialized locally by setup_admin.py, never hard-coded.
     # Existing databases are not modified here; use RESET_DONCHI.bat for an explicit reset.
@@ -261,7 +264,7 @@ class ProductIn(BaseModel): name:str; sku:str; category:str=''; unit:str='qop'; 
 class CustomerIn(BaseModel): id:Optional[str]=None; name:str; phone:str=''; address:str=''; customer_type:str='person'
 class LineIn(BaseModel): product_id:str; qty:float; unit_price:Optional[float]=None
 class SaleIn(BaseModel): client_id:str; customer_id:Optional[str]=None; lines:list[LineIn]; cash_paid:float=0; card_paid:float=0
-class PayIn(BaseModel): client_id:str; customer_id:str; amount:float; method:str='cash'
+class PayIn(BaseModel): client_id:str; customer_id:str; amount:float; method:str='cash'; cash_paid:Optional[float]=None; card_paid:Optional[float]=None
 class MovementIn(BaseModel): product_id:str; delta:float; reason:str='kirim'; note:str=''
 class ExpenseIn(BaseModel): category:str; amount:float; note:str=''
 class SettingsIn(BaseModel): name:str; phone:str=''; address:str=''; logo:str=''
@@ -295,6 +298,21 @@ def clean_name(s,n=120):
 def money(n):
     if isinstance(n,bool) or not isinstance(n,(int,float)) or not math.isfinite(n) or n < 0 or n > 1e12: http(422,'Summa noto‘g‘ri')
     return round(float(n),2)
+
+def payment_split(amount,cash=None,card=None,legacy_method=None):
+    amount=money(amount)
+    if cash is None and card is None:
+        if legacy_method=='cash':return amount,0.0
+        if legacy_method=='card':return 0.0,amount
+        if legacy_method=='mixed':http(422,'Aralash to‘lov summalarini kiriting')
+        return None,None
+    if cash is None or card is None:http(422,'Naqd va karta summalarini kiriting')
+    cash,card=money(cash),money(card)
+    if round(cash+card,2)!=amount:http(422,'Naqd va karta jami to‘lovga teng bo‘lishi kerak')
+    return cash,card
+
+def payment_kind(cash,card):
+    return 'mixed' if cash>0 and card>0 else 'cash' if cash>0 else 'card'
 
 MODULES=('debts','returns','analytics','delivery','finance','crm','branches','telegram','insights')
 
@@ -364,7 +382,7 @@ def shift_money(db,shift):
     sid=shift['id']
     a=onerow(db,'SELECT COALESCE(SUM(cash_paid),0) AS cash,COALESCE(SUM(card_paid),0) AS card FROM sales WHERE shift_id=?',(sid,))
     active_count=onerow(db,'SELECT COUNT(*) AS count FROM sales WHERE shift_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)',(sid,))['count']
-    d=onerow(db,"SELECT COALESCE(SUM(amount),0) AS cash FROM debt_payments WHERE shift_id=? AND method='cash'",(sid,))
+    d=onerow(db,"SELECT COALESCE(SUM(COALESCE(cash_paid,CASE WHEN method='cash' THEN amount ELSE 0 END)),0) AS cash FROM debt_payments WHERE shift_id=?",(sid,))
     r=onerow(db,'SELECT COALESCE(SUM(refund_cash),0) AS cash,COALESCE(SUM(refund_card),0) AS card FROM sale_returns WHERE shift_id=?',(sid,))
     from mezon_pro import cash_movement_totals
     cash_in,cash_out=cash_movement_totals(db,sid)
@@ -768,7 +786,7 @@ def create_sale(payload:SaleIn,request:Request,user=Depends(get_user)):
 
 @app.post('/api/debts/pay')
 def pay_debt(payload:PayIn,request:Request,user=Depends(get_user)):
-    if payload.method not in ('cash','card'):http(422,'To‘lov usuli noto‘g‘ri')
+    if payload.method not in ('cash','card','mixed'):http(422,'To‘lov usuli noto‘g‘ri')
     with connection(write=True) as db:
         store=store_from(request,user,db,['seller','owner','manager'])
         require_feature(db,store,'debts')
@@ -780,8 +798,10 @@ def pay_debt(payload:PayIn,request:Request,user=Depends(get_user)):
         bal=onerow(db,'SELECT COALESCE((SELECT SUM(debt) FROM sales WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sales.id)),0)-COALESCE((SELECT SUM(amount) FROM debt_payments WHERE customer_id=?),0)-COALESCE((SELECT SUM(credit_reduction) FROM sale_returns WHERE customer_id=? AND NOT EXISTS (SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=sale_returns.sale_id)),0) AS balance',(payload.customer_id,payload.customer_id,payload.customer_id))['balance']
         amount=money(payload.amount)
         if amount<=0 or amount-bal>0.01:http(422,f'Qarzdan ortiq to‘lov kiritib bo‘lmaydi. Qoldiq: {bal:,.0f}')
+        cash,card=payment_split(amount,payload.cash_paid,payload.card_paid,payload.method)
+        method=payment_kind(cash,card)
         did=uid()
-        db.execute('INSERT INTO debt_payments(id,store_id,customer_id,amount,method,client_id,created_at,shift_id) VALUES(?,?,?,?,?,?,?,?)',(did,store['id'],payload.customer_id,amount,payload.method,payload.client_id,now(),active_shift['id']))
+        db.execute('INSERT INTO debt_payments(id,store_id,customer_id,amount,method,client_id,created_at,shift_id,cash_paid,card_paid) VALUES(?,?,?,?,?,?,?,?,?,?)',(did,store['id'],payload.customer_id,amount,method,payload.client_id,now(),active_shift['id'],cash,card))
         audit(db,store['id'],user,'DEBT_PAYMENT',{'id':did,'amount':amount,'customer':payload.customer_id})
     return {'ok':True,'id':did}
 

@@ -114,7 +114,7 @@ def _period_core(db, allrows, sid, start, end, tz):
         (sid, lo, hi))
     expenses = allrows(db, """SELECT category,amount,created_at FROM expenses
         WHERE store_id=? AND created_at>=? AND created_at<?""", (sid, lo, hi))
-    payments = allrows(db, """SELECT amount,method,created_at FROM debt_payments
+    payments = allrows(db, """SELECT amount,method,created_at,COALESCE(cash_paid,CASE WHEN method='cash' THEN amount ELSE 0 END) AS cash_paid,COALESCE(card_paid,CASE WHEN method='card' THEN amount ELSE 0 END) AS card_paid FROM debt_payments
         WHERE store_id=? AND created_at>=? AND created_at<?""", (sid, lo, hi))
     return sales, items, returns, ritems, expenses, payments
 
@@ -137,6 +137,8 @@ def _totals(sales, items, returns, ritems, expenses, payments):
         'card_in_sales': _r(sum(s['card_paid'] for s in sales)),
         'new_debt': _r(sum(s['debt'] for s in sales)),
         'debt_collected': _r(sum(p['amount'] for p in payments)),
+        'debt_collected_cash': _r(sum(p['cash_paid'] for p in payments)),
+        'debt_collected_card': _r(sum(p['card_paid'] for p in payments)),
         'refund_cash': _r(sum(r['refund_cash'] for r in returns)),
         'refund_card': _r(sum(r['refund_card'] for r in returns)),
     }

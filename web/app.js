@@ -282,7 +282,7 @@ function render(){const app=$('#app');try{document.documentElement.dataset.mzVie
 function dailyPoints(){const s=state.data.sales||[];return Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));const key=d.toDateString();return {label:String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0'),value:s.filter(x=>new Date(x.created_at).toDateString()===key).reduce((a,b)=>a+b.subtotal,0)}})}
 function lineChart(points){const w=740,h=230,p=28,max=Math.max(1,...points.map(x=>x.value)),coords=points.map((x,i)=>[p+i*(w-2*p)/(points.length-1),h-p-x.value/max*(h-2*p)]),path=coords.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' '),area=path+` L${w-p} ${h-p} L${p} ${h-p}Z`;
   return `<svg class="chart" viewBox="0 0 ${w} ${h+35}" role="img" aria-label="Oxirgi 7 kun savdolari"><defs><linearGradient id="shaded" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1cc39c" stop-opacity=".22"/><stop offset="1" stop-color="#1cc39c" stop-opacity="0"/></linearGradient></defs>${[0,.25,.5,.75,1].map(x=>`<line x1="${p}" x2="${w-p}" y1="${p+x*(h-2*p)}" y2="${p+x*(h-2*p)}" stroke="var(--stroke)" stroke-dasharray="4 5"/>`).join('')}<path d="${area}" fill="url(#shaded)"/><path d="${path}" fill="none" stroke="#12b795" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>${coords.map((c,i)=>`<circle cx="${c[0]}" cy="${c[1]}" r="5" fill="var(--surface)" stroke="#12b795" stroke-width="3"/><text x="${c[0]}" y="${h+10}" text-anchor="middle" font-size="12" fill="var(--muted)">${esc(points[i].label)}</text>`).join('')}</svg>`}
-function salesTable(items,limit=8){return table(['SAVDO','MIJOZ','SUMMA','TO‘LOV','HOLAT'],items.slice(0,limit).map(s=>`<tr><td><b>#${esc(s.id.slice(0,8).toUpperCase())}</b><small>${dt(s.created_at)}</small></td><td>${esc(s.customer_name||'Oddiy mijoz')}</td><td><b>${som(s.subtotal)}</b></td><td>${esc(({cash:'Naqd',card:'Karta',debt:'Nasiya',mixed:'Aralash'})[s.method]||(s.method||'—'))}</td><td>${s.offline?badge('Offline navbat','warning'):s.debt>0?badge('Nasiya','warning'):badge('To‘langan')}</td></tr>`))}
+function salesTable(items,limit=8){return table(['SAVDO','MIJOZ','SUMMA','TO‘LOV','HOLAT'],items.slice(0,limit).map(s=>`<tr><td><b>#${esc(s.id.slice(0,8).toUpperCase())}</b><small>${dt(s.created_at)}</small></td><td>${esc(s.customer_name||'Oddiy mijoz')}</td><td><b>${som(s.subtotal)}</b></td><td>${esc(salePaymentLabel(s))}<small>Naqd: ${som(s.cash_paid)} · Karta: ${som(s.card_paid)} · Qarz: ${som(s.debt)}</small></td><td>${s.offline?badge('Offline navbat','warning'):s.debt>0?badge('Nasiya','warning'):badge('To‘langan')}</td></tr>`))}
 function dashboard(){if(isKilyonka())return kilyonkaPage();const d=state.data,stats=d.stats||{},low=d.products.filter(x=>x.stock<=x.min_stock).sort((a,b)=>a.stock-b.stock),pays=d.balances.filter(x=>x.balance>0),sales=d.sales||[];
   return head('Boshqaruv paneli',`${esc(d.store.name)} — savdo, ombor va nasiyadagi asosiy ko‘rsatkichlar`)+qpQuickActions()+
   `<div class="stats-grid">${stat('Bugungi savdo',som(stats.today||0),'Bugungi tushum emas, jami sotuv', 'wallet')}${stat('Bugungi foyda',som(stats.today_profit||0),'Xarajat va qaytarishlardan keyin', 'trend','blue')}${stat('Umumiy savdo',som(stats.revenue||0),`${stats.sale_count||0} ta savdo yozuvi`,'trend','blue')}${stat('Ombor tannarxi',som(stats.stock_value||0),`${d.products.length} turdagi mahsulot`,'cube','orange')}${stat('Qolgan nasiya',som(stats.debt||0),`${pays.length} ta qarzdor mijoz`,'wallet','red')}</div>`+
@@ -344,15 +344,46 @@ function notificationsPage(){
  stat('Naqd',som(x.cash||0),'POS to‘lovlari','wallet')+
  stat('Karta',som(x.card||0),'POS to‘lovlari','wallet','blue')+
  stat('Yangi nasiya',som(x.new_credit||0),'Qarzga sotildi','wallet','orange')+
- stat('Mijoz to‘lovi',som(x.customer_repayments||0),'Qarz qaytishi','check')+
+ stat('Mijoz to‘lovi',som(x.customer_repayments||0),'Naqd: '+som(x.customer_cash||0)+' · Karta: '+som(x.customer_card||0),'check')+
  stat('Korxonadan olindi',som(x.supplier_purchases||0),'Optom mahsulot','truck')+
- stat('Korxonaga to‘landi',som(x.supplier_payments||0),'Qarz to‘lovi','check')+
+ stat('Korxonaga to‘landi',som(x.supplier_payments||0),'Naqd: '+som(x.supplier_cash||0)+' · Karta: '+som(x.supplier_card||0)+(num(x.supplier_unknown)>0?' · Noma’lum: '+som(x.supplier_unknown):''),'check')+
  stat('Korxonalar qarzi',som(x.supplier_debt||0),'Jami qolgan qarz','wallet','red')+
  stat('Mijozlar qarzi',som(x.customer_debt||0),'Jami olinadigan','users','orange')+
  stat('Xarajat',som(x.expenses||0),'Bugungi xarajat','wallet')+
  stat('Qaytarilgan',som(x.returns||0),'Savdo qaytishi','refresh')+
  '</div></div></div>'}).join('')+(list.length?'':empty('21:00 hisoboti hali yo‘q','Hisobot 21:00 dan keyin paydo bo‘ladi va tarixda saqlanadi'));
 }
+function paymentParts(p,total=p.amount??p.paid){
+ const cash=p.cash_paid!=null?num(p.cash_paid):p.method==='cash'?num(total):0;
+ const card=p.card_paid!=null?num(p.card_paid):p.method==='card'?num(total):0;
+ return {cash,card,unknown:Math.max(0,Math.round((num(total)-cash-card)*100)/100)};
+}
+function paymentLabel(p,total=p.amount??p.paid){
+ const x=paymentParts(p,total);
+ return x.unknown>0?(x.cash||x.card?'Qisman ma’lum':'Usuli noma’lum'):x.cash>0&&x.card>0?'Aralash':x.cash>0?'Naqd':x.card>0?'Karta':'—';
+}
+function paymentText(p,total=p.amount??p.paid){
+ const x=paymentParts(p,total);
+ return 'Naqd: '+som(x.cash)+' · Karta: '+som(x.card)+(x.unknown>0?' · Usuli noma’lum: '+som(x.unknown):'');
+}
+function paymentCells(p,total=p.amount??p.paid){
+ const x=paymentParts(p,total);
+ return '<td>'+esc(paymentLabel(p,total))+'</td><td>'+som(x.cash)+'</td><td>'+som(x.card)+'</td><td>'+ (x.unknown>0?som(x.unknown):'—')+'</td>';
+}
+function paymentFields(){
+ return '<div class="grid-half">'+formField('cash_paid','Naqd (so‘m)','number',0,{min:0,step:'0.01',required:true})+formField('card_paid','Karta (so‘m)','number',0,{min:0,step:'0.01',required:true})+'</div><p class="hint">Ikkala summa kiritilsa aralash to‘lov bo‘ladi. Jami avtomatik hisoblanadi.</p>';
+}
+function paymentPayload(x){
+ const cash=Number(x.cash_paid),card=Number(x.card_paid);
+ if(!Number.isFinite(cash)||!Number.isFinite(card)||cash<0||card<0)throw new Error('To‘lov summasi noto‘g‘ri');
+ const amount=Math.round((cash+card)*100)/100;
+ return {amount,cash_paid:cash,card_paid:card,method:cash>0&&card>0?'mixed':cash>0?'cash':'card'};
+}
+function salePaymentLabel(s){
+ const methods=[['Naqd',num(s.cash_paid)],['Karta',num(s.card_paid)],['Qarz (nasiya)',num(s.debt)]].filter(([,amount])=>amount>0);
+ return methods.length>1?'Aralash':methods[0]?.[0]||'—';
+}
+function salePaymentBreakdown(s){return '<div class="panel-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:12px">'+[['Naqd',s.cash_paid],['Karta',s.card_paid],['Qarz (nasiya)',s.debt]].map(([label,amount])=>'<div style="padding:12px;border:1px solid var(--border,#ddd);border-radius:10px"><small>'+label+'</small><div><strong>'+som(amount)+'</strong></div></div>').join('')+'</div>';}
 function salesHistoryPage(){
  const list=state.salesHistory||[];
  return head('Barcha sotuvlar tarixi','Naqd, karta, nasiya, aralash to‘lov va har bir mahsulot ro‘yxati',btn('refresh','Yangilash','sales-history-refresh','secondary'))+
@@ -360,9 +391,9 @@ function salesHistoryPage(){
  stat('Naqd',som(list.reduce((a,s)=>a+num(s.cash_paid),0)),'Ko‘rsatilgan savdolar','wallet')+
  stat('Karta',som(list.reduce((a,s)=>a+num(s.card_paid),0)),'Ko‘rsatilgan savdolar','wallet','blue')+
  stat('Nasiya',som(list.reduce((a,s)=>a+num(s.debt),0)),'Ko‘rsatilgan savdolar','wallet','orange')+'</div>'+
- list.map(s=>'<div class="panel mt"><div class="panel-head"><div><h3>#'+esc(s.id.slice(0,8).toUpperCase())+' — '+som(s.subtotal)+'</h3><p>'+dt(s.created_at)+' · '+esc(s.customer_name||'Oddiy mijoz')+' · Kassir: '+esc(s.cashier_name||'—')+'</p></div><div class="actions">'+badge(s.payment_label||s.method,'blue')+' <button class="btn sm secondary" data-a="sales-history-print" data-id="'+esc(s.id)+'">'+ico('receipt',15)+' Chekni qayta chiqarish</button>'+(can('owner','manager')?'<button class="btn sm secondary" data-a="mezon4-void" data-id="'+esc(s.id)+'">Chekni bekor qilish</button>':'')+'</div></div>'+
- table(['MAHSULOT','MIQDOR','DONASI','JAMI'],(s.lines||[]).map(l=>'<tr><td>'+esc(l.name)+'</td><td>'+fmt(l.qty)+' '+esc(l.unit)+'</td><td>'+som(l.price)+'</td><td>'+som(num(l.qty)*num(l.price))+'</td></tr>'))+
- '<div class="panel-body">Naqd: <b>'+som(s.cash_paid)+'</b> · Karta: <b>'+som(s.card_paid)+'</b> · Nasiya: <b>'+som(s.debt)+'</b></div></div>').join('')+
+ list.map(s=>'<div class="panel mt"><div class="panel-head"><div><h3>#'+esc(s.id.slice(0,8).toUpperCase())+' — '+som(s.subtotal)+'</h3><p>'+dt(s.created_at)+' · '+esc(s.customer_name||'Oddiy mijoz')+' · Kassir: '+esc(s.cashier_name||'—')+'</p></div><div class="actions">'+badge(salePaymentLabel(s),'blue')+' <button class="btn sm secondary" data-a="sales-history-print" data-id="'+esc(s.id)+'">'+ico('receipt',15)+' Chekni qayta chiqarish</button>'+(can('owner','manager')?'<button class="btn sm secondary" data-a="mezon4-void" data-id="'+esc(s.id)+'">Chekni bekor qilish</button>':'')+'</div></div>'+
+ salePaymentBreakdown(s)+table(['MAHSULOT','MIQDOR','DONASI','JAMI'],(s.lines||[]).map(l=>'<tr><td>'+esc(l.name)+'</td><td>'+fmt(l.qty)+' '+esc(l.unit)+'</td><td>'+som(l.price)+'</td><td>'+som(num(l.qty)*num(l.price))+'</td></tr>'))+
+ '</div>').join('')+
  (list.length<state.salesHistoryTotal?'<div class="mt"><button class="btn secondary" data-a="sales-history-more">Yana 100 ta yuklash</button></div>':'');
 }
 function companyPage(){
@@ -372,18 +403,18 @@ function companyPage(){
     '<div class="stats-grid">'+
       stat('Korxonalar',cs.length,'Ro‘yxatdan o‘tganlar','truck')+
       stat('Korxonalardan xarid',som(cs.reduce((a,c)=>a+num(c.total),0)),'Jami hisoblangan','cube')+
-      stat('To‘langan',som(cs.reduce((a,c)=>a+num(c.paid),0)),'Qarz qaytarilishi','check','blue')+
+      stat('To‘langan',som(cs.reduce((a,c)=>a+num(c.paid),0)),'Jami to‘lov','check','blue')+stat('Naqd to‘langan',som(cs.reduce((a,c)=>a+num(c.cash_paid),0)),'Korxonalarga','wallet')+stat('Karta to‘langan',som(cs.reduce((a,c)=>a+num(c.card_paid),0)),'Korxonalarga','wallet','blue')+stat('Usuli noma’lum',som(cs.reduce((a,c)=>a+paymentParts(c,c.paid).unknown,0)),'Eski yozuvlar','receipt')+
       stat('Qolgan qarz',som(cs.reduce((a,c)=>a+num(c.debt),0)),'Korxonalarga to‘lanadi','wallet','red')+
     '</div><div class="panel mt">'+
     table(['KORXONA','JAMI OLINGAN','TO‘LANGAN','QARZ','AMALLAR'],cs.map(c=>
       '<tr><td><b>'+esc(c.name)+'</b><small>'+esc(c.phone||'')+'</small></td>'+
-      '<td>'+som(c.total)+'</td><td>'+som(c.paid)+'</td><td><b>'+som(c.debt)+'</b></td>'+
+      '<td>'+som(c.total)+'</td><td>'+som(c.paid)+'<small>'+esc(paymentText(c,c.paid))+'</small></td><td><b>'+som(c.debt)+'</b></td>'+
       '<td><button class="btn sm secondary" data-a="company-pay" data-id="'+esc(c.id)+'" '+(num(c.debt)<=0?'disabled':'')+'>Qarz to‘lash</button> <button class="btn sm secondary" data-a="company-detail" data-id="'+esc(c.id)+'">To‘liq tarix</button> <button class="btn sm secondary" data-a="company-edit" data-id="'+esc(c.id)+'">Tahrirlash</button> <button class="btn sm plain" data-a="company-delete" data-id="'+esc(c.id)+'">Arxivlash</button></td></tr>'
     ))+'</div>'+
     cs.map(c=>'<div class="panel mt"><div class="panel-head"><div><h3>'+esc(c.name)+'</h3><p>Qarz: '+som(c.debt)+' · To‘langan: '+som(c.paid)+'</p></div></div>'+
     table(['SANA','MAHSULOT','MIQDOR','OLINGAN NARX','JAMI','NAKLADNOY','QARZ HOLATI','QAYTARISH'],(c.purchases||[]).slice(0,40).map(p=>'<tr><td>'+dt(p.created_at)+'</td><td>'+esc(p.product_name)+'</td><td>'+fmt(p.quantity)+' '+esc(state.data?.products?.find(x=>x.id===p.product_id)?.unit||'')+'</td><td>'+som(p.unit_cost)+'</td><td>'+som(p.total)+'</td><td>'+esc(p.reference||'—')+'</td><td>'+(num(p.bill_debt)>0?badge('Qarz: '+som(p.bill_debt),'warning'):badge('To‘langan'))+'</td><td>'+(num(p.quantity)-num(p.returned_qty)>0?'<button class="btn sm secondary" data-a="supplier-return" data-id="'+esc(p.id)+'">Qaytarish</button>':'To‘liq qaytarilgan')+'</td></tr>'))+
     '<div class="panel-head"><h3>Korxonaga qaytarilgan mahsulotlar</h3></div>'+table(['SANA','MAHSULOT','MIQDOR','SUMMA'],(c.returns||[]).map(r=>'<tr><td>'+dt(r.created_at)+'</td><td>'+esc(r.product_name)+'</td><td>'+fmt(r.quantity)+'</td><td>'+som(r.amount)+'</td></tr>'))+'<div class="panel-head"><h3>To‘lovlar tarixi</h3></div>'+
-    table(['SANA','TO‘LANGAN SUMMA'],(c.payments||[]).slice(0,30).map(p=>'<tr><td>'+dt(p.created_at)+'</td><td>'+som(p.amount)+'</td></tr>'))+'</div>').join('');
+    table(['SANA','TO‘LANGAN SUMMA','USUL','NAQD','KARTA','NOMAʼLUM'],(c.payment_events||c.payments||[]).slice(0,30).map(p=>'<tr><td>'+dt(p.created_at)+'</td><td>'+som(p.amount)+'</td>'+paymentCells(p)+'</tr>'))+'</div>').join('');
 }
 function categoriesPage(){
  const rows=state.categories||[];
@@ -433,7 +464,7 @@ function products(){const d=state.data,rows=d.products.filter(p=>(p.name+' '+p.s
 function inventory(){const d=state.data,moves=d.movements;return head('Aqlli ombor', 'Kirim-chiqim, qoldiq nazorati va inventarizatsiya',can('warehouse','manager','owner')?btn('plus','Kirim / Chiqim','new-movement'):'')+
  `<div class="stats-grid">${stat('Mahsulot turlari',d.products.length,'Faol katalog','cube')}${stat('Tannarx bo‘yicha zaxira',som(d.stats.stock_value||0),'Taxminiy ombor qiymati','wallet','blue')}${stat('Kam qolganlar',d.stats.low_stock||0,'Buyurtma uchun signal','alert','orange')}${stat('Ombor operatsiyalari',moves.length,'Oxirgi operatsiyalar','truck')}</div><div class="grid-half"><div class="panel"><div class="panel-head"><div><h3>Qoldiq ogohlantirishlari</h3><p>Minimal qoldiqdan past mahsulotlar</p></div></div><div class="panel-body">${d.products.filter(p=>p.stock<=p.min_stock).map(p=>`<div class="listrow"><span class="list-icon">${ico('alert')}</span><div class="rowgrow"><b>${esc(p.name)}</b><small>Minimal: ${fmt(p.min_stock)} ${esc(p.unit)}</small></div>${badge(fmt(p.stock)+' '+p.unit,'warning')}</div>`).join('')||empty('Hammasi yetarli','Omborda xavfli qoldiq yo‘q')}</div></div><div class="panel"><div class="panel-head"><div><h3>Kirim-chiqim jurnali</h3><p>Oxirgi harakatlar</p></div></div>${table(['MAHSULOT','MIQDOR','SABAB','SANA'],moves.slice(0,15).map(m=>`<tr><td>${esc(m.product_name)}</td><td><b style="color:${m.delta>0?'var(--accent)':'var(--red)'}">${m.delta>0?'+':''}${fmt(m.delta)}</b></td><td>${esc(m.reason)}</td><td>${dt(m.created_at)}</td></tr>`))}</div></div>`}
 function debts(){const d=state.data,bal=d.balances.filter(b=>b.balance>0.001&&(b.name+' '+b.phone+' '+(d.customers.find(c=>c.id===b.id)?.customer_type||'')).toLowerCase().includes(state.debtSearch.toLowerCase())).sort((a,b)=>b.balance-a.balance),pays=d.payments;return head('Nasiya daftari', 'Qarzdorlar, qisman to‘lovlar va to‘lov tarixi',btn('plus','Qarz to‘lovini olish','new-payment')+btn('users','Mijoz qo‘shish','new-customer','secondary')+`<a class="btn sm secondary" href="/customer360/" style="text-decoration:none">Mijozlar va qarzlar 360° ↗</a>`)+
- `<div class="stats-grid">${stat('Qolgan qarz',som(d.stats.debt||0),'To‘lanishi kutilmoqda','wallet','red')}${stat('Qarzdor mijozlar',bal.length,'Ochiq qarzlar','users','orange')}${stat('Qarz qaytarishlar',som(pays.reduce((s,p)=>s+p.amount,0)),'Hisobga olingan to‘lovlar','check','blue')}${stat('Jami mijozlar',d.customers.length,'Mijozlar bazasi','users')}</div><div class="panel"><div class="table-tools"><div class="search">${ico('search',17)}<input id="debt-search" value="${esc(state.debtSearch)}" placeholder="Ism, do‘kon yoki telefon bo‘yicha qidirish..." /></div></div><div class="panel-head"><div><h3>Qarzdorlar ro‘yxati</h3><p>Mijoz tanlab, qisman yoki to‘liq to‘lovni kiritish mumkin</p></div></div>${table(['MIJOZ','TELEFON','QOLGAN QARZ','AMAL'],bal.map(b=>`<tr><td><b>${esc(b.name)}</b></td><td>${esc(b.phone||'—')}</td><td><b style="color:var(--red)">${som(b.balance)}</b></td><td><button class="btn sm soft" data-a="pay-client" data-id="${b.id}">${ico('wallet',14)} To‘lov olish</button> <button class="btn sm secondary" data-a="customer-ledger" data-id="${b.id}">Tarix</button> <button class="btn sm secondary" data-a="debt-statement-print" data-id="${b.id}">${ico('receipt',14)} Qarz cheki</button></td></tr>`))}</div><div class="panel mt"><div class="panel-head"><div><h3>Qarz to‘lovlari tarixi</h3><p>Mijozlar qaytargan mablag‘lar</p></div></div>${table(['MIJOZ','SUMMA','USUL','SANA','STATUS','CHEK'],pays.slice(0,30).map(p=>`<tr><td>${esc(p.customer_name||'Mijoz')}</td><td><b>${som(p.amount)}</b></td><td>${p.method==='cash'?'Naqd':'Karta'}</td><td>${dt(p.created_at)}</td><td>${p.offline?badge('Offline','warning'):badge('Qabul qilingan')}</td><td>${p.offline?'Sinxron kutilmoqda':`<button class="btn sm secondary" data-a="debt-payment-print" data-id="${esc(p.id)}">${ico('receipt',14)} Chek</button>`}</td></tr>`))}</div>`}
+ `<div class="stats-grid">${stat('Qolgan qarz',som(d.stats.debt||0),'To‘lanishi kutilmoqda','wallet','red')}${stat('Qarzdor mijozlar',bal.length,'Ochiq qarzlar','users','orange')}${stat('Qarz qaytarishlar',som(pays.reduce((s,p)=>s+p.amount,0)),'Hisobga olingan to‘lovlar','check','blue')}${stat('Jami mijozlar',d.customers.length,'Mijozlar bazasi','users')}</div><div class="panel"><div class="table-tools"><div class="search">${ico('search',17)}<input id="debt-search" value="${esc(state.debtSearch)}" placeholder="Ism, do‘kon yoki telefon bo‘yicha qidirish..." /></div></div><div class="panel-head"><div><h3>Qarzdorlar ro‘yxati</h3><p>Mijoz tanlab, qisman yoki to‘liq to‘lovni kiritish mumkin</p></div></div>${table(['MIJOZ','TELEFON','QOLGAN QARZ','AMAL'],bal.map(b=>`<tr><td><b>${esc(b.name)}</b></td><td>${esc(b.phone||'—')}</td><td><b style="color:var(--red)">${som(b.balance)}</b></td><td><button class="btn sm soft" data-a="pay-client" data-id="${b.id}">${ico('wallet',14)} To‘lov olish</button> <button class="btn sm secondary" data-a="customer-ledger" data-id="${b.id}">Tarix</button> <button class="btn sm secondary" data-a="debt-statement-print" data-id="${b.id}">${ico('receipt',14)} Qarz cheki</button></td></tr>`))}</div><div class="panel mt"><div class="panel-head"><div><h3>Qarz to‘lovlari tarixi</h3><p>Mijozlar qaytargan mablag‘lar</p></div></div>${table(['MIJOZ','SUMMA','USUL','SANA','STATUS','CHEK'],pays.slice(0,30).map(p=>`<tr><td>${esc(p.customer_name||'Mijoz')}</td><td><b>${som(p.amount)}</b></td><td>${esc(paymentLabel(p))}<small>${esc(paymentText(p))}</small></td><td>${dt(p.created_at)}</td><td>${p.offline?badge('Offline','warning'):badge('Qabul qilingan')}</td><td>${p.offline?'Sinxron kutilmoqda':`<button class="btn sm secondary" data-a="debt-payment-print" data-id="${esc(p.id)}">${ico('receipt',14)} Chek</button>`}</td></tr>`))}</div>`}
 function customers(){const d=state.data,rows=d.customers.filter(c=>(c.name+' '+c.phone+' '+c.address+' '+c.customer_type).toLowerCase().includes(state.customerSearch.toLowerCase()));return head('Mijozlar bazasi','Telefon raqamlari, nasiya va xaridlar tarixi',btn('plus','Yangi mijoz','new-customer')+`<a class="btn sm secondary" href="/customer360/" style="text-decoration:none">Mijozlar va qarzlar 360° ↗</a>`)+
  `<div class="panel"><div class="table-tools"><div class="search">${ico('search',17)}<input id="customer-search" placeholder="Ism, do‘kon, telefon qidirish..." value="${esc(state.customerSearch)}" /></div></div><div class="panel-head"><div><h3>Doimiy mijozlar</h3><p>Qarzdorlik barcha nasiya savdolari va to‘lovlar asosida hisoblanadi</p></div></div>${table(['MIJOZ','TELEFON','MANZIL','QARZ','SANA','AMALLAR'],rows.map(c=>`<tr><td><b>${esc(c.name)}</b>${c.customer_type==='shop'?'<small>Do‘kon</small>':''}</td><td>${esc(c.phone||'—')}</td><td>${esc(c.address||'—')}</td><td>${som(d.balances.find(b=>b.id===c.id)?.balance||0)}</td><td>${dt(c.created_at)}</td><td><button class="btn sm secondary" data-a="customer-ledger" data-id="${c.id}">Tarix</button> ${can('owner','manager')?`<button class="btn sm secondary" data-a="customer-edit" data-id="${c.id}">Tahrirlash</button> <button class="btn sm plain" data-a="customer-delete" data-id="${c.id}">Arxivlash</button>`:''}</td></tr>`))}</div>`}
 function analytics(){const d=state.data,stats=d.stats||{},ex=d.expenses||[],sales=d.sales||[],top=new Map();sales.forEach(s=>(s.lines||[]).forEach(l=>top.set(l.name,(top.get(l.name)||0)+l.qty)));const best=[...top].sort((a,b)=>b[1]-a[1]).slice(0,6),cost=ex.reduce((s,x)=>s+x.amount,0),max=Math.max(1,...best.map(x=>x[1]));return head('Biznes analitika','Real savdo ma’lumotlari, foyda, xarajatlar va hisobotlar',btn('download','CSV eksport','export-csv','secondary')+btn('plus','Xarajat kiritish','new-expense'))+
@@ -475,28 +506,28 @@ function renderModal(){if(['m9-camera','m9-favorites'].includes(state.modal)){$(
  case 'new-company-purchase':title='Korxonadan optom mahsulot olish';body=modalForm(
    selField('company_id','Korxonani tanlang',state.companies.map(c=>[c.id,c.name]),state.companies[0]?.id)+
    '<div id="purchase-lines">'+purchaseLineHtml()+'</div><button type="button" class="btn sm secondary" data-a="purchase-line-add">+ Mahsulot qatori</button>'+
-   formField('paid','Hozir to‘langan summa','number',0,{min:0,step:'any',required:true})+
+   paymentFields()+'<p class="hint">Ikkalasi 0 bo‘lsa — to‘liq qarz.</p>'+
    formField('reference','Nakladnoy / hujjat raqami','text','')+
    formField('due_on','To‘lash muddati (YYYY-MM-DD)','date',''),'Xaridni saqlash');break;
  case 'pay-company':{const c=state.companies.find(x=>x.id===record);if(!c)return;
    title=c.name+' — qarz to‘lovi';body=modalForm('<p>Qolgan qarz: <b>'+som(c.debt)+'</b></p>'+
-   formField('amount','To‘lov miqdori','number',c.debt,{min:0.01,step:'any',required:true}),'To‘lovni saqlash');break}
+   paymentFields(),'To‘lovni saqlash');break}
  case 'company-detail':{const c=state.companies.find(x=>x.id===record);if(!c)return;title=c.name+' — xarid va to‘lov tarixi';
    body='<p>Jami: <b>'+som(c.total)+'</b> · To‘langan: <b>'+som(c.paid)+'</b> · Qarz: <b>'+som(c.debt)+'</b></p>'+
    '<h3>Nakladnoylar va to‘lov holati</h3>'+
-   table(['SANA','HUJJAT','JAMI','TO‘LANGAN','QARZ','MUDDAT'],(c.bills||[]).map(b=>'<tr><td>'+dt(b.created_at)+'</td><td>'+esc(b.reference||'—')+'</td><td>'+som(b.amount)+'</td><td>'+som(b.paid)+'</td><td>'+(num(b.amount)-num(b.paid)>0?badge(som(num(b.amount)-num(b.paid)),'warning'):badge('To‘langan'))+'</td><td>'+esc(b.due_on||'—')+'</td></tr>'))+
+   table(['SANA','HUJJAT','JAMI','TO‘LANGAN','QARZ','MUDDAT'],(c.bills||[]).map(b=>'<tr><td>'+dt(b.created_at)+'</td><td>'+esc(b.reference||'—')+'</td><td>'+som(b.amount)+'</td><td>'+som(b.paid)+'<small>'+esc(paymentText(b,b.paid))+'</small></td><td>'+(num(b.amount)-num(b.paid)>0?badge(som(num(b.amount)-num(b.paid)),'warning'):badge('To‘langan'))+'</td><td>'+esc(b.due_on||'—')+'</td></tr>'))+
    '<h3>Qaysi mahsulotlar olingan</h3>'+
    table(['SANA','MAHSULOT','MIQDOR','DONASI','JAMI'],(c.purchases||[]).map(p=>'<tr><td>'+dt(p.created_at)+'</td><td>'+esc(p.product_name)+'</td><td>'+fmt(p.quantity)+' '+esc(state.data?.products?.find(x=>x.id===p.product_id)?.unit||'')+'</td><td>'+som(p.unit_cost)+'</td><td>'+som(p.total)+'</td></tr>'))+
-   '<h3>Barcha to‘lovlar</h3>'+table(['SANA','SUMMA','HUJJAT'],(c.payments||[]).map(p=>'<tr><td>'+dt(p.created_at)+'</td><td>'+som(p.amount)+'</td><td>'+esc((c.bills||[]).find(b=>b.id===p.bill_id)?.reference||'—')+'</td></tr>'));wide=true;break}
+   '<h3>Barcha to‘lovlar</h3>'+table(['SANA','SUMMA','USUL','NAQD','KARTA','NOMAʼLUM','HUJJAT'],(c.payment_events||c.payments||[]).map(p=>'<tr><td>'+dt(p.created_at)+'</td><td>'+som(p.amount)+'</td>'+paymentCells(p)+'<td>'+esc((p.references||[]).join(', ')||(c.bills||[]).find(b=>b.id===p.bill_id)?.reference||'—')+'</td></tr>'));wide=true;break}
  case 'customer-ledger':{const l=state.ledger;if(!l)return;title=l.customer.name+' — qarz daftari';
    body='<p>Qolgan qarz: <b>'+som(l.balance)+'</b></p>'+
    table(['SANA','AMALIYOT','SUMMA','KEYINGI QARZ'],l.entries.map(e=>
-   '<tr><td>'+dt(e.created_at)+'</td><td>'+esc(e.kind==='debt'?'Qarzga olindi':e.kind==='payment'?'To‘lov qilindi':'Qaytarish')+(e.items?.length?'<small>'+e.items.map(i=>esc(i.name)+' × '+fmt(i.qty)+' = '+som(i.qty*i.price)).join(', ')+'</small>':'')+'</td><td>'+som(e.amount)+'</td><td>'+som(e.balance_after)+'</td></tr>'));
+   '<tr><td>'+dt(e.created_at)+'</td><td>'+esc(e.kind==='debt'?'Qarzga olindi':e.kind==='payment'?'To‘lov qilindi':'Qaytarish')+(e.items?.length?'<small>'+e.items.map(i=>esc(i.name)+' × '+fmt(i.qty)+' = '+som(i.qty*i.price)).join(', ')+'</small>':'')+(e.kind==='payment'?'<small>'+esc(paymentText(e))+'</small>':e.kind==='debt'?'<small>Naqd: '+som(e.cash_paid)+' · Karta: '+som(e.card_paid)+' · Qarz: '+som(e.amount)+'</small>':'')+'</td><td>'+som(e.amount)+'</td><td>'+som(e.balance_after)+'</td></tr>'));
    wide=true;break}
  case 'new-customer':title='Yangi mijoz yoki do‘kon';body=modalForm(`${selField('customer_type','Mijoz turi',[['person','Jismoniy shaxs'],['shop','Do‘kon']],'person')}${formField('name','Ism-familiya','text','',{required:true})}${formField('phone','Telefon raqami','tel','','')}${formField('address','Manzil','text','','')}`,'Mijoz qo‘shish');break;
  case 'new-payment':{
    title='Qarz to‘lovini qabul qilish';const bal=d.balances.filter(x=>x.balance>0.001),selected=record||bal[0]?.id;
-   body=modalForm(`${selField('customer_id','Qarzdor mijoz',bal.map(b=>[b.id,b.name+' — '+som(b.balance)]),selected)}${formField('amount','To‘lov summasi (so‘m)','number',0,{min:1,step:'any',required:true})}${selField('method','To‘lov usuli',[['cash','Naqd'],['card','Karta']],'cash')}<div class="hint">Qarz qoldig‘idan katta to‘lov kiritilmaydi. To‘lov nasiya balansidan ayriladi.</div>`,'To‘lovni qabul qilish');break}
+   body=modalForm(`${selField('customer_id','Qarzdor mijoz',bal.map(b=>[b.id,b.name+' — '+som(b.balance)]),selected)}${paymentFields()}<div class="hint">Qarz qoldig‘idan katta to‘lov kiritilmaydi. To‘lov nasiya balansidan ayriladi.</div>`,'To‘lovni qabul qilish');break}
  case 'new-movement':title='Omborga kirim / chiqim';body=modalForm(`${selField('product_id','Mahsulotni tanlang',d.products.map(p=>[p.id,p.name+' (qoldiq: '+fmt(p.stock)+' '+p.unit+')']),d.products[0]?.id)}${formField('delta','Miqdor (+ kirim, − chiqim)','number',1,{step:'any',required:true})}${selField('reason','Operatsiya sababi',[['kirim','Ta’minotchidan kirim'],['inventar','Inventarizatsiya'],['yoqotish','Yo‘qotish / Brak'],['tuzatish','Qo‘lda tuzatish']],'kirim')}${formField('note','Izoh','text','','')}`,'Omborni yangilash');break;
  case 'new-expense':title='Yangi xarajat';body=modalForm(`${formField('category','Kategoriya','text','Transport',{required:true})}${formField('amount','Summa','number',0,{min:1,step:'any',required:true})}${formField('note','Izoh','text','','')}`,'Xarajat qo‘shish');break;
  case 'new-user':title='Yangi xodim';wide=true;body=modalForm(`
@@ -550,18 +581,19 @@ async function onModalSubmit(form){const x=Object.fromEntries(new FormData(form)
     case 'supplier-return':await request('/v8/company-purchases/'+encodeURIComponent(state.modalData)+'/return',{method:'POST',body:{qty:num(x.qty)}});await refreshCompanies();await load();toast('Mahsulot qaytarildi, qarz va qoldiq yangilandi');break;
     case 'new-company':await request('/v6/companies',{method:'POST',body:x});await refreshCompanies();render();toast('Korxona qo‘shildi');break;
     case 'new-company-purchase':{
+      const split=paymentPayload(x);
       const payload={company_id:x.company_id,reference:x.reference||'',due_on:x.due_on||null,
-        paid:num(x.paid),lines:[...document.querySelectorAll('[data-purchase-line]')].map(row=>({product_id:row.querySelector('[name=product_id]').value,qty:num(row.querySelector('[name=qty]').value),unit_cost:num(row.querySelector('[name=unit_cost]').value)}))};
+        ...split,paid:split.amount,lines:[...document.querySelectorAll('[data-purchase-line]')].map(row=>({product_id:row.querySelector('[name=product_id]').value,qty:num(row.querySelector('[name=qty]').value),unit_cost:num(row.querySelector('[name=unit_cost]').value)}))};
       await request('/v6/purchases',{method:'POST',body:payload});
       await refreshCompanies();await load();toast('Mahsulot kirim qilindi va qarz hisoblandi');break}
-    case 'pay-company':await request('/v6/companies/'+state.modalData+'/pay',{method:'POST',body:{amount:num(x.amount)}});await refreshCompanies();render();toast('Qarz to‘lovi saqlandi');break;
+    case 'pay-company':await request('/v6/companies/'+state.modalData+'/pay',{method:'POST',body:paymentPayload(x)});await refreshCompanies();await load();toast('Qarz to‘lovi saqlandi');break;
     case 'new-product':case 'edit-product':{
       x.sku=String(x.sku||'').trim();if(!x.sku||x.sku.length>40)throw Error('Mahsulot kodi 1–40 belgi bo‘lishi kerak');x.price=0;for(const key of ['price','cost','stock','min_stock'])x[key]=num(x[key]);
       const updating=state.modal==='edit-product';await mutate(updating?'/products/'+state.modalData:'/products',x,{method:updating?'PUT':'POST'});toast(updating?'Mahsulot yangilandi':'Mahsulot qo‘shildi');break}
     case 'new-customer':{
       x.id=id();await mutate('/customers',x,{offlineType:'customer'});toast('Mijoz saqlandi');break}
     case 'new-payment':{
-      x.amount=num(x.amount);if(x.amount<=0)throw new Error('Musbat summa kiriting');
+      Object.assign(x,paymentPayload(x));if(x.amount<=0)throw new Error('Musbat summa kiriting');
       const bal=state.data.balances.find(b=>b.id===x.customer_id);if(!bal||x.amount>bal.balance+0.01)throw new Error('Mijoz qarzi yetarli emas');
       x.client_id=id();const storeName=state.data.store?.name||'MEZON';
       const customer=state.data.customers.find(c=>c.id===x.customer_id);
@@ -576,8 +608,8 @@ async function onModalSubmit(form){const x=Object.fromEntries(new FormData(form)
       catch(err){console.warn('Qarz to‘lovidan keyingi balans olinmadi',err)}
       state.lastReceipt={kind:'debt-payment',id:response.result?.id||x.client_id,
         storeName,at:new Date().toISOString(),customerId:x.customer_id,
-        customerName:customer?.name||'',total:x.amount,cash:x.method==='cash'?x.amount:0,
-        card:x.method==='card'?x.amount:0,debt:0,paymentMethod:x.method,
+        customerName:customer?.name||'',total:x.amount,cash:x.cash_paid,
+        card:x.card_paid,debt:0,paymentMethod:x.method,
         previousBalance,statement,offline:false};
       openModal('receipt',state.lastReceipt);toast('Qarz to‘lovi saqlandi');break}
     case 'new-movement':x.delta=Number(x.delta);await mutate('/inventory/adjust',x);toast('Ombor yangilandi');break;
@@ -763,8 +795,8 @@ async function doAction(el){const a=el.dataset.a,mid=el.dataset.id;
     const payment=result.payment,statement=result.summary;
     printReceipt({kind:'debt-payment',id:payment.id,storeName:result.store_name,
        at:payment.created_at,customerName:statement.customer_name,customerId:statement.customer_id,
-       total:payment.amount,cash:payment.method==='cash'?payment.amount:0,
-       card:payment.method==='card'?payment.amount:0,debt:0,statement});return;
+       total:payment.amount,cash:paymentParts(payment).cash,
+       card:paymentParts(payment).card,debt:0,statement});return;
   }
   if(a==='customer-ledger'){await showCustomerLedger(mid);return}
   if(a==='company-refresh'){await refreshCompanies();render();return}

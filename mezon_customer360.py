@@ -85,16 +85,16 @@ def install(app):
             # Unified chronological ledger; payment date and return date are real records.
             events = allrows(db, """
                 SELECT id, created_at, 'sale' AS kind, debt AS amount, branch_id,
-                       subtotal AS gross, NULL AS method
+                       subtotal AS gross, method,cash_paid,card_paid,debt
                 FROM sales s WHERE store_id=? AND customer_id=?
                   AND NOT EXISTS(SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=s.id)
                 UNION ALL
                 SELECT id, created_at, 'payment' AS kind, -amount AS amount, NULL AS branch_id,
-                       NULL AS gross, method
+                       NULL AS gross, method,COALESCE(cash_paid,CASE WHEN method='cash' THEN amount ELSE 0 END),COALESCE(card_paid,CASE WHEN method='card' THEN amount ELSE 0 END),NULL
                 FROM debt_payments WHERE store_id=? AND customer_id=?
                 UNION ALL
                 SELECT id, created_at, 'return' AS kind, -credit_reduction AS amount,
-                       NULL AS branch_id, NULL AS gross, NULL AS method
+                       NULL AS branch_id, NULL AS gross, NULL AS method,NULL,NULL,NULL
                 FROM sale_returns r WHERE store_id=? AND customer_id=?
                   AND NOT EXISTS(SELECT 1 FROM mezon_sale_voids v WHERE v.sale_id=r.sale_id)
                   AND credit_reduction>0
