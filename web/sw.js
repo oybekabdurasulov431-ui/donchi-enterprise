@@ -7,7 +7,7 @@ const SHELL=[
   '/sector-ui.js?v=workforce-theme-20261211-v14',
   '/superadmin6.js?v=workforce-theme-20261211-v14',
   '/app.js?v=mezon-recovery-20261215-v2','/app.js?v=mezon-suspended-login-20261213','/app.js?v=mezon-smart9-20261214',
-  '/mezon-ui10.css?v=workforce-pro-20261213-v16',
+  '/mezon-ui10.css?v=control-20261219',
   '/icon.svg?v=mezon-icon-20261209',
   '/manifest.webmanifest?v=mezon-icon-20261209',
   '/mezon4.js?v=workforce-pro-20261213-v16',
@@ -27,7 +27,7 @@ const SHELL=[
   '/', '/index.html', '/app/', '/platform/', '/platform/settings.html',
   '/site/','/site/style.css',
   '/style.css?v=2.0.0', '/premium.css?v=2.1.0',
-  '/app.js?v=ui10-20261208c','/mezon5.js?v=5.0','/kilyonka-pro.js?v=1.0','/sector-ui.js?v=mezon-sectors-1','/mezon4.js?v=4.0-dev','/mezon-pro.js?v=pro-1.7','/mezon-ui10.js?v=10.5','/mezon-ui10.css?v=10.6','/feed-panel.js?v=mezon-feed-1','/v5.js?v=1.2.0','/v5.js?v=1.2.1','/app.js?v=mezon-payments-20261219','/pwa-install.js?v=mezon-20261129',
+  '/app.js?v=ui10-20261208c','/mezon5.js?v=5.0','/kilyonka-pro.js?v=1.0','/sector-ui.js?v=mezon-sectors-1','/mezon4.js?v=4.0-dev','/mezon-pro.js?v=pro-1.7','/mezon-ui10.js?v=10.5','/mezon-ui10.css?v=10.6','/feed-panel.js?v=mezon-feed-1','/v5.js?v=1.2.0','/v5.js?v=1.2.1','/app.js?v=mezon-control-20261219','/pwa-install.js?v=mezon-20261129',
   '/superadmin6.js?v=6.2-bot-requests-20261204','/superadmin6.css?v=workforce-theme-20261211-v14','/platform-admin.js?v=8.1-bot-requests-20261204','/platform-admin.css?v=8.1-bot-requests-20261204',
   '/ui8.js?v=8.0','/ui8.css?v=8.0','/platform/settings.js?v=1.3.0','/icon.svg','/mezon-logo.svg','/mezon-brand.css?v=classic-green-20261129','/manifest.webmanifest'
 ];

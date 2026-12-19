@@ -707,7 +707,8 @@ def update_product(pid:str,payload:ProductIn,request:Request,user=Depends(get_us
         try:
             db.execute('UPDATE products SET name=?,sku=?,category=?,unit=?,price=?,cost=?,min_stock=? WHERE id=?',(clean_name(payload.name),clean_name(payload.sku,40),payload.category[:70],payload.unit,money(payload.price),money(payload.cost),money(payload.min_stock),pid))
         except INTEGRITY_ERRORS: http(409,'SKU band')
-        audit(db,store['id'],user,'PRODUCT_UPDATED',{'id':pid,'name':payload.name})
+        after=onerow(db,'SELECT * FROM products WHERE id=? AND store_id=?',(pid,store['id']))
+        audit(db,store['id'],user,'PRODUCT_UPDATED',{'id':pid,'name':payload.name,'changes':{k:{'old':p[k],'new':after[k]} for k in ('name','sku','category','unit','price','cost','min_stock') if p[k]!=after[k]}})
     return {'ok':True}
 
 @app.delete('/api/products/{pid}')
@@ -1031,6 +1032,7 @@ __import__('mezon_ui8_api').install(app)
 __import__('history_notifications').install(app)
 __import__('catalog_contacts').install(app)
 __import__('mezon_pro').install(app)  # Pro: reports, debt aging, reorder, cash in/out
+__import__('mezon_control').install(app)
 
 @app.get('/api/health')
 def health():
