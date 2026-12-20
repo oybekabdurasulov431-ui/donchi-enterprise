@@ -7,7 +7,7 @@ from fastapi import Request, Depends
 def install(app):
     from server import (connection, allrows, onerow, now, uid, audit, money,
                         clean_name, http, get_user, store_from, require_feature,
-                        branch_for, adjust_branch, payment_split)
+                        branch_for, adjust_branch, supplier_payment_split, supplier_payment_allocate, DB_ENGINE)
     schema = """
     CREATE TABLE IF NOT EXISTS supplier_companies(
       id TEXT PRIMARY KEY, store_id TEXT NOT NULL REFERENCES stores(id),
@@ -47,16 +47,18 @@ def install(app):
         paid: float = 0
         cash_paid: Optional[float] = None
         card_paid: Optional[float] = None
+        bank_paid: Optional[float] = None
         due_on: Optional[str] = None
 
     class PayIn(BaseModel):
         amount: float
         cash_paid: Optional[float] = None
         card_paid: Optional[float] = None
+        bank_paid: Optional[float] = None
 
     def company_snapshot(db,sid):
         companies = allrows(db, 'SELECT * FROM supplier_companies WHERE store_id=? AND active=1 ORDER BY name', (sid,))
-        bills = allrows(db, 'SELECT b.*,COALESCE((SELECT SUM(p.cash_paid) FROM supplier_payments p WHERE p.bill_id=b.id AND p.store_id=b.store_id),0) AS cash_paid,COALESCE((SELECT SUM(p.card_paid) FROM supplier_payments p WHERE p.bill_id=b.id AND p.store_id=b.store_id),0) AS card_paid FROM supplier_bills b WHERE b.store_id=? ORDER BY b.created_at DESC', (sid,))
+        bills = allrows(db, 'SELECT b.*,COALESCE((SELECT SUM(p.cash_paid) FROM supplier_payments p WHERE p.bill_id=b.id AND p.store_id=b.store_id),0) AS cash_paid,COALESCE((SELECT SUM(p.card_paid) FROM supplier_payments p WHERE p.bill_id=b.id AND p.store_id=b.store_id),0) AS card_paid,COALESCE((SELECT SUM(p.bank_paid) FROM supplier_payments p WHERE p.bill_id=b.id AND p.store_id=b.store_id),0) AS bank_paid FROM supplier_bills b WHERE b.store_id=? ORDER BY b.created_at DESC', (sid,))
         purchases = allrows(db, 'SELECT p.*,pr.name AS product_name FROM company_purchase_lines p JOIN products pr ON pr.id=p.product_id WHERE p.store_id=? ORDER BY p.created_at DESC LIMIT 1000', (sid,))
         payments = allrows(db, 'SELECT * FROM supplier_payments WHERE store_id=? ORDER BY created_at DESC,id DESC', (sid,))
         returned = allrows(db, 'SELECT r.*,p.name AS product_name FROM company_purchase_returns r JOIN products p ON p.id=r.product_id WHERE r.store_id=? ORDER BY r.created_at DESC LIMIT 1000', (sid,))
@@ -76,7 +78,8 @@ def install(app):
             c['debt'] = round(c['total']-c['paid'],2)
             c['cash_paid'] = round(sum(float(b['cash_paid']) for b in own),2)
             c['card_paid'] = round(sum(float(b['card_paid']) for b in own),2)
-            c['unknown_paid'] = round(max(0,c['paid']-c['cash_paid']-c['card_paid']),2)
+            c['bank_paid'] = round(sum(float(b['bank_paid']) for b in own),2)
+            c['unknown_paid'] = round(max(0,c['paid']-c['cash_paid']-c['card_paid']-c['bank_paid']),2)
             c['bills'] = own
             c['purchases'] = [p for p in purchases if p['company_id']==c['id']]
             c['payments'] = [p for p in payments if any(b['id']==p['bill_id'] for b in own)]
@@ -84,11 +87,12 @@ def install(app):
             for p in c['payments']:
                 key=p.get('payment_group') or p['id']
                 if key not in events:
-                    events[key]=dict(p,amount=0,cash_paid=0,card_paid=0,references=[])
+                    events[key]=dict(p,amount=0,cash_paid=0,card_paid=0,bank_paid=0,references=[])
                 e=events[key]
                 e['amount']=round(e['amount']+float(p['amount']),2)
                 e['cash_paid']=round(e['cash_paid']+float(p['cash_paid'] or 0),2)
                 e['card_paid']=round(e['card_paid']+float(p['card_paid'] or 0),2)
+                e['bank_paid']=round(e['bank_paid']+float(p['bank_paid'] or 0),2)
                 ref=bill_index[p['bill_id']]['reference'] or '—'
                 if ref not in e['references']:e['references'].append(ref)
             c['payment_events']=list(events.values())
@@ -137,14 +141,14 @@ def install(app):
                 total+=round(line.qty*cost,2)
                 lines.append((line,product,cost))
             total=round(total,2); paid=money(payload.paid)
-            if paid>total+0.01:http(422,'To‘langan pul xarid summasidan ortiq')
-            cash,card=payment_split(paid,payload.cash_paid,payload.card_paid)
+            if paid>total:http(422,'To‘langan pul xarid summasidan ortiq')
+            cash,card,bank=supplier_payment_split(paid,payload.cash_paid,payload.card_paid,payload.bank_paid)
             bill_id=uid(); timestamp=now()
             db.execute('INSERT INTO supplier_bills(id,store_id,supplier,reference,amount,paid,due_on,created_at) VALUES(?,?,?,?,?,?,?,?)',
                 (bill_id,shop['id'],company['name'],payload.reference[:120],total,paid,payload.due_on,timestamp))
             if paid>0:
-                db.execute('INSERT INTO supplier_payments(id,bill_id,store_id,amount,created_at,user_id,cash_paid,card_paid) VALUES(?,?,?,?,?,?,?,?)',
-                    (uid(),bill_id,shop['id'],paid,timestamp,user['id'],cash,card))
+                db.execute('INSERT INTO supplier_payments(id,bill_id,store_id,amount,created_at,user_id,cash_paid,card_paid,bank_paid) VALUES(?,?,?,?,?,?,?,?,?)',
+                    (uid(),bill_id,shop['id'],paid,timestamp,user['id'],cash,card,bank))
             for line,product,cost in lines:
                 # Weighted-average acquisition cost; old completed sales remain immutable.
                 current=float(product['stock'])
@@ -170,12 +174,12 @@ def install(app):
             require_feature(db,shop,'finance')
             company=onerow(db,'SELECT * FROM supplier_companies WHERE id=? AND store_id=?',(company_id,shop['id']))
             if not company:http(404,'Korxona topilmadi')
-            bills=allrows(db,'SELECT id,amount,paid FROM supplier_bills WHERE store_id=? AND supplier=? ORDER BY created_at,id',
+            bills=allrows(db,'SELECT id,amount,paid FROM supplier_bills WHERE store_id=? AND supplier=? ORDER BY created_at,id'+(' FOR UPDATE' if DB_ENGINE=='postgres' else ''),
                           (shop['id'],company['name']))
             total_due=round(sum(max(0,float(b['amount'])-float(b['paid'])) for b in bills),2)
-            if amount>total_due+0.01:http(422,'To‘lov mavjud qarzdan oshmasin')
-            cash,card=payment_split(amount,payload.cash_paid,payload.card_paid)
-            remaining_cash=cash
+            if amount>total_due:http(422,'To‘lov mavjud qarzdan oshmasin')
+            cash,card,bank=supplier_payment_split(amount,payload.cash_paid,payload.card_paid,payload.bank_paid)
+            remaining_parts=[cash,card,bank if bank is not None else 0]
             group=uid(); timestamp=now()
             remaining=amount
             for b in bills:
@@ -183,11 +187,9 @@ def install(app):
                 take=round(min(remaining,due),2)
                 if take<=0:continue
                 db.execute('UPDATE supplier_bills SET paid=paid+? WHERE id=? AND store_id=?',(take,b['id'],shop['id']))
-                part_cash=round(min(remaining_cash,take),2) if remaining_cash is not None else None
-                part_card=round(take-part_cash,2) if part_cash is not None else None
-                if remaining_cash is not None:remaining_cash=round(remaining_cash-part_cash,2)
-                db.execute('INSERT INTO supplier_payments(id,bill_id,store_id,amount,created_at,user_id,cash_paid,card_paid,payment_group) VALUES(?,?,?,?,?,?,?,?,?)',
-                           (uid(),b['id'],shop['id'],take,timestamp,user['id'],part_cash,part_card,group))
+                part_cash,part_card,part_bank=supplier_payment_allocate(take,remaining_parts)
+                db.execute('INSERT INTO supplier_payments(id,bill_id,store_id,amount,created_at,user_id,cash_paid,card_paid,bank_paid,payment_group) VALUES(?,?,?,?,?,?,?,?,?,?)',
+                           (uid(),b['id'],shop['id'],take,timestamp,user['id'],part_cash,part_card,part_bank,group))
                 remaining=round(remaining-take,2)
                 if remaining<=0:break
             audit(db,shop['id'],user,'SUPPLIER_DEBT_PAID',{'company_id':company_id,'amount':amount})

@@ -311,6 +311,26 @@ def payment_split(amount,cash=None,card=None,legacy_method=None):
     if round(cash+card,2)!=amount:http(422,'Naqd va karta jami to‘lovga teng bo‘lishi kerak')
     return cash,card
 
+def supplier_payment_split(amount,cash=None,card=None,bank=None):
+    """Three-way supplier settlement; older unclassified payments remain unknown."""
+    if bank is None:
+        c,k=payment_split(amount,cash,card)
+        return c,k,None if c is None else 0.0
+    amount=money(amount)
+    c,k,b=money(cash if cash is not None else 0),money(card if card is not None else 0),money(bank)
+    if round(c+k+b,2)!=amount:http(422,'Naqd, karta va pul o‘tkazmasi jami to‘lovga teng bo‘lishi kerak')
+    return c,k,b
+
+def supplier_payment_allocate(take,remaining_parts):
+    if remaining_parts[0] is None:return (None,None,None)
+    left=round(take,2); parts=[]
+    for i,available in enumerate(remaining_parts):
+        part=round(min(available,left),2)
+        remaining_parts[i]=round(available-part,2)
+        parts.append(part);left=round(left-part,2)
+    if left!=0:http(422,'To‘lov taqsimoti noto‘g‘ri')
+    return tuple(parts)
+
 def payment_kind(cash,card):
     return 'mixed' if cash>0 and card>0 else 'cash' if cash>0 else 'card'
 
